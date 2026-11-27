@@ -851,9 +851,99 @@ body {
   color: #e8f0ff;
 }
 
+/* Mix-ins are their painted pictures, with the name small underneath: a
+   picture of a taco is a button a child can find before they can read. */
+.slime-mixins {
+  gap: 5px;
+}
+
+.slime-chip--mixin {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: calc(46px * var(--ui-scale));
+  padding: 3px 2px;
+  border-radius: 12px;
+}
+
+.slime-mixin-pic {
+  width: calc(28px * var(--ui-scale));
+  height: calc(28px * var(--ui-scale));
+  background-size: 600% 100%;
+  background-repeat: no-repeat;
+  filter: saturate(0.85);
+  opacity: 0.8;
+}
+
+.slime-mixin-name {
+  font-size: calc(7px * var(--ui-scale));
+  letter-spacing: 0.02em;
+}
+
 .slime-chip--mixin.is-on {
   border-color: #ffd84d;
   background: rgba(255, 216, 77, 0.18);
+}
+
+.slime-chip--mixin.is-on .slime-mixin-pic {
+  filter: none;
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* ----- MAGIC: finishes that are only for looks ----- */
+
+.slime-magic {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.slime-row-label {
+  flex: 0 0 auto;
+  font-size: calc(8px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #c8ff3d;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.slime-chip--magic {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.slime-chip--magic.is-on {
+  color: #1a0826;
+  border-color: transparent;
+}
+
+.slime-chip--holo.is-on {
+  background: linear-gradient(110deg, #ff9be0, #ffe68a, #9effc8, #8fd8ff, #c9a8ff);
+}
+
+.slime-chip--glow.is-on {
+  background: #c8ff3d;
+  box-shadow: 0 0 10px rgba(200, 255, 61, 0.7);
+}
+
+.slime-chip--rainbow.is-on {
+  background: linear-gradient(90deg, #ff5f5f, #ffb84d, #ffe94d, #6bff8f, #54e0ff, #b38cff);
+}
+
+.slime-chip--sprinkles.is-on {
+  background:
+    radial-gradient(circle at 20% 30%, #ff5fae 0 2px, transparent 2.5px),
+    radial-gradient(circle at 60% 70%, #54e0ff 0 2px, transparent 2.5px),
+    radial-gradient(circle at 80% 25%, #ffd84d 0 2px, transparent 2.5px),
+    radial-gradient(circle at 40% 60%, #7dff8a 0 2px, transparent 2.5px),
+    #fff3fb;
 }
 
 /* ----- Dump / serve ----- */
@@ -936,11 +1026,6 @@ body {
 .slime-mode--shop {
   border-color: #ff5fae;
   background: rgba(255, 95, 174, 0.18);
-}
-
-.slime-mode--daily {
-  border-color: #ffd84d;
-  background: rgba(255, 216, 77, 0.14);
 }
 
 .slime-mode-name {

@@ -34,6 +34,20 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.49.0",
+    date: "2026-11-26",
+    title: "Riley's Slime Shop: the birthday upgrade",
+    notes: [
+      "Happy birthday, Riley! The shop has a brand-new painted stall, with your slime sitting on the glass counter.",
+      "Slime stretches way more now. Drag and it pulls out toward your finger, and stays stretched while you hold it. Let go and it snaps back and jiggles.",
+      "Stretching pops the little air bubbles inside, and the slime looks glossier and rounder, with a shine that follows it as it stretches.",
+      "New MAGIC row: HOLO, GLOW, RAINBOW swirl and birthday SPRINKLES. They're just for looks and never change your score.",
+      "The mix-in buttons and the order tickets show pictures now: the glitter jar, beads, boba, star, heart and taco.",
+      "A new legendary prize to dig for: the Birthday Cake.",
+      "TODAY'S SPECIAL is gone, and so is the TODAY tag on the shop. It's Slime Lab and Shop Day now.",
+    ],
+  },
+  {
     version: "0.48.0",
     date: "2026-11-26",
     title: "Pass the Disc: hundreds more words and two new categories",

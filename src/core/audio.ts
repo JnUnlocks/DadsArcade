@@ -41,6 +41,8 @@ export type SoundName =
   | "prizePop"
   | "prizeRare"
   | "prizeLegendary"
+  | "slimePop"
+  | "slimeSnap"
   // Highway Hop
   | "frogHop"
   | "frogSplat"
@@ -429,6 +431,18 @@ export class AudioEngine {
         // a fast upward blip riding on top.
         this.burst(t, 0.05, 3000, 900, 0.22);
         this.blip(t + 0.01, "sine", 500, 1150, 0.12, 0.2);
+        break;
+      case "slimePop":
+        // An air bubble giving way mid-stretch: tiny, high and quick, so a run
+        // of them sounds like the crackle a real slime makes, not a toy gun.
+        this.blip(t, "sine", 700, 1500, 0.045, 0.12);
+        this.burst(t, 0.03, 4200, 1800, 0.08);
+        break;
+      case "slimeSnap":
+        // Letting go of a long stretch: a low, wobbling *thwop* as it springs
+        // back into a ball.
+        this.blip(t, "sine", 340, 120, 0.2, 0.2, 12);
+        this.burst(t + 0.02, 0.1, 900, 200, 0.12);
         break;
       case "prizeRare":
         this.burst(t, 0.06, 3200, 1000, 0.2);

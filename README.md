@@ -23,7 +23,7 @@ leaderboard, a real pause button, and it plays with no signal.
 | **Highway Hop** | Frogger | Stepped movement you commit to, a river half where the rule inverts — empty water kills and the logs that save you also carry you off the edge — and five burrows to fill rather than one crossing |
 | **Brickfall** | Falling-block puzzles | A shuffled bag so you never wait twenty pieces for a straight one, a lock delay so a piece that lands beside a gap can still be slid into it, and twenty-five levels that are each measurably faster than the last. Its second game, BRICK BLAST, has nothing falling at all: three pieces wait under an eight-by-eight board, you tap to turn them and drag them on, a hint shows a spot if you wait, and full rows and columns shatter. It keeps its own board |
 | **JB's Tower Trouble** | Donkey Kong | Junk that rolls downhill, drops off the open end of each girder and sometimes takes a ladder down instead; jumps you commit to at take-off; and a wrench that smashes junk but stops you climbing while you hold it |
-| **Riley's Slime Shop** | Slime-mixing toys, by way of a diner order queue | Bottles that mix like paint rather than like pixels, so blue and yellow make green — plus prizes you have to physically squish out of the slime, and a daily challenge everyone plays from the same seed |
+| **Riley's Slime Shop** | Slime-mixing toys, by way of a diner order queue | Bottles that mix like paint rather than like pixels, so blue and yellow make green — plus a painted stall, slime that stretches toward your finger and snaps back, MAGIC finishes, and prizes you have to physically squish out of the slime |
 | **Plasma Sort** | Colour-sort (water-sort) puzzles | One puzzle a day, the same for everyone, with a par found by search — so the day's board ranks who saw the solution, not who got a kind shuffle |
 | **Letter Lock** | Five-letter word-guessing games | Six tries, three answers per letter — right spot, wrong spot, not in the word — and one word a day that's the same for everyone, so a grid of coloured squares in the family chat means something |
 | **Pass the Disc** (was Black Disc) | Electronic pass-the-disc party games | A category pick, a disc that never shows you the clock — just a bar and a tick that speeds up and gets louder as it closes in — rule breaks that end a round on the spot, two named teams playing to 5, 7 or 10 with no leaderboard entry at all |
@@ -254,7 +254,7 @@ others. The daily streak sits above them and asks for less than all of them:
   before this release isn't known to it, so everyone started from the day it
   shipped.
 
-## Riley's Slime Shop, and the daily board
+## Riley's Slime Shop
 
 The other three cabinets are arcade classics. This one is a toy, and toys are
 awkward to score: there is nothing to lose at, which is exactly why slime apps
@@ -284,16 +284,27 @@ Pick a mode, then work the counter at the bottom of the screen:
 | --- | --- |
 | **Bottles** (red / yellow / blue / white / black) | Tap to pour. The badge shows how many parts are in the bowl. |
 | **Texture** | Cloud, butter, clear, crunchy, fluffy — changes how the slime looks and jiggles. |
-| **Mix-ins** | Glitter, beads, boba, and star / heart / taco charms. Toggle on and off freely. |
+| **Mix-ins** | Glitter, beads, boba, and star / heart / taco charms, shown as their painted pictures. Toggle on and off freely. |
+| **MAGIC** | Holo, glow, rainbow swirl and birthday sprinkles. Looks only: never on an order, never scored. |
 | **DUMP** | Empties the bowl. Free, unlimited, no penalty. |
 | **PLAY WITH IT** / **SERVE** | Takes the slime to the squish screen (lab), or hands it to the customer (shop). Disabled while the bowl is empty. |
-| **Drag anywhere** | Squishes and stretches the slime. You don't have to touch the blob. |
+| **Drag anywhere** | Stretches the slime out toward your finger, popping its air bubbles as it goes. Hold still and it stays stretched; let go and it snaps back. You don't have to touch the blob. |
 
-Three modes:
+Two modes:
 
 - **SLIME LAB** — free play. No score, no timer, no orders. DONE leaves.
 - **SHOP DAY** — six random customers, ranked on the all-time board.
-- **TODAY'S SPECIAL** — six *seeded* customers, ranked on today's board.
+
+There was a third, **TODAY'S SPECIAL** (six seeded customers on a daily
+board). It came out in v0.49.0, Riley's birthday upgrade, along with the TODAY
+badge it put on the cabinet: the shop is for making slime, not a daily chore.
+
+The stall and the six mix-ins are painted art
+([`art/`](src/games/slimeshop/art), loaded by
+[`art.ts`](src/games/slimeshop/art.ts)), like the pictures the learning
+cabinets use. Everything falls back to the old drawn version until they
+load. For Riley's birthday week (26 November to 3 December) the shop opens
+with a banner and confetti ([`birthday.ts`](src/games/slimeshop/birthday.ts)).
 
 Each order scores on colour accuracy (worth more than everything else
 combined), texture match, mix-ins, and a speed bonus, with a streak multiplier

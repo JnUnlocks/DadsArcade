@@ -78,6 +78,24 @@ export const MIX_IN_LABELS: Record<MixIn, string> = {
   taco: "TACO",
 };
 
+/**
+ * Finishing touches that are purely for looks.
+ *
+ * Unlike mix-ins these never appear on an order and never touch the score, in
+ * the shop or the lab: they're there so a slime can look as amazing as the
+ * person making it wants, with nothing to lose by trying them.
+ */
+export type Magic = "holo" | "glow" | "rainbow" | "sprinkles";
+
+export const MAGICS: readonly Magic[] = ["holo", "glow", "rainbow", "sprinkles"];
+
+export const MAGIC_LABELS: Record<Magic, string> = {
+  holo: "HOLO",
+  glow: "GLOW",
+  rainbow: "RAINBOW",
+  sprinkles: "SPRINKLES",
+};
+
 /** What the slime in the bowl currently is. */
 export interface Slime {
   recipe: Recipe;
@@ -121,8 +139,7 @@ export interface Verdict {
 /**
  * Which board a run belongs on.
  *
- * `lab` never scores at all -- it exists so the toy stays a toy. Keeping the
- * modes in one enum (rather than a `scored: boolean`) is what lets the daily
- * challenge share every line of shop logic and differ only in its seed.
+ * `lab` never scores at all -- it exists so the toy stays a toy. (There was a
+ * third, `daily`, until the birthday upgrade took TODAY'S SPECIAL out.)
  */
-export type Mode = "lab" | "shop" | "daily";
+export type Mode = "lab" | "shop";

@@ -73,6 +73,8 @@ const TABLE: ReadonlyArray<Prize> = [
   { emoji: "🔮", name: "Crystal Ball", rarity: "legendary" },
   { emoji: "🏆", name: "Golden Cup", rarity: "legendary" },
   { emoji: "🐉", name: "Dragon", rarity: "legendary" },
+  // Added for Riley's birthday, the day the shop got its big upgrade.
+  { emoji: "🎂", name: "Birthday Cake", rarity: "legendary" },
 ];
 
 export const ALL_PRIZES: ReadonlyArray<Prize> = TABLE;

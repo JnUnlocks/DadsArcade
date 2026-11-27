@@ -23,16 +23,15 @@
  *     the order.
  *   - SLIME LAB is a pure sandbox with no score at all, so the toy stays a toy.
  *
- * Three modes, one engine:
+ * Two modes, one engine:
  *   LAB     free play, unranked, no timer
  *   SHOP    six random orders, ranked on the all-time board
- *   TODAY   six orders seeded from the date, ranked on that day's own board
  *
- * TODAY is the interesting one. Because the seed comes from the date, everyone
- * playing on a given day gets the identical six orders, which turns the
- * leaderboard from a wall of unrelated numbers into a head-to-head on exactly
- * the same challenge. `weeklySeed()` in core/rng.ts was written for a feature
- * like this and had been sitting unused; this is it.
+ * There used to be a third, TODAY'S SPECIAL: six orders seeded from the date,
+ * on a board of their own. It came out in Riley's birthday upgrade (v0.49.0).
+ * The shop is hers, and what she wants from it is making amazing-looking
+ * slime and stretching it, not a daily nudge with a TODAY badge on the
+ * cabinet. Old daily scores stay in the database; nothing reads them now.
  */
 
 import type {
@@ -43,8 +42,9 @@ import type {
 } from "../../core/game";
 import type { InputSnapshot } from "../../core/input";
 import { Particles } from "../../core/particles";
-import { dailyKey, dailySeed, Rng } from "../../core/rng";
-import { loadDailySeen, markDailyDone, markDailySeen } from "../../core/storage";
+import { Rng } from "../../core/rng";
+import { loadShopArt, MIX_IN_STRIP_URL, mixInBackgroundPosition } from "./art";
+import { isBirthdayWeek } from "./birthday";
 import {
   colourMatch,
   colourName,
@@ -83,10 +83,13 @@ import {
   type Prize,
 } from "./prizes";
 import {
+  MAGIC_LABELS,
+  MAGICS,
   MIX_IN_LABELS,
   MIX_INS,
   TEXTURE_LABELS,
   TEXTURES,
+  type Magic,
   type MixIn,
   type Mode,
   type Order,
@@ -129,8 +132,14 @@ const ORDER_PAR_SECONDS = 32;
 /** How long the result card stays up between customers. */
 const VERDICT_SECONDS = 2.4;
 
-/** Salts this game's daily seed so two daily challenges never correlate. */
-const SEED_SALT = 0x511e00;
+/** Drag distance, in virtual units, between one popped air bubble and the next. */
+const POP_EVERY = 70;
+
+/** Minimum gap between bubble pops, so a fast swipe crackles instead of buzzing. */
+const POP_COOLDOWN = 0.09;
+
+/** A let-go above this stretch (0..1) is a proper snap-back, with its sound. */
+const SNAP_STRETCH = 0.4;
 
 /**
  * Work earned per virtual unit of drag on the squish screen.
@@ -162,6 +171,8 @@ export class SlimeShop implements GameInstance {
   private recipe: Recipe = emptyRecipe();
   private texture: Texture = "cloud";
   private mixIns = new Set<MixIn>();
+  /** Looks-only finishes. Kept from one bowl to the next: they're a style. */
+  private magic = new Set<Magic>();
 
   private order: Order | null = null;
   private orderIndex = 0;
@@ -183,14 +194,16 @@ export class SlimeShop implements GameInstance {
   /** Running colour accuracy, so a well-mixed day rolls better prizes. */
   private colourTotal = 0;
 
-  /**
-   * The daily board this run belongs to, captured when the run starts.
-   *
-   * Sampling the date again at the end would mean a run begun at 23:58 and
-   * finished at 00:03 was seeded from one day's orders and filed on the next
-   * day's board -- ranked against six colours it never mixed.
-   */
-  private boardId: string | undefined;
+  // ----- Stretch feedback -----
+  /** Drag since the last popped bubble. */
+  private popDrag = 0;
+  private popTimer = 0;
+  /** Stretch last frame, to catch the moment it passes the halfway mark. */
+  private lastStretch = 0;
+  private stretchSoundTimer = 0;
+
+  /** Whether to wish Riley happy birthday. Read once, when the shop opens. */
+  private readonly birthday = isBirthdayWeek();
 
   private time = 0;
   /** Bumped on every new bowl so glitter re-scatters between slimes. */
@@ -208,6 +221,7 @@ export class SlimeShop implements GameInstance {
 
   constructor(private readonly host: GameHost) {
     this.root.className = "slime-root";
+    loadShopArt();
     this.buildModeChooser();
     this.watchPanelHeight();
   }
@@ -226,22 +240,38 @@ export class SlimeShop implements GameInstance {
     // Squish. Relative deltas suit this better than an absolute position would:
     // you can drag anywhere on the counter and never cover the slime with your
     // own thumb.
+    this.popTimer = Math.max(0, this.popTimer - dt);
+    this.stretchSoundTimer = Math.max(0, this.stretchSoundTimer - dt);
     if (
       this.phase === "serving" ||
       this.phase === "choosing" ||
       this.phase === "playing"
     ) {
       if (input.pointerDown && (input.dragX !== 0 || input.dragY !== 0)) {
+        const moved = Math.hypot(input.dragX, input.dragY);
         this.blob.pull(input.dragX, input.dragY, this.texture);
+        this.popBubbles(moved);
         if (this.phase === "playing") {
           // Drag magnitude is already a per-frame distance, so total work
           // is frame-rate independent without scaling by dt.
-          this.dig(Math.hypot(input.dragX, input.dragY));
+          this.dig(moved);
         }
       } else if (!input.pointerDown) {
-        this.blob.release();
+        const snapped = this.blob.release();
+        if (snapped >= SNAP_STRETCH) {
+          this.host.sfx("slimeSnap");
+          this.blob.splash(8 + snapped * 10);
+        }
       }
     }
+
+    // Pulling past halfway gets the rising stretch sound, once per pull.
+    const stretch = this.blob.stretch();
+    if (stretch > 0.5 && this.lastStretch <= 0.5 && this.stretchSoundTimer <= 0) {
+      this.host.sfx("slimeStretch");
+      this.stretchSoundTimer = 0.6;
+    }
+    this.lastStretch = stretch;
 
     if (this.phase === "serving") {
       this.orderElapsed += dt;
@@ -261,6 +291,21 @@ export class SlimeShop implements GameInstance {
       this.verdictTimer -= dt;
       if (this.verdictTimer <= 0) this.advance();
     }
+  }
+
+  /**
+   * Stretching pops the air bubbles trapped in the slime, every so often,
+   * with a little crackle -- the sound slime videos are made of.
+   */
+  private popBubbles(moved: number): void {
+    this.popDrag += moved;
+    if (this.popDrag < POP_EVERY || this.popTimer > 0) return;
+    this.popDrag = 0;
+    const where = this.blob.popBubble();
+    if (!where) return;
+    this.popTimer = POP_COOLDOWN;
+    this.host.sfx("slimePop");
+    this.particles.burst(where.x, where.y, "#ffffff", 5, 45);
   }
 
   /**
@@ -321,11 +366,12 @@ export class SlimeShop implements GameInstance {
     const { view, settings } = this.host;
     const reduced = settings.reducedMotion;
     const { counterY, headerY, blobY, blobRadius } = this.layout();
+    this.blob.setReach(view.w / 2 - 6);
 
-    drawShop(ctx, view.w, view.h, counterY, blobY, this.time, reduced);
+    drawShop(ctx, view.w, view.h, counterY, blobY, this.time, reduced, blobY + blobRadius * 0.86);
 
     if (this.phase === "choosing") {
-      this.renderChooser(ctx, view.w, blobY, blobRadius);
+      this.renderChooser(ctx, view.w, view.h, headerY, blobY, blobRadius);
       return;
     }
 
@@ -352,6 +398,7 @@ export class SlimeShop implements GameInstance {
         this.order.colour,
         this.order.colourLabel,
         TEXTURE_LABELS[this.order.texture],
+        this.order.mixIns,
         this.order.mixIns.map((m) => MIX_IN_LABELS[m]),
         settings.largeText,
       );
@@ -359,19 +406,14 @@ export class SlimeShop implements GameInstance {
 
     // The dig banner takes over this slot on the squish screen, so the lab
     // title stands down rather than printing on top of it.
+    // Down on the front of the counter, not across the top: the painted sign
+    // is the shop's title, and a caption over it just hides it.
     if (this.mode === "lab" && this.phase !== "playing") {
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.fillStyle = SHOP_PALETTE.neonCool;
-      ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillText("SLIME LAB", view.w / 2, headerY + 16);
-      ctx.fillStyle = SHOP_PALETTE.dim;
-      ctx.font = "9px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillText("no score, no rush — just slime", view.w / 2, headerY + 32);
-      ctx.restore();
+      drawCaption(ctx, view.w / 2, counterY - 48, "SLIME LAB", "no score, no rush — just slime", SHOP_PALETTE.neonCool);
     }
 
     this.renderBowl(ctx, blobY, blobRadius);
+    if (this.phase !== "verdict") this.renderStretchShout(ctx, view.w, blobY, blobRadius, reduced);
 
     if (this.phase === "playing") {
       this.renderDig(ctx, view.w, blobY, blobRadius, reduced);
@@ -420,6 +462,13 @@ export class SlimeShop implements GameInstance {
     drawDigMeter(ctx, w / 2, blobY + blobRadius + 26, found, this.buried.length);
 
     const header = this.layout().headerY;
+    // A dark pill behind the banner, so it reads over the painted sign.
+    ctx.save();
+    ctx.fillStyle = "rgba(14,4,24,0.72)";
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 128, header - 4, 256, 44, 12);
+    ctx.fill();
+    ctx.restore();
     ctx.save();
     ctx.textAlign = "center";
 
@@ -480,34 +529,71 @@ export class SlimeShop implements GameInstance {
   private renderChooser(
     ctx: CanvasRenderingContext2D,
     w: number,
+    h: number,
+    headerY: number,
     blobY: number,
     blobRadius: number,
   ): void {
-    ctx.save();
-    ctx.textAlign = "center";
+    const reduced = this.host.settings.reducedMotion;
 
-    ctx.fillStyle = SHOP_PALETTE.neon;
-    ctx.font = "700 24px ui-monospace, Menlo, Consolas, monospace";
-    ctx.fillText("SLIME SHOP", w / 2, blobY - blobRadius - 34);
-
-    ctx.fillStyle = SHOP_PALETTE.dim;
-    ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
-    ctx.fillText("mix it. match it. serve it.", w / 2, blobY - blobRadius - 16);
-    ctx.restore();
+    if (this.birthday) {
+      drawConfetti(ctx, w, h, this.time, reduced);
+      drawBirthdayBanner(ctx, w / 2, headerY + 6, this.time, reduced);
+    } else {
+      drawCaption(ctx, w / 2, headerY + 8, "MAKE IT. STRETCH IT.", "drag anywhere to squish the slime", SHOP_PALETTE.neon);
+    }
 
     // A demo blob so the shop is never a dead screen while you choose -- and
     // it is draggable, so the first thing you can do here is squish something.
+    // On her birthday it's dressed for the party.
     this.blob.render(
       ctx,
       w / 2,
       blobY,
       blobRadius,
-      { r: 0.36, g: 0.87, b: 0.6 },
+      this.birthday ? { r: 1, g: 0.45, b: 0.78 } : { r: 0.36, g: 0.87, b: 0.6 },
       "cloud",
-      new Set<MixIn>(["glitter", "star"]),
+      this.birthday ? DEMO_BIRTHDAY_MIX_INS : DEMO_MIX_INS,
       7,
-      this.host.settings.reducedMotion,
+      reduced,
+      1,
+      this.birthday ? DEMO_BIRTHDAY_MAGIC : DEMO_MAGIC,
     );
+    this.renderStretchShout(ctx, w, blobY, blobRadius, reduced);
+  }
+
+  /**
+   * "STREEETCH!" over the slime when it's pulled well out, with more E's the
+   * further it goes. Pure encouragement: it's the bit a kid shows a parent.
+   */
+  private renderStretchShout(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    blobY: number,
+    blobRadius: number,
+    reduced: boolean,
+  ): void {
+    const stretch = this.blob.stretch();
+    if (stretch < 0.45) return;
+    const strength = clamp01((stretch - 0.45) / 0.25);
+    const word = `STR${"E".repeat(2 + Math.round(stretch * 6))}TCH!`;
+    const wobble = reduced ? 0 : Math.sin(this.time * 14) * 0.04 * strength;
+    const size = 16 + stretch * 10;
+
+    ctx.save();
+    ctx.globalAlpha = strength;
+    ctx.translate(w / 2, Math.max(this.layout().headerY + 60, blobY - blobRadius - 18));
+    ctx.rotate(wobble);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 ${size.toFixed(1)}px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif`;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#3a0f33";
+    ctx.strokeText(word, 0, 0);
+    ctx.fillStyle = stretch > 0.85 ? "#c8ff3d" : "#ff5fae";
+    ctx.fillText(word, 0, 0);
+    ctx.restore();
   }
 
   private renderBowl(
@@ -517,15 +603,6 @@ export class SlimeShop implements GameInstance {
   ): void {
     const { view, settings } = this.host;
     const cx = view.w / 2;
-
-    // The bowl sits directly under the slime rather than down on the counter,
-    // so the two stay together at any screen height.
-    ctx.save();
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + radius * 0.78, radius + 14, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     const empty = totalPours(this.recipe) === 0;
     const colour = mixRecipe(this.recipe);
@@ -548,6 +625,7 @@ export class SlimeShop implements GameInstance {
       this.scatterSeed,
       settings.reducedMotion,
       empty ? 0.16 : 1,
+      empty ? undefined : this.magic,
     );
 
     if (empty) {
@@ -563,15 +641,19 @@ export class SlimeShop implements GameInstance {
     // mixing loop teachable -- you learn "more yellow" by watching the label
     // move toward the one on the ticket.
     if (totalPours(this.recipe) > 0) {
+      const label = colourName(colour).toUpperCase();
+      const y = cy + radius * 0.86 + 20;
       ctx.save();
+      ctx.font = "700 10px ui-monospace, Menlo, Consolas, monospace";
+      const tw = ctx.measureText(label).width + 16;
+      ctx.fillStyle = "rgba(14,4,24,0.7)";
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, y - 9, tw, 17, 8);
+      ctx.fill();
       ctx.textAlign = "center";
-      ctx.fillStyle = SHOP_PALETTE.dim;
-      ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillText(
-        colourName(colour).toUpperCase(),
-        cx,
-        cy + radius * 0.78 + 26,
-      );
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f3e6ff";
+      ctx.fillText(label, cx, y);
       ctx.restore();
     }
   }
@@ -687,22 +769,15 @@ export class SlimeShop implements GameInstance {
     panel.append(
       modeButton(
         "SLIME LAB",
-        "Free play. No score, no timer.",
+        "Make any slime you like, then stretch it and dig for prizes.",
         "lab",
         () => this.begin("lab"),
       ),
       modeButton(
         "SHOP DAY",
-        `${ORDERS_PER_DAY} customers. Ranked.`,
+        `${ORDERS_PER_DAY} customers. Match their orders. Ranked.`,
         "shop",
         () => this.begin("shop"),
-      ),
-      modeButton(
-        "TODAY'S SPECIAL",
-        "Same 6 orders for everyone today.",
-        "daily",
-        () => this.begin("daily"),
-        loadDailySeen()[slimeShopModule.id] !== dailyKey(),
       ),
     );
 
@@ -713,22 +788,7 @@ export class SlimeShop implements GameInstance {
     this.mode = mode;
     this.host.sfx("uiSelect");
 
-    // One reading of the clock, used for both the seed and the board id, so
-    // they cannot disagree however long the run takes.
-    const now = new Date();
-    const todayKey = dailyKey(now);
-    this.boardId = mode === "daily" ? `daily-${todayKey}` : undefined;
-    // Clears the cabinet's "TODAY" badge -- for actually entering the daily
-    // challenge, not just opening the shop, so picking Shop Day instead
-    // leaves the nudge in place.
-    if (mode === "daily") markDailySeen(slimeShopModule.id, todayKey);
-
-    this.rng =
-      mode === "daily"
-        ? // Salted per game, so this shop and any future daily challenge
-          // don't march in lockstep on the same date.
-          new Rng((dailySeed(now) ^ SEED_SALT) >>> 0)
-        : new Rng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+    this.rng = new Rng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
 
     this.orderIndex = 0;
     this.streak = 0;
@@ -804,15 +864,10 @@ export class SlimeShop implements GameInstance {
   private closeShop(): void {
     this.phase = "closed";
     this.host.sfx("shopClose");
-    // The board id carries the day the shop opened, so that's the day it counts for.
-    if (this.boardId?.startsWith("daily-")) {
-      markDailyDone(slimeShopModule.id, this.boardId.slice("daily-".length));
-    }
     this.root.replaceChildren();
     this.host.gameOver({
       progress: ORDERS_PER_DAY,
       progressLabel: "Orders",
-      boardId: this.boardId,
     });
   }
 
@@ -945,6 +1000,19 @@ export class SlimeShop implements GameInstance {
     this.refreshControls();
   }
 
+  private toggleMagic(magic: Magic): void {
+    if (this.phase !== "serving") return;
+    if (this.magic.has(magic)) this.magic.delete(magic);
+    else this.magic.add(magic);
+    this.blob.splash(8);
+    this.host.sfx(this.magic.has(magic) ? "prizePop" : "slimeStir");
+    if (this.magic.has(magic)) {
+      const { blobY } = this.layout();
+      this.particles.burst(this.host.view.w / 2, blobY, MAGIC_SPARK[magic], 12, 70);
+    }
+    this.refreshControls();
+  }
+
   private dump(): void {
     if (this.phase !== "serving") return;
     // Free and unlimited. A child who can't undo a mistake stops experimenting.
@@ -991,14 +1059,34 @@ export class SlimeShop implements GameInstance {
       textures.append(button);
     }
 
-    const mixIns = div("slime-row slime-chips");
+    const mixIns = div("slime-row slime-mixins");
     for (const mixIn of MIX_INS) {
       const button = document.createElement("button");
       button.className = "slime-chip slime-chip--mixin";
       button.dataset.mixin = mixIn;
-      button.textContent = MIX_IN_LABELS[mixIn];
+      button.setAttribute("aria-label", MIX_IN_LABELS[mixIn]);
+      button.title = MIX_IN_LABELS[mixIn];
+      const pic = div("slime-mixin-pic");
+      pic.style.backgroundImage = `url("${MIX_IN_STRIP_URL}")`;
+      pic.style.backgroundPosition = mixInBackgroundPosition(mixIn);
+      const name = div("slime-mixin-name");
+      name.textContent = MIX_IN_LABELS[mixIn];
+      button.append(pic, name);
       button.addEventListener("click", () => this.toggleMixIn(mixIn));
       mixIns.append(button);
+    }
+
+    const magic = div("slime-row slime-chips slime-magic");
+    const magicLabel = div("slime-row-label");
+    magicLabel.textContent = "MAGIC";
+    magic.append(magicLabel);
+    for (const m of MAGICS) {
+      const button = document.createElement("button");
+      button.className = `slime-chip slime-chip--magic slime-chip--${m}`;
+      button.dataset.magic = m;
+      button.textContent = MAGIC_LABELS[m];
+      button.addEventListener("click", () => this.toggleMagic(m));
+      magic.append(button);
     }
 
     const actions = div("slime-row slime-actions");
@@ -1034,7 +1122,7 @@ export class SlimeShop implements GameInstance {
       actions.append(finish);
     }
 
-    panel.append(bottles, textures, mixIns, actions);
+    panel.append(bottles, textures, mixIns, magic, actions);
     this.root.replaceChildren(panel);
     this.refreshControls();
   }
@@ -1061,6 +1149,14 @@ export class SlimeShop implements GameInstance {
 
     for (const node of this.root.querySelectorAll<HTMLElement>(".slime-chip--texture")) {
       const on = node.dataset.texture === this.texture;
+      node.classList.toggle("is-on", on);
+      node.setAttribute("aria-pressed", String(on));
+      (node as HTMLButtonElement).disabled = !active;
+    }
+
+    for (const node of this.root.querySelectorAll<HTMLElement>(".slime-chip--magic")) {
+      const m = node.dataset.magic as Magic | undefined;
+      const on = m ? this.magic.has(m) : false;
       node.classList.toggle("is-on", on);
       node.setAttribute("aria-pressed", String(on));
       (node as HTMLButtonElement).disabled = !active;
@@ -1224,23 +1320,133 @@ function modeButton(
   hint: string,
   mode: Mode,
   onPick: () => void,
-  freshBadge = false,
 ): HTMLElement {
   const button = document.createElement("button");
   button.className = `slime-mode slime-mode--${mode}`;
   const name = div("slime-mode-name");
   name.textContent = title;
-  if (freshBadge) {
-    const badge = document.createElement("span");
-    badge.className = "badge-new";
-    badge.textContent = "TODAY";
-    name.append(badge);
-  }
   const sub = div("slime-mode-hint");
   sub.textContent = hint;
   button.append(name, sub);
   button.addEventListener("click", onPick);
   return button;
+}
+
+/** The chooser's demo slime: what a good one can look like. */
+const DEMO_MIX_INS: ReadonlySet<MixIn> = new Set<MixIn>(["glitter", "star"]);
+const DEMO_MAGIC: ReadonlySet<Magic> = new Set<Magic>(["holo"]);
+const DEMO_BIRTHDAY_MIX_INS: ReadonlySet<MixIn> = new Set<MixIn>(["glitter", "heart", "star"]);
+const DEMO_BIRTHDAY_MAGIC: ReadonlySet<Magic> = new Set<Magic>(["sprinkles", "holo", "glow"]);
+
+/** The burst of colour when a MAGIC finish goes on. */
+const MAGIC_SPARK: Record<Magic, string> = {
+  holo: "#c9a8ff",
+  glow: "#c8ff3d",
+  rainbow: "#54e0ff",
+  sprinkles: "#ffd84d",
+};
+
+/** A heading and a line under it, on a dark pill so it reads over the painting. */
+function drawCaption(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  title: string,
+  line: string,
+  colour: string,
+): void {
+  ctx.save();
+  ctx.fillStyle = "rgba(14,4,24,0.72)";
+  ctx.beginPath();
+  ctx.roundRect(x - 120, y - 4, 240, 42, 12);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.fillStyle = colour;
+  ctx.font = "700 14px ui-monospace, Menlo, Consolas, monospace";
+  ctx.fillText(title, x, y + 14);
+  ctx.fillStyle = "#e6d8ff";
+  ctx.font = "9px ui-monospace, Menlo, Consolas, monospace";
+  ctx.fillText(line, x, y + 30);
+  ctx.restore();
+}
+
+/** "HAPPY BIRTHDAY RILEY!" in bouncing rainbow letters. */
+function drawBirthdayBanner(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  reduced: boolean,
+): void {
+  const lines = ["HAPPY BIRTHDAY", "RILEY!"];
+  const colours = ["#ff5fae", "#ffd84d", "#c8ff3d", "#54e0ff", "#c58cff"];
+  ctx.save();
+  ctx.fillStyle = "rgba(14,4,24,0.6)";
+  ctx.beginPath();
+  ctx.roundRect(x - 140, y - 6, 280, 66, 16);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  let index = 0;
+  lines.forEach((text, row) => {
+    const size = row === 0 ? 20 : 26;
+    ctx.font = `900 ${size}px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif`;
+    const total = ctx.measureText(text).width;
+    let cursor = x - total / 2;
+    for (const ch of text) {
+      const cw = ctx.measureText(ch).width;
+      const bounce = reduced ? 0 : Math.sin(time * 4 + index * 0.55) * 2.2;
+      const cy = y + 14 + row * 28 + bounce;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#3a0f33";
+      ctx.strokeText(ch, cursor + cw / 2, cy);
+      ctx.fillStyle = colours[index % colours.length]!;
+      ctx.fillText(ch, cursor + cw / 2, cy);
+      cursor += cw;
+      if (ch !== " ") index += 1;
+    }
+  });
+  ctx.restore();
+}
+
+/**
+ * Party confetti drifting down the whole screen. Stateless -- every piece's
+ * position is a function of the time -- so there's nothing to update or leak.
+ */
+function drawConfetti(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  time: number,
+  reduced: boolean,
+): void {
+  if (reduced) return;
+  const colours = ["#ff5fae", "#ffd84d", "#c8ff3d", "#54e0ff", "#c58cff", "#ffffff"];
+  ctx.save();
+  for (let i = 0; i < 44; i += 1) {
+    const a = hash01(i * 3 + 1);
+    const b = hash01(i * 3 + 2);
+    const c = hash01(i * 3 + 3);
+    const speed = 22 + c * 30;
+    const y = ((b * (h + 40) + time * speed) % (h + 40)) - 20;
+    const x = a * w + Math.sin(time * (1 + c) + i) * 12;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(time * (2 + c * 3) + i);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = colours[i % colours.length]!;
+    ctx.fillRect(-3, -1.5, 6, 3);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function hash01(i: number): number {
+  let t = (i * 2654435761) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), 2246822507) >>> 0;
+  t = Math.imul(t ^ (t >>> 13), 3266489909) >>> 0;
+  return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
 }
 
 function div(className: string): HTMLElement {
@@ -1258,17 +1464,16 @@ export const slimeShopModule: GameModule = {
   title: "RILEY'S SLIME SHOP",
   shortTitle: "SLIME SHOP",
   progressShort: "ORD",
-  blurb: "Mix the color, match the order. Or just squish it.",
+  blurb: "Make amazing slime, then stretch it, squish it and dig for prizes.",
   howToPlay: [
     "A customer asks for a slime. Tap bottles to mix its color. They mix like paint: blue and yellow make green.",
     "Match the texture and the mix-ins on the order too. Getting the color close is worth the most.",
     "You can't lose. A slime that's a bit off still gets served, it just scores less.",
     "Being quick adds a bonus. Taking your time costs nothing else.",
-    "TODAY'S SPECIAL is the same six orders for everyone and counts toward the daily streak. SLIME LAB is free play.",
-    "Squish the slime to dig out the prizes buried in it.",
+    "SLIME LAB is free play: make any slime, add MAGIC (holo, glow, rainbow, sprinkles), and stretch it as far as it goes.",
+    "Drag anywhere to stretch the slime and pop its bubbles. Keep squishing to dig out the prizes buried in it.",
   ],
   accent: "#ff5fae",
-  hasDailyChallenge: true,
 
   drawIcon(ctx, size) {
     drawShopIcon(ctx, size);
