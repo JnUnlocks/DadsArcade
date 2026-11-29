@@ -304,9 +304,24 @@ export class Shell implements GameHost {
   private draw = (alpha: number): void => {
     const { ctx, w, h } = this.view;
 
+    // Wipe the whole canvas, not just the playfield. On a screen wider than
+    // the phone-shaped playfield (an iPad) the playfield is centred with a
+    // strip each side, and nothing else ever painted those strips: whatever a
+    // game drew past its edge stayed there for good, so Highway Hop's logs
+    // and cars smeared down both sides and the last game's picture showed
+    // round the next one (iPad, November 2026).
     ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#05070f";
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+
+    ctx.save();
+    // Games draw inside the playfield only; lanes that run past the edge
+    // (cars driving in, logs drifting out) are cut off at it.
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
 
     if (this.instance) {
       // Shake the world, not the HUD -- a jittering score readout reads as a

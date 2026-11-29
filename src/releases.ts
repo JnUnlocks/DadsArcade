@@ -36,9 +36,10 @@ export const RELEASES: readonly Release[] = [
   {
     version: "0.51.0",
     date: "2026-11-29",
-    title: "Word Voltage themes turn with the seasons",
+    title: "Word Voltage themes turn with the seasons, and a cleaner screen on iPad",
     notes: [
       "WORD VOLTAGE THEMES now follow the calendar. Christmas leads the list from mid-November, Winter Wonderland through the snowy months, and Halloween in October. Out of season they move to the bottom, still there to play any time.",
+      "On an iPad, the dark strips down each side of a game now stay clean. Pictures used to pile up there: Highway Hop's logs and cars smeared down both sides, and the last game you played showed round the next one.",
       "Fixed a hidden hiccup where the arcade's screen-glow effect could trip when the screen changed size, like when you switch apps or turn your phone.",
     ],
   },
