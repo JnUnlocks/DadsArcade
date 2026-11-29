@@ -1,4 +1,4 @@
-Word Voltage pack v4
+Word Voltage pack v5
 
 family: 100 campaign levels
   circuit 1: 4/5 letters, 3-5 words, boards up to 6 squares
@@ -57,82 +57,92 @@ first ten levels of each path (wheel: targets):
   c-009  WONBR: BROWN BORN WORN WON ORB BOW  (+7 bonus)
   c-010  UOTER: OUTER ROUTE TOUR TORE TRUE OUT  (+15 bonus)
 
-new in v4: 60 puzzles on top of v3's 801, kept unchanged
+new in v5: 45 puzzles on top of v4's 861, kept unchanged
 every tenth new level (wheel: targets):
-  halloween-01  SHGTYOL: GHOSTLY GHOST SLOTH SHOT HOST LOT  (+45 bonus)
-  halloween-11  SRSNMETO: MONSTERS MONSTER MENTORS STORES MENTOR SORTS  (+187 bonus)
-  garage-01  IPSTOSN: PISTONS PISTON SPOTS POINT INTO TOSS  (+86 bonus)
-  garage-11  REITS: TIRES TIRE REST STIR ITS TIE  (+25 bonus)
-  bible-01  GNARI: GRAIN RAIN GAIN RANG NAG RIG  (+19 bonus)
-  bible-11  LAESWH: WHALES WHALE LEASH WASH AWE ASH  (+56 bonus)
+  christmas-01  RSKOHPWO: WORKSHOP WORKS WORK SHOP SWOOP SHOOK  (+67 bonus)
+  christmas-11  IOKOSCE: COOKIES COOKS COOKIE COOK ICES ICE  (+26 bonus)
+  christmas-21  FERSI: FIRES FIRE FRIES RISE FIRS FIR  (+26 bonus)
+  winter-06  TOSAC: COATS COAT TACOS COAST OATS TACO  (+24 bonus)
+  winter-16  OMTSSR: STORMS STORM ROTS MOST SORTS SORT  (+24 bonus)
 
 themes (* marks a theme word):
-Halloween: 20 levels; scenes left out: Trick or Treat, Spooky Story, Costume Party, Candy Bowl, Cozy Sweater, Warm Blankets, Harvest Moon, Pirate Costume, Princess Gown, Masks and Capes
-  halloween-01  Friendly Ghost  SHGTYOL: *GHOSTLY *GHOST SLOTH SHOT HOST LOT
-  halloween-02  Witch's Hat  HTEICWS: *WITCHES *WITCH SWITCH TWICE WHITE CHEST
-  halloween-03  Broom Closet  OMSRBO: *BROOMS *BROOM BOOM BOO SOB ORB
-  halloween-04  Pumpkin Patch  KIUNPPM: *PUMPKIN *PUMP PINK PUP INK IMP
-  halloween-05  Jack-o'-Lantern  NAESTRLN: *LANTERNS *LANTERN ANTLERS RENTALS ANTLER ALERT
-  halloween-06  Candlelight  DCLNEA: *CANDLE *DANCE CLEAN LEAD LAND LED
-  halloween-07  Haunted House  ENAUHTD: *HAUNTED *HAUNT TUNED HATED TEND HATE
-  halloween-08  Spider Web  SDPESIR: *SPIDERS *SPIDER PRIDES RIDES PRESS RISES
-  halloween-09  Cobwebs  SCEBOBW: *COBWEBS *COBWEB *WEBS *WEB SOW SEW
-  halloween-10  Midnight  TIHIGNDM: *MIDNIGHT *NIGHT HIDING DIGIT MIGHT MIND
-  halloween-11  Monster Mash  SRSNMETO: *MONSTERS *MONSTER MENTORS STORES MENTOR SORTS
-  halloween-12  Goblins  BGOSNLI: *GOBLINS *GOBLIN LINGO SLING BISON BINGO
-  halloween-13  Caramel Apples  PAESLP: *APPLES *APPLE LAP LEAP PEAS APE
-  halloween-14  Hay Ride  EHYRIAD: *HAYRIDE *HAY READY DIARY HIRE RIDE
-  halloween-15  Moonbeam  NEBMAMOO: *MOONBEAM *MOON *BEAM MANE MEN BOOM
-  halloween-16  Werewolf  RWEWOLEF: *WEREWOLF *WOLF FLOWER LOWER ROLE REEF
-  halloween-17  Autumn  TUSNUAM: *AUTUMNS *AUTUMN TUNA ANTS SUN AUNT
-  halloween-18  Fall Leaves  ELSAVE: *LEAVES *LEAVE LEASE EASEL SEAL SAVE
-  halloween-19  Wizard's Hat  DIAWRZS: *WIZARDS *WIZARD WARD SAID DRAW SAW
-  halloween-20  Witch's Potion  IPONSTO: *POTIONS *POTION STOOP SNOOP SPOON POST
-Dad's Garage: 20 levels; scenes left out: Truck Bed, Nova Rising
-  words dropped: VETTE
-  garage-01  Under the Hood  IPSTOSN: *PISTONS *PISTON SPOTS POINT INTO TOSS
-  garage-02  Spark Plugs  PSASKR: *SPARKS *SPARK *PARK SPA ARK PASS
-  garage-03  Tool Bench  SOTLO: *STOOL *TOOLS *TOOL LOST LOT TOO
-  garage-04  Socket Set  LTBOS: *BOLTS *BOLT LOST BLOT SLOT SOB
-  garage-05  Wrench Drawer  WEENCRSH: *WRENCHES *WRENCH SCREEN RENEW CHEER NEWS
-  garage-06  Ratchet  RHATSTCE: *RATCHETS *RATCHET *CHART SCATTER STRETCH CARES
-  garage-07  Oil Change  GETAKSS: *GASKETS *GASKET *GAS SKATES GATES STAGE
-  garage-08  Filters  SFTRLEI: *FILTERS *LIFTER *FILTER ITSELF STIR FILES
-  garage-09  New Engine  EINEGNS: *ENGINES *ENGINE GENIE NINE SIGN SEEN
-  garage-10  Motor Pool  RSTMOO: *MOTORS *MOTOR ROOST ROOTS STORM ROOM
-  garage-11  Tire Shop  REITS: *TIRES *TIRE REST STIR ITS TIE
-  garage-12  Brake Job  EBSKAR: *BRAKES *BRAKE BAKER BASE SAKE BEAK
-  garage-13  Classic Cruisers  EIUSCRR: *CRUISER *CRUISE SURE CURE RICE RISE
-  garage-14  Pickup Truck  SCKRTU: *TRUCKS *TRUCK CRUST TUCKS STUCK RUST
-  garage-15  Tailgate Party  TTLGEAAI: *TAILGATE *TAIL *GATE LATTE LATE GALE
-  garage-16  Car Wash  EONSPGS: *SPONGES *SPONGE SONGS SONG SONS OPEN
-  garage-17  Bucket of Suds  BKCTUES: *BUCKETS *BUCKET TUCKS STUCK CUBE CUBS
-  garage-18  The Corvette  OEERTTCV: *CORVETTE *COVER VOTER OTTER TROT TORE
-  garage-19  Impala Night  ASMPAIL: *IMPALAS *IMPALA *LAMP LIMP SLIM SLIP
-  garage-20  Blazer Weekend  ABSZELR: *BLAZERS *BLAZER ZEBRA BLAZE BASE REAL
-Bible Stories: 20 levels; scenes left out: In the Beginning, The Garden, The Dove, Ten Words, The Mountain, Ruth's Harvest, Wheat and Barley, The Stable, The Good Shepherd, Blessings
-  words dropped: MOUNTAINS
-  bible-01  Noah's Ark  GNARI: *GRAIN *RAIN GAIN RANG NAG RIG
-  bible-02  The Flood  WSNRIBAO: *RAINBOWS *RAINBOW *RAIN *BOW BASIN BISON
-  bible-03  The Rainbow  BIAONWR: *RAINBOW *RAIN *BOW BRAIN BROWN BRAN
-  bible-04  Two by Two  AMSLNIA: *ANIMALS *ANIMAL SNAIL SAIL MAIN SLAM
-  bible-05  Baby Moses  ETSASKB: *BASKETS *BASKET SKATES SEATS STAKE BEAT
-  bible-06  Joseph's Dream  REERMAD: *DREAMER *DREAM READER MARE DEER READ
-  bible-07  Joseph's Coat  RTEOHSBR: *BROTHERS *BROTHER *ROBES *ROBE SHORTER SORBET
-  bible-08  David's Harp  PSMASL: *PSALMS *PALMS *PSALM LAMP PASS SLAP
-  bible-09  The Shepherd  DESPRHEH: *SHEPHERD *SHEEP *HERD REEDS SPEED REED
-  bible-10  Daniel and the Lions  EILADN: *DANIEL *DEN NAILED DENIAL LANE IDEAL
-  bible-11  Jonah and the Whale  LAESWH: *WHALES *WHALE LEASH WASH AWE ASH
-  bible-12  The Manger  ANMSGRE: *MANGERS *MANGER RANGES NEARS RANGE GEMS
-  bible-13  Angels  AELNGS: *ANGELS *ANGEL LEANS SLANG LANES LEAN
-  bible-14  The Star  TSARS: *STARS *STAR RATS ARTS TAR RAT
-  bible-15  Wise Men  SCEAML: *CAMELS *CAMEL MEALS SCALE SEAL SALE
-  bible-16  Three Kings  INSGK: *KINGS *KING SING SINK SIGN INK
-  bible-17  Loaves and Fishes  AESOVL: *LOAVES *LOVES *LOVE SOLVE SAVE ALSO
-  bible-18  A Miracle  SLIMEARC: *MIRACLES *MIRACLE CAMELS SCREAM SCARE MEALS
-  bible-19  Parables  BAPARLES: *PARABLES *PARABLE PEARL SPARE LASER AREA
-  bible-20  Prayers  SPYERRA: *PRAYERS *PRAYER *PRAYS *PRAY YEARS PEARS
+Christmas: 25 levels
+  christmas-01  Santa's Workshop  RSKOHPWO: *WORKSHOP *WORKS *WORK *SHOP SWOOP SHOOK
+  christmas-02  Reindeer Games  RDEINERE: *REINDEER *DEER *REIN DINER RIDER EERIE
+  christmas-03  Deck the Halls  COEETRAD: *DECORATE *DECOR TRACED CREATE RATED REACT
+  christmas-04  Garland  DGAARSNL: *GARLANDS *GARLAND SLANG SALAD DRAGS GRANDS
+  christmas-05  Twinkle Lights  NWLETIK: *TWINKLE *WINK TWINE NEWT KNELT KNEW
+  christmas-06  String of Lights  LISTHG: *LIGHTS *LIGHT SIGHT LIST SIGH THIS
+  christmas-07  Sparkle and Shine  SAPSLREK: *SPARKLES *SPARKLE *SPARKS *SPARK SPEAKS SPARES
+  christmas-08  Wreath on the Door  WREATSH: *WREATHS *WREATH *HEARTS *HEART WASHER HARES
+  christmas-09  Snow Globe  GOLBSE: *GLOBES *GLOBE LOGS LEGS LOSE GELS
+  christmas-10  Candy Canes  AEINSDC: *CANDIES *CANES DANCES SINCE ASIDE SAND
+  christmas-11  Cookies for Santa  IOKOSCE: *COOKIES *COOKS *COOKIE *COOK ICES ICE
+  christmas-12  Christmas Pudding  DINGPSDU: *PUDDINGS *PUDDING PINS PIGS SPUN PUGS
+  christmas-13  Carolers  ROLSCERA: *CAROLERS *CAROLS *CAROL CORALS SOLAR SCALE
+  christmas-14  Jingle Bells  ILJNGES: *JINGLES *JINGLE *SING SINGLE LIES ISLE
+  christmas-15  Silent Night  LSTENI: *LISTEN *TINSEL *SILENT ENLIST TILES NEST
+  christmas-16  Wrapping Paper  GNAWPRIP: *WRAPPING *WRAP GRAIN PRAWN RANG RAW
+  christmas-17  Ribbons  RNBISOB: *RIBBONS *RIBBON ROBINS ROBIN BISON BIBS
+  christmas-18  Gifts for Everyone  IFSGT: *GIFTS *GIFT SIFT FIGS SIT FIG
+  christmas-19  Stockings  KISOTCNG: *STOCKING *SOCK *STOCK STICK INKS KNITS
+  christmas-20  Chimney  HSECYNMI: *CHIMNEYS *CHIMNEY INCHES MINCES CHIMES CHIME
+  christmas-21  By the Fireside  FERSI: *FIRES *FIRE FRIES RISE FIRS FIR
+  christmas-22  Christmas Eve  NVNEGEI: *EVENING *EVEN *EVE ENGINE GENIE GIVEN
+  christmas-23  Sleigh Ride  LSEHIGS: *SLEIGHS *SLEIGH SIGHS ISLES GELS LEGS
+  christmas-24  Pajama Morning  AAPMSAJ: *PAJAMAS *PAJAMA MAPS JAMS MAP SPA
+  christmas-25  Under the Tree  ERETS: *TREES *TREE REST STEER TEES SET
+Winter Wonderland: 20 levels
+  winter-01  Snowflakes  LAEKSF: *FLAKES *FLAKE FALSE SELF FLEA SEAL
+  winter-02  Building a Snowman  MOAWNNS: *SNOWMAN *SNOW WOMAN MOWS MAN SOW
+  winter-03  Snowball Fun  LWSANLOB: *SNOWBALL *SNOW *BALL *BOWL ALLOWS ALLOW
+  winter-04  Snow Fort  ROTSF: *FORTS *FORT FROST SOFT ROTS FOR
+  winter-05  Snowdrifts  ITSDRF: *DRIFTS *DRIFT FITS SIFT FIRST STIR
+  winter-06  Winter Coats  TOSAC: *COATS *COAT TACOS COAST OATS TACO
+  winter-07  Mittens  EMITNT: *MITTEN *MITT TINT MINT ITEM TENT
+  winter-08  Colder and Colder  ELCROD: *COLDER *COLD DECOR ROLE RODE CODE
+  winter-09  Chilly Wind  CHLLYI: *CHILLY *CHILL HILLY HILL LILY ILL
+  winter-10  Frosty Morning  TYOSRF: *FROSTY *FROST STORY FORTY SOFT TOY
+  winter-11  Frost on the Window  WISNOWD: *WINDOWS *WINDOW *SNOW WINDS DOWNS DOWN
+  winter-12  Icicles  ELCISIC: *ICICLES *ICICLE *ICES *ICE SLICE LIES
+  winter-13  Sledding Hill  DIDLEGNS: *SLEDDING *SLIDE *SLED GLIDES SINGLE DESIGN
+  winter-14  Ice Skating  TAEKSS: *SKATES *SKATE STAKES STEAKS STAKE TASKS
+  winter-15  Frozen Pond  SPODN: *PONDS *POND NODS PODS SON NOD
+  winter-16  Snowstorm  OMTSSR: *STORMS *STORM ROTS MOST SORTS SORT
+  winter-17  Shoveling Snow  SHSEOLV: *SHOVELS *SHOVEL *SHOVE SOLVES SOLVE LOVES
+  winter-18  Snowshoes  WOOSENHS: *SNOWSHOE *SNOW *SHOE SHONE WHOSE SHOES
+  winter-19  Penguin Parade  NNPUIGSE: *PENGUINS *PENGUIN PINES INNS PUNS SPIN
+  winter-20  Northern Lights  OERTNNHR: *NORTHERN *NORTH THRONE HORNET OTHER TORN
+
+add-on challenge-501 (/word-voltage/challenge-501-760.json): levels 501-760
+  circuit 26: 7 letters, 12-12 words, shortest word 4
+  circuit 27: 8 letters, 12-12 words, shortest word 4
+  circuit 28: 8 letters, 12-12 words, shortest word 4
+  circuit 29: 8 letters, 13-13 words, shortest word 4
+  circuit 30: 8 letters, 13-13 words, shortest word 4
+  circuit 31: 7 letters, 12-12 words, shortest word 4
+  circuit 32: 7 letters, 12-12 words, shortest word 4
+  circuit 33: 8 letters, 14-14 words, shortest word 4
+  circuit 34: 8 letters, 14-14 words, shortest word 4
+  circuit 35: 8 letters, 12-12 words, shortest word 5
+  circuit 36: 8 letters, 12-12 words, shortest word 5
+  circuit 37: 8 letters, 14-14 words, shortest word 4
+  circuit 38: 8 letters, 14-14 words, shortest word 4
+  c-501  ADSTPEU: UPDATES UPDATE TAPES DUETS SETUP UPSET DATES PASTE TAPED TAPS USED APES  (+122 bonus)
+  c-521  CETSHESK: SKETCHES CHEEKS CHESS SHEETS CHESTS SKETCH CHEST SEEKS THESE SEES TEES SEEK  (+51 bonus)
+  c-541  YSRIAWTA: STAIRWAY TIARAS STRAY STAY WAITS TRAYS STRAW RAYS TRAY TARS SWAY ARTS  (+105 bonus)
+  c-561  PESSOIDE: EPISODES EPISODE SPIES POSES SPEED DOSES PIES SIDES SPIED SEEDS DOSE SIDE SIPS  (+95 bonus)
+  c-581  UDSAMSIT: STADIUMS STADIUM MISTS ADMITS ADMIT MIDST SUITS SUMS SITS SUIT MATS MIST MUST  (+123 bonus)
+  c-601  ERPRSOT: REPORTS REPORT ROPES PORES POETS STORE PESTO PORTS PEST SPORT TOPS SORE  (+107 bonus)
+  c-621  SGELUAE: LEAGUES LEAGUE GLUES EAGLES EASEL GALES AGES ELSE EAGLE LEASE SEAL GELS  (+64 bonus)
+  c-641  SOSTSPLE: SPOTLESS TOSSES SLOPES POLES LOSES POETS SLOPE PLOTS PESTO SLOTS POSTS PESTS STEPS LOTS  (+100 bonus)
+  c-661  BNCREAHS: BRANCHES RANCHES CRANES ARCHES CANES BRACE BEARS CRANE SEARCH BRANCH SCARE BRANS ACHES CASH  (+182 bonus)
+  c-681  TPRRNSIE: PRINTERS STRIPE PRINTER RIPENS INSERT SPRINT PRINT TRIES REINS TRIPS RIPEN RINSE  (+175 bonus)
+  c-701  SERTIGSN: STINGERS SINGERS STINGER INSERTS RESTING STERNS RINSES TRIES NESTS SITES STING RESTS  (+187 bonus)
+  c-721  DUNSLECI: INCLUDES INCLUDE UNCLES SLIDE UNCLE DINES LINED SINCE SLICE IDLE LENDS DUES LEND SLID  (+156 bonus)
+  c-741  RTCOLNSO: CONTROLS CONTROL STOOL ROOST ONTO ROOTS SCOOT COLTS SOON ROTS SNORT CORN ROOT LOST  (+99 bonus)
 
 every new level was made at its full spec
 
 candidates rejected on the way (a base word can be tried by many levels):
+  12819  too few common words in the wheel

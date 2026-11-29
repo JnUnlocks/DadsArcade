@@ -2,7 +2,8 @@
  * Circuits, badges, bolts and wheel styles -- and the ledger that awards them.
  *
  * Every reward is a line in a ledger: "first:family:f-012", "circuit:family:0",
- * "daily:2026-10-21:challenge", "bonus:f-012:5". Bolts, badges and styles are
+ * "daily:2026-10-21:challenge", "bonus:f-012:5". So is each downloaded
+ * add-on of levels ("addon:challenge-501"): once got, it's kept for good. Bolts, badges and styles are
  * all counted from those lines rather than stored as running totals. That one
  * choice is what makes rewards impossible to double-issue: a second tap, a
  * replay, a reload or another tab can only write a line that is already
@@ -47,10 +48,47 @@ export const CIRCUITS: readonly Circuit[] = [
   { id: "peak", name: "Lightning Peak", colors: ["#f8fbff", "#7748ff"] },
   { id: "star", name: "Star Circuit", colors: ["#ffd52a", "#3d8bff"] },
   { id: "ultra", name: "Ultra Voltage", colors: ["#ff4f7b", "#ffd52a"] },
+  // Challenge levels 501-760: the first download (pack.ts ADDONS), for
+  // players who'd finished all 500.
+  { id: "aurora", name: "Aurora Drive", colors: ["#2de1c2", "#ff3bd4"] },
+  { id: "comet", name: "Comet Coil", colors: ["#5cc8ff", "#ff8a2a"] },
+  { id: "galaxy", name: "Neon Galaxy", colors: ["#7748ff", "#7cff4f"] },
+  { id: "plasma", name: "Plasma Port", colors: ["#ff3bd4", "#3d8bff"] },
+  { id: "twister", name: "Turbo Twister", colors: ["#ffd52a", "#2de1c2"] },
+  { id: "quantum", name: "Quantum Quarry", colors: ["#7cff4f", "#ff4f7b"] },
+  { id: "lighthouse", name: "Laser Lighthouse", colors: ["#f8fbff", "#ff8a2a"] },
+  { id: "solar", name: "Solar Flare", colors: ["#ffb020", "#7748ff"] },
+  { id: "nova", name: "Nova Network", colors: ["#19dfff", "#ff3bd4"] },
+  { id: "front", name: "Storm Front", colors: ["#3d8bff", "#f8fbff"] },
+  { id: "crystal", name: "Crystal Current", colors: ["#2de1c2", "#ffd52a"] },
+  { id: "hyperdrive", name: "Hyperdrive", colors: ["#ff4f7b", "#7cff4f"] },
+  { id: "supernova", name: "Supernova", colors: ["#ffd52a", "#ff3bd4"] },
 ];
 
-/** How many circuits each path has: the pack test holds the pack to this. */
+/** How many circuits each path's main pack has: the pack test holds it to this. */
 export const PATH_CIRCUITS: Readonly<Record<Difficulty, number>> = { family: 5, challenge: 25 };
+
+/**
+ * Circuits past the main pack, and the add-on that brings them (circuit
+ * indexes, 0-based, `to` not included). A badge or wheel style for one stays
+ * out of sight until its levels are on the phone.
+ */
+export const ADDON_CIRCUITS: ReadonlyArray<{ addon: string; difficulty: Difficulty; from: number; to: number }> = [
+  { addon: "challenge-501", difficulty: "challenge", from: 25, to: 38 },
+];
+
+/** Which add-on a circuit comes in, or undefined for the main pack. */
+export function addonOfCircuit(difficulty: Difficulty, circuit: number): string | undefined {
+  return ADDON_CIRCUITS.find((a) => a.difficulty === difficulty && circuit >= a.from && circuit < a.to)?.addon;
+}
+
+/** Every circuit a path can have, main pack and add-ons together. */
+export function circuitsOn(difficulty: Difficulty): number {
+  return Math.max(
+    PATH_CIRCUITS[difficulty],
+    ...ADDON_CIRCUITS.filter((a) => a.difficulty === difficulty).map((a) => a.to),
+  );
+}
 
 /** 0-based level index to 0-based circuit index. */
 export function circuitOf(levelIndex: number): number {
@@ -70,6 +108,7 @@ export const dailyLine = (date: string, difficulty: Difficulty) => `daily:${date
 export const bonusLine = (identity: string, milestone: number) => `bonus:${identity}:${milestone}`;
 export const themeLine = (themeId: string, puzzleId: string) => `theme:${themeId}:${puzzleId}`;
 export const themeDoneLine = (themeId: string) => `themedone:${themeId}`;
+export const addonLine = (addonId: string) => `addon:${addonId}`;
 
 // ----- Themes -----
 
@@ -91,6 +130,23 @@ export interface Theme {
  * found. The words for each live in scripts/word-voltage/data/themes/.
  */
 export const THEMES: readonly Theme[] = [
+  {
+    id: "christmas",
+    name: "Christmas",
+    short: "CHRISTMAS",
+    blurb: "Stockings, sleigh bells, cookies and a tree full of presents.",
+    // A truer red than Dad's Garage's pink, beside a holly green.
+    colors: ["#ff4545", "#4dff7c"],
+    badge: "Santa's Helper",
+  },
+  {
+    id: "winter",
+    name: "Winter Wonderland",
+    short: "WINTER",
+    blurb: "Snowmen, sledding, mittens and a penguin parade.",
+    colors: ["#5cc8ff", "#f8fbff"],
+    badge: "Snow Day Champ",
+  },
   {
     id: "halloween",
     name: "Halloween",
@@ -150,6 +206,8 @@ export interface Badge {
   /** The exact rule, against the ledger. */
   readonly earned: (ledger: ReadonlySet<string>) => boolean;
   readonly color: string;
+  /** Kept out of sight until this add-on's levels are on the phone. */
+  readonly addon?: string;
 }
 
 const CIRCUIT_BADGE_NAMES = [
@@ -178,6 +236,19 @@ const CIRCUIT_BADGE_NAMES = [
   "Peak Climber",
   "Star Wirer",
   "Ultra Legend",
+  "Aurora Ace",
+  "Comet Catcher",
+  "Galaxy Glider",
+  "Plasma Spark",
+  "Twister Tamer",
+  "Quantum Quester",
+  "Lighthouse Keeper",
+  "Solar Sailor",
+  "Network Wizard",
+  "Front Runner",
+  "Current Surfer",
+  "Hyperdrive Pilot",
+  "Supernova Champion",
 ];
 
 export const BADGES: readonly Badge[] = [
@@ -189,15 +260,17 @@ export const BADGES: readonly Badge[] = [
     color: "#19dfff",
   },
   ...(["family", "challenge"] as const).flatMap((difficulty) =>
-    CIRCUITS.slice(0, PATH_CIRCUITS[difficulty]).map(
-      (circuit, index): Badge => ({
+    CIRCUITS.slice(0, circuitsOn(difficulty)).map((circuit, index): Badge => {
+      const addon = addonOfCircuit(difficulty, index);
+      return {
         id: `${difficulty}-${circuit.id}`,
         name: CIRCUIT_BADGE_NAMES[index]!,
         says: `Finish ${circuit.name} on ${PATH_NAMES[difficulty]}`,
         earned: (ledger) => ledger.has(circuitLine(difficulty, index)),
         color: circuit.colors[0],
-      }),
-    ),
+        ...(addon ? { addon } : {}),
+      };
+    }),
   ),
   ...THEMES.map(
     (theme): Badge => ({
@@ -221,6 +294,8 @@ export interface Cosmetic {
   readonly rim: string;
   readonly trail: string;
   readonly unlocked: (ledger: ReadonlySet<string>) => boolean;
+  /** Kept out of sight until this add-on's levels are on the phone. */
+  readonly addon?: string;
 }
 
 const STYLE_COLORS: ReadonlyArray<{ tile: string; rim: string; trail: string }> = [
@@ -249,6 +324,19 @@ const STYLE_COLORS: ReadonlyArray<{ tile: string; rim: string; trail: string }> 
   { tile: "#f8fbff", rim: "#7748ff", trail: "#ffd52a" },
   { tile: "#ffd52a", rim: "#3d8bff", trail: "#ff3bd4" },
   { tile: "#ff4f7b", rim: "#ffd52a", trail: "#19dfff" },
+  { tile: "#2de1c2", rim: "#ff3bd4", trail: "#ffd52a" },
+  { tile: "#5cc8ff", rim: "#ff8a2a", trail: "#f8fbff" },
+  { tile: "#7748ff", rim: "#7cff4f", trail: "#ffd52a" },
+  { tile: "#ff3bd4", rim: "#3d8bff", trail: "#7cff4f" },
+  { tile: "#ffd52a", rim: "#2de1c2", trail: "#ff3bd4" },
+  { tile: "#7cff4f", rim: "#ff4f7b", trail: "#19dfff" },
+  { tile: "#f8fbff", rim: "#ff8a2a", trail: "#7748ff" },
+  { tile: "#ffb020", rim: "#7748ff", trail: "#2de1c2" },
+  { tile: "#19dfff", rim: "#ff3bd4", trail: "#7cff4f" },
+  { tile: "#3d8bff", rim: "#f8fbff", trail: "#ffd52a" },
+  { tile: "#2de1c2", rim: "#ffd52a", trail: "#ff4f7b" },
+  { tile: "#ff4f7b", rim: "#7cff4f", trail: "#f8fbff" },
+  { tile: "#ffd52a", rim: "#ff3bd4", trail: "#19dfff" },
 ];
 
 export const COSMETICS: readonly Cosmetic[] = [
@@ -261,8 +349,9 @@ export const COSMETICS: readonly Cosmetic[] = [
     trail: "#19dfff",
     unlocked: () => true,
   },
-  ...CIRCUITS.map(
-    (circuit, index): Cosmetic => ({
+  ...CIRCUITS.map((circuit, index): Cosmetic => {
+    const addon = addonOfCircuit("challenge", index);
+    return {
       id: circuit.id,
       name: `${circuit.name} wheel`,
       says:
@@ -272,8 +361,9 @@ export const COSMETICS: readonly Cosmetic[] = [
       ...STYLE_COLORS[index]!,
       unlocked: (ledger) =>
         ledger.has(circuitLine("family", index)) || ledger.has(circuitLine("challenge", index)),
-    }),
-  ),
+      ...(addon ? { addon } : {}),
+    };
+  }),
 ];
 
 export function cosmeticById(id: string): Cosmetic {

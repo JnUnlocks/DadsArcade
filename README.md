@@ -32,7 +32,7 @@ leaderboard, a real pause button, and it plays with no signal.
 | **Forest Dash** | Endless-runner platformers | One button: tap to jump, hold to glide. A race rather than a survival run — falls and trips cost time, never the race — against a computer racer who is a recording of a bot running the same course on the same physics, so he can't do anything you can't. Four courses and a new one every day built from the date, four animals to race as, and the family's fastest runs (and your own) replayed beside you from their saved button presses |
 | **Uncle Potato Head Number Game** | The number puzzle in a newspaper | It's Sudoku, with a potato in a bow tie to cheer you on. One puzzle a day, the same for everyone, one play of it, and a week that climbs from easy on Monday to the hard one on Sunday. Difficulty is graded by the technique a puzzle needs, not by how many squares are given. Built for one thumb: tap a number, then every square it goes in |
 | **Dad's Prize Drop** | Drop-and-merge games | Slide to aim, let go to drop. Two toys the same become the next prize up a ladder of ten, and the run ends when the pile won't stay under the line. The physics is written by hand and every prize is a circle, whatever toy is drawn inside it, so a pile sits still and a merge is never a surprise. A DAILY DROP hands everyone the same seeded run of prizes, with the attempt saved as it goes so only the first go counts |
-| **Word Voltage** | Letter-wheel crossword games | Drag across a wheel of letters to spell words that fill a small crossword, where crossing words share their squares. 100 Family and 500 Challenge levels, themed sets (Halloween, Dad's Garage, Bible Stories), a shared Daily Charge, hints that are free and only ever cost stars, and no timer. Every board is made offline and checked by a strict validator before it ships |
+| **Word Voltage** | Letter-wheel crossword games | Drag across a wheel of letters to spell words that fill a small crossword, where crossing words share their squares. 100 Family and 500 Challenge levels (plus 501-760 as a download for players who finish 500), themed sets (Christmas, Winter Wonderland, Halloween, Dad's Garage, Bible Stories), a shared Daily Charge, hints that are free and only ever cost stars, and no timer. Every board is made offline and checked by a strict validator before it ships |
 | **Solitaire** | Klondike, the one on every office PC around 2001 | Draw one or draw three, the PC's standard scoring (points per move, two off every ten seconds, a bonus for a fast win), unlimited undo, and the cards bouncing off the table when you win. Laid out for a phone on its side, and a phone that won't rotate gets the table turned for it |
 | **Circuit Climb** | Upward-bouncing platformers | JES COIL, a spring robot, bounces by himself; you only steer. Landings are swept, so no speed falls through a pad, and pads are solid from above only. The level is generated from a seed with a guaranteed route of still, solid pads, each step checked against how far JES can actually move sideways from the worst landing, and a test bot climbs many seeds past the hardest settings to prove it. Relays light the city behind them; JUNIOR has wider pads and its own scores |
 | **Marble Switch** | Desktop marble-run toys | Clear rails, brass-lever switches and glass marbles into shape-matched cups. The track is a directed graph with no loops; marbles roll on simulation time and read a switch as they cross it, with a tap at the same instant counting first. Twenty checked-in boards in two packs (the Workshop adds flippers, turntables, geared switches and light gates), each proved solvable in tests: Junior by a search for the fewest flips (which sets the three-star target), Classic by playing it with a fair window for every flip |
@@ -546,8 +546,9 @@ gives you letters of the next. Fill every word and the level is Powered Up.
   through it: levels 101-200 in v0.32.0 (seven letters, 9 to 12 words, no
   three-letter words from 141), and 201-500 in v0.33.0 (seven letters and 12
   words to 300; eight-letter wheels from 301, 10 to 14 words; boards up to
-  11x11 from 401; every word five letters or more from 470). Levels open one
-  at a time, and any finished one can be replayed.
+  11x11 from 401; every word five letters or more from 470). Levels 501-760
+  (v0.50.0, 13 more circuits) are a download, below. Levels open one at a
+  time, and any finished one can be replayed.
 - **Nobody loses.** There's no timer and no failure. A wrong word says "Try
   another word" and costs nothing. HINT lights up one square, is free and
   never runs out, and stars only count hints: three with none, two with one
@@ -569,7 +570,8 @@ gives you letters of the next. Fill every word and the level is Powered Up.
 
 THEMES on the home screen are short sets of levels on one subject, open to
 everyone from the start: Halloween, Dad's Garage and Bible Stories, 20 levels
-each (v0.34.0). Each level is a scene with a name ("Witch's Hat", "Under the
+each (v0.34.0), then Christmas (25, one for each day of December up to the
+25th, though none waits for its date) and Winter Wonderland (20) in v0.50.0. Each level is a scene with a name ("Witch's Hat", "Under the
 Hood", "Noah's Ark"); its own theme words glow when found, and finishing every
 level of a theme earns its badge.
 
@@ -594,14 +596,46 @@ To add a theme: add it to `THEMES` in `rewards.ts`, write its file, freeze
 the current pack (`RELEASED` in `generate.ts`), bump `PACK_VERSION`, and run
 `npm run wv:generate`. A theme already released is kept exactly as it is.
 
+### More levels, as a download (add-ons)
+
+Challenge levels past 500 aren't in the pack, so a phone whose player is on
+level 40 never carries them. They come as **add-ons**: files of their own
+beside the pack (`ADDONS` in `pack.ts`; the first is
+`public/word-voltage/challenge-501-760.json`, 260 levels, about 80 KB over
+the wire).
+
+- **Earned, then asked for.** Once level 500 is finished, the home screen's
+  big button reads NEW LEVELS · 501–760, the result card for level 500 offers
+  GET LEVELS 501–760, and the LEVELS list says so at the bottom. Before that,
+  the LEVELS list only says they're coming. Nothing is fetched until the
+  player taps.
+- **Remembered.** A download writes `addon:challenge-501` to the save's
+  ledger, which only ever grows. On every later open the game loads the pack,
+  then that add-on, and the levels simply carry on from 500.
+- **Offline after the first time.** The service worker keeps add-ons in a
+  cache of their own (`word-voltage-addons`) that a release doesn't clear. If
+  one can't be had (a new phone, no signal), the path stops at 500 and the
+  button offers to load it again; nothing in the save is lost, because
+  progress is keyed on level ids (`c-501`), never on position.
+- **Circuits, badges, wheel styles.** Each add-on's circuits are in
+  `CIRCUITS`, and `ADDON_CIRCUITS` in `rewards.ts` says which add-on brings
+  them; the COLLECTION keeps their badges and styles out of sight until those
+  levels are on the phone.
+- **Frozen like a pack.** Once released, an add-on file is never edited: list
+  its id in `RELEASED_ADDONS` in `generate.ts`, and the next add-on (761 and
+  up) gets a new file, a new `ADDONS` entry starting where it ends, and new
+  circuits. `pack.test.ts` checks the chain: each starts on the level after
+  the last, validates together with the pack (no wheel twice), and its button
+  states its size honestly.
+
 ### Where the puzzles come from
 
 Not from a seed on the phone. `npm run wv:generate` makes the puzzles
 offline, from the arcade's own family word lists for the board words and the
 public-domain ENABLE list for bonus words, and writes them to
-`public/word-voltage/pack-v4.json`: 861 puzzles (a practice board, 100
-Family and 500 Challenge levels, 60 themed levels, and 100 days x 2
-dailies), about 170 KB over the wire, downloaded once. It's
+`public/word-voltage/pack-v5.json`: 906 puzzles (a practice board, 100
+Family and 500 Challenge levels, 105 themed levels, and 100 days x 2
+dailies), about 185 KB over the wire, downloaded once. It's
 deterministic, and it won't write a pack the validator rejects. The service worker caches that file when the
 arcade installs, so every level and every daily plays with no signal, even
 if Word Voltage was never opened while online.

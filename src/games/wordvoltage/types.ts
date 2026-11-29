@@ -62,4 +62,6 @@ export interface Pack {
   readonly tutorial: string;
   /** Theme id (see rewards.ts THEMES) to its levels, in order. */
   readonly themes: Readonly<Record<string, readonly string[]>>;
+  /** Add-ons merged into this copy (pack.ts ADDONS), in order. None in the file itself. */
+  readonly addons?: readonly string[];
 }

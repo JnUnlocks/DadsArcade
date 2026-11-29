@@ -8,22 +8,32 @@
  * Bump CACHE_VERSION on any release that changes the shell.
  */
 
-const CACHE_VERSION = "dads-arcade-v44";
+const CACHE_VERSION = "dads-arcade-v45";
+
+/**
+ * Word Voltage's add-ons (levels 501 and up) are fetched only by a player
+ * who's finished the levels before them, and kept in a cache of their own
+ * that a release doesn't clear, so they stay playable offline across
+ * updates. Like the pack, an add-on file never changes once released.
+ */
+const ADDON_CACHE = "word-voltage-addons";
+const isAddon = (url) => /^\/word-voltage\/challenge-\d+-\d+\.json$/.test(url.pathname);
 
 /**
  * Enough to boot offline; hashed build assets are cached on first visit.
  *
  * Word Voltage's puzzle pack is here too, so every level and every Daily
  * Charge plays offline even on a phone that never opened the cabinet while it
- * had signal. Its name carries its version (pack-v4.json) and it never
- * changes once released, so caching it for good is safe.
+ * had signal. Its name carries its version (pack-v5.json) and it never
+ * changes once released, so caching it for good is safe. Its add-ons are
+ * not here: see ADDON_CACHE.
  */
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
-  "/word-voltage/pack-v4.json",
+  "/word-voltage/pack-v5.json",
 ];
 
 self.addEventListener("install", (event) => {
@@ -44,7 +54,9 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)),
+          keys
+            .filter((key) => key !== CACHE_VERSION && key !== ADDON_CACHE)
+            .map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -104,6 +116,23 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => caches.match("/").then((hit) => hit ?? Response.error())),
+    );
+    return;
+  }
+
+  // An add-on: from its own cache, or fetched once and kept there.
+  if (isAddon(url)) {
+    event.respondWith(
+      caches.open(ADDON_CACHE).then((cache) =>
+        cache.match(request).then(
+          (hit) =>
+            hit ??
+            fetch(request).then((response) => {
+              if (response.ok) cache.put(request, response.clone());
+              return response;
+            }),
+        ),
+      ),
     );
     return;
   }

@@ -12,7 +12,7 @@ puzzle in the pack carries its own list of accepted bonus words.
 | Bonus words | ENABLE (Enhanced North American Benchmark Lexicon), as the arcade already ships it in `public/crossword-words.txt` | Public domain. Built by `scripts/build-wordlist.mjs` from `enable1.txt` ([dolph/dictionary](https://github.com/dolph/dictionary)) |
 | Target words | Letter Lock's answers (`src/games/letterlock/words.ts`) | Written by hand for this arcade |
 | | Mom Mom's Crossword clue bank (`src/games/crossword/clues.ts`) | Written by hand for this arcade |
-| | `data/extra-targets.txt`, `data/extra-targets-2.txt` | Written by hand for Word Voltage |
+| | `data/extra-targets.txt`, `data/extra-targets-2.txt`, `data/extra-targets-3.txt` | Written by hand for Word Voltage |
 | Deny list | `data/bonus-deny.txt` | Written by hand for Word Voltage |
 
 Nothing was taken from another word game's dictionary, levels or art.
@@ -108,3 +108,16 @@ Everything Word Voltage shows is made in code, like the rest of the arcade:
   platform's sans-serif for letters and controls). None are bundled.
 
 No generated mock-up image is used anywhere in the game.
+
+`pack-v5.json` (v0.50.0, Nov 2026) is v4 unchanged plus two more themes:
+Christmas (25 levels) and Winter Wonderland (20). Challenge levels 501-760
+are not in it: they're the first add-on, `challenge-501-760.json`, fetched
+only by a player who has finished level 500. For those, `extra-targets-3.txt`
+adds about 2,100 plain plurals of words already on the target lists
+(CANDLES, PLANETS, TRAINS), read by hand with the odd ones struck (ABLES,
+MONEYS, ARMIES, KARAOKES). Eight-letter wheels need their four- and
+five-letter plurals to carry a 12- to 14-word board; without them the lists
+had about 200 good wheels left, with them over 1,000. `generate.ts` also
+keeps HATERS, LIARS and SNARES off new boards (`NOT_ON_NEW_BOARDS`); they
+stay on the target list only because released levels use them.
+

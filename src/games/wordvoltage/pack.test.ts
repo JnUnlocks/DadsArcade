@@ -11,15 +11,25 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { describe, it } from "node:test";
 
 import { loadTheme, loadWordLists } from "../../../scripts/word-voltage/lexicon.ts";
 import { dailyDate } from "./daily.ts";
 import { canSpell } from "./letters.ts";
-import { decodePack, PACK_URL } from "./pack.ts";
+import { ADDONS, decodeAddon, decodePack, mergeAddon, nextAddon, PACK_URL } from "./pack.ts";
 import { FRESH_ATTEMPT, makeLevel, useHint } from "./play.ts";
 import { buildBoard } from "./board.ts";
-import { LEVELS_PER_CIRCUIT, PATH_CIRCUITS, THEMES } from "./rewards.ts";
+import {
+  ADDON_CIRCUITS,
+  BADGES,
+  CIRCUITS,
+  circuitsOn,
+  COSMETICS,
+  LEVELS_PER_CIRCUIT,
+  PATH_CIRCUITS,
+  THEMES,
+} from "./rewards.ts";
 import { validatePack } from "./validate.ts";
 
 const pack = decodePack(
@@ -131,11 +141,11 @@ describe("the content pack", () => {
     }
   });
 
-  it("has the three themes, twenty levels each, every one named and on theme", () => {
+  it("has every theme, twenty levels each (Christmas 25), every one named and on theme", () => {
     assert.deepEqual(Object.keys(pack.themes).sort(), THEMES.map((t) => t.id).sort());
     for (const theme of THEMES) {
       const ids = pack.themes[theme.id]!;
-      assert.equal(ids.length, 20, theme.id);
+      assert.equal(ids.length, theme.id === "christmas" ? 25 : 20, theme.id);
       for (const id of ids) {
         const puzzle = pack.puzzles[id]!;
         assert.ok(puzzle.title, id);
@@ -156,7 +166,7 @@ describe("the content pack", () => {
     }
   });
 
-  for (const released of ["1", "2", "3"]) {
+  for (const released of ["1", "2", "3", "4"]) {
     it(`keeps every puzzle, level and daily of pack v${released}, already on phones`, () => {
       // Saves, stars and rewards are keyed on these ids: a released pack's
       // content must come through every later pack exactly as it was.
@@ -173,6 +183,7 @@ describe("the content pack", () => {
       }
       for (const [date, entry] of Object.entries(old.daily)) assert.deepEqual(pack.daily[date], entry, date);
       assert.equal(pack.tutorial, old.tutorial);
+      for (const [id, ids] of Object.entries(old.themes)) assert.deepEqual(pack.themes[id], ids, id);
     });
   }
 
@@ -202,5 +213,103 @@ describe("the content pack", () => {
     } else if (today >= dates[0]!) {
       assert.ok(pack.daily[today], `no daily for ${today}`);
     }
+  });
+});
+
+describe("the add-ons: levels past the end of a path, downloaded only when earned", () => {
+  const files = ADDONS.map((addon) => ({
+    addon,
+    bytes: readFileSync(new URL(`../../../public${addon.url}`, import.meta.url)),
+  }));
+  let full = pack;
+  for (const { bytes } of files) full = mergeAddon(full, decodeAddon(JSON.parse(bytes.toString("utf8"))));
+
+  it("are not in the pack every phone loads", () => {
+    assert.equal(pack.campaign.challenge.length, 500);
+    assert.equal(pack.addons, undefined);
+    for (const { addon } of files) {
+      assert.ok(!pack.puzzles[`c-${addon.first}`], `${addon.id} leaked into the pack`);
+    }
+  });
+
+  it("each carry on from the level before, numbered on with nothing skipped", () => {
+    let expected = pack.campaign.challenge.length + 1;
+    let merged = pack;
+    for (const { addon, bytes } of files) {
+      const content = decodeAddon(JSON.parse(bytes.toString("utf8")));
+      assert.equal(content.id, addon.id);
+      assert.equal(addon.first, expected, addon.id);
+      assert.equal(content.campaign.length, addon.last - addon.first + 1, addon.id);
+      content.campaign.forEach((id, i) => assert.equal(id, `c-${addon.first + i}`));
+      assert.equal(nextAddon(merged, addon.difficulty), addon);
+      merged = mergeAddon(merged, content);
+      expected = addon.last + 1;
+    }
+    assert.equal(nextAddon(merged, "challenge"), undefined);
+    assert.throws(() => mergeAddon(pack, decodeAddon({ ...JSON.parse(files[0]!.bytes.toString("utf8")), first: 400 })));
+  });
+
+  it("pass the strict validator together with the pack: no repeated wheel, no near twins", () => {
+    const errors = validatePack(full, lexicon, 90);
+    assert.deepEqual(errors.slice(0, 20), []);
+  });
+
+  it("list every bonus word their wheels spell", () => {
+    const bonus = [...words.bonus];
+    for (const { addon } of files) {
+      for (const id of full.campaign[addon.difficulty].slice(addon.first - 1)) {
+        const puzzle = full.puzzles[id]!;
+        const targets = new Set(puzzle.words.map((p) => p.word));
+        const expected = bonus
+          .filter((w) => w.length <= puzzle.letters.length && canSpell(w, puzzle.letters) && !targets.has(w))
+          .sort();
+        assert.deepEqual([...puzzle.bonus].sort(), expected, id);
+      }
+    }
+  });
+
+  it("stay hard: seven or eight letters, twelve to fourteen words, no three-letter words", () => {
+    for (const { addon } of files) {
+      for (const id of full.campaign[addon.difficulty].slice(addon.first - 1)) {
+        const puzzle = full.puzzles[id]!;
+        const board = buildBoard(puzzle);
+        assert.ok(puzzle.letters.length >= 7 && puzzle.letters.length <= 8, id);
+        assert.ok(puzzle.words.length >= 12 && puzzle.words.length <= 14, id);
+        assert.ok(Math.min(...puzzle.words.map((p) => p.word.length)) >= 4, id);
+        assert.ok(board.rows <= 11 && board.cols <= 11, id);
+        const level = makeLevel(puzzle);
+        let attempt = FRESH_ATTEMPT;
+        for (let i = 0; i < 300 && !attempt.completed; i += 1) attempt = useHint(level, attempt).attempt;
+        assert.ok(attempt.completed, id);
+      }
+    }
+  });
+
+  it("are small enough to be worth the wait", () => {
+    for (const { addon, bytes } of files) {
+      assert.ok(bytes.length < 300_000, `${addon.id} is ${bytes.length} bytes`);
+      // The button gives the download as it comes over the wire, compressed.
+      const kb = Math.round(gzipSync(bytes).length / 1000 / 10) * 10;
+      assert.equal(addon.size, `${kb} KB`, `${addon.id}: the button should say about ${kb} KB`);
+    }
+  });
+
+  it("each bring a named circuit, badge and wheel style for every twenty levels", () => {
+    const circuits = full.campaign.challenge.length / LEVELS_PER_CIRCUIT;
+    assert.equal(circuitsOn("challenge"), circuits);
+    assert.ok(CIRCUITS.length >= circuits);
+    for (const span of ADDON_CIRCUITS) {
+      const addon = ADDONS.find((a) => a.id === span.addon)!;
+      assert.equal(span.from, (addon.first - 1) / LEVELS_PER_CIRCUIT, addon.id);
+      assert.equal(span.to, addon.last / LEVELS_PER_CIRCUIT, addon.id);
+    }
+    assert.equal(BADGES.filter((b) => b.id.startsWith("challenge-")).length, circuits);
+    // Family and Challenge share a circuit's badge name; an add-on's are new.
+    const older = new Set(BADGES.filter((b) => !b.addon).map((b) => b.name));
+    const added = BADGES.filter((b) => b.addon).map((b) => b.name);
+    assert.equal(new Set(added).size, added.length, "an add-on badge name repeats");
+    for (const name of added) assert.ok(!older.has(name), `${name} is already a badge`);
+    assert.equal(COSMETICS.filter((c) => c.addon === "challenge-501").length, 13);
+    assert.equal(PATH_CIRCUITS.challenge, 25);
   });
 });

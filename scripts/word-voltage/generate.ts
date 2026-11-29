@@ -24,14 +24,28 @@
  * it is, and only adds what's new. Pack v1 (Oct 21, 2026) was made from
  * scratch by the build further down; v2 (Oct 24, 2026) added Challenge
  * levels 101-200 on top of it, and v3 (Oct 25, 2026) levels 201-500 on top
- * of v2, and v4 (Oct 25, 2026) the first three themes. To add more, freeze the current pack by
+ * of v2, and v4 (Oct 25, 2026) the first three themes, and v5 (Dec 2026)
+ * Christmas and Winter Wonderland. To add more, freeze the current pack by
  * adding it to RELEASED, bump PACK_VERSION, and add to EXTENSIONS.
+ *
+ * Levels past the end of a path go in a downloadable add-on instead (see
+ * ADDONS in src/games/wordvoltage/pack.ts), so the pack every phone loads
+ * stays the size it is. Pack v5 came with the first: Challenge 501-760.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { Rng } from "../../src/core/rng.ts";
-import { decodePack, encodePuzzle, PACK_VERSION, type PackFile } from "../../src/games/wordvoltage/pack.ts";
+import {
+  ADDONS,
+  type AddonFile,
+  decodeAddon,
+  decodePack,
+  encodePuzzle,
+  mergeAddon,
+  PACK_VERSION,
+  type PackFile,
+} from "../../src/games/wordvoltage/pack.ts";
 import { letterCounts, letterSignature } from "../../src/games/wordvoltage/letters.ts";
 import type { Difficulty, Pack, Placement, Puzzle } from "../../src/games/wordvoltage/types.ts";
 import {
@@ -53,13 +67,24 @@ export const DAILY_START = "2026-10-21";
 export const DAILY_DAYS = 100;
 
 /** The newest pack already on phones. Everything in it is kept as it is. */
-const RELEASED = "3";
+const RELEASED = "4";
 
 /** What this pack adds on top of RELEASED: levels from..to of one path. */
 const EXTENSIONS: ReadonlyArray<{ difficulty: Difficulty; from: number; to: number }> = [];
 
 /** At most this many levels per theme, one per scene, in the file's order. */
 const THEME_LEVELS = 20;
+/** Christmas has one for each day of December up to the 25th. */
+const THEME_LEVELS_FOR: Readonly<Record<string, number>> = { christmas: 25 };
+
+/**
+ * Downloadable level packs (see ADDONS in src/games/wordvoltage/pack.ts):
+ * levels that carry on a path past the end of the main pack, in a file of
+ * their own that a phone only fetches once its player has finished the
+ * level before them. Like a pack, an add-on file is frozen once released;
+ * list it in RELEASED_ADDONS and it's read back instead of made again.
+ */
+const RELEASED_ADDONS: readonly string[] = [];
 
 interface Spec {
   letters: number;
@@ -112,7 +137,23 @@ function extendedChallengeSpec(level: number): Spec {
   // lists have that can carry a board like that, so they end the path.
   if (level <= 430) return { letters: 8, words: 13, repeats: true, minLength: 4 };
   if (level <= 469) return { letters: 8, words: 14, repeats: true, minLength: 4 };
-  return { letters: 8, words: 12, repeats: true, minLength: 5 };
+  if (level <= 500) return { letters: 8, words: 12, repeats: true, minLength: 5 };
+  return addonChallengeSpec(level);
+}
+
+/**
+ * Challenge levels 501-760, the first download. A breather to start (seven
+ * letters, twelve words), then eight-letter wheels that build to fourteen
+ * words, a run with every word five letters or more, and a big finish.
+ */
+function addonChallengeSpec(level: number): Spec {
+  if (level <= 520) return { letters: 7, words: 12, repeats: true, minLength: 4, maxSide: 10 };
+  if (level <= 560) return { letters: 8, words: 12, repeats: true, minLength: 4, maxSide: 10 };
+  if (level <= 600) return { letters: 8, words: 13, repeats: true, minLength: 4 };
+  if (level <= 640) return { letters: 7, words: 12, repeats: true, minLength: 4 };
+  if (level <= 680) return { letters: 8, words: 14, repeats: true, minLength: 4 };
+  if (level <= 720) return { letters: 8, words: 12, repeats: true, minLength: 5 };
+  return { letters: 8, words: 14, repeats: true, minLength: 4 };
 }
 
 /**
@@ -331,7 +372,15 @@ function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 // ----- The pack -----
 
 const { targets, bonus: bonusWords, deny: denied } = loadWordLists();
-const targetList = [...targets].sort();
+
+/**
+ * Board words already on released levels (so they stay on the target list,
+ * or those levels would stop validating) that new levels leave off their
+ * boards: a kids' board can do without them. They still count as bonus
+ * words.
+ */
+const NOT_ON_NEW_BOARDS: ReadonlySet<string> = new Set(["HATERS", "LIARS", "SNARES"]);
+const targetList = [...targets].filter((w) => !NOT_ON_NEW_BOARDS.has(w)).sort();
 const bonusList = [...bonusWords].sort();
 
 const lexicon = {
@@ -574,6 +623,13 @@ for (const { difficulty, from, to } of EXTENSIONS) {
   }
 }
 
+// A released add-on's wheels are on phones too: nothing new may reuse one.
+for (const addon of ADDONS) {
+  if (!RELEASED_ADDONS.includes(addon.id)) continue;
+  const released = JSON.parse(readFileSync(new URL(`../../public${addon.url}`, import.meta.url), "utf8")) as AddonFile;
+  for (const p of decodeAddon(released).puzzles) usedWheels.add(letterSignature(p.letters));
+}
+
 // ----- Themes -----
 
 /**
@@ -652,7 +708,7 @@ for (const theme of THEMES) {
   const ids: string[] = [];
   const skipped: string[] = [];
   for (const scene of data.scenes) {
-    if (ids.length >= THEME_LEVELS) break;
+    if (ids.length >= (THEME_LEVELS_FOR[theme.id] ?? THEME_LEVELS)) break;
     const id = `${theme.id}-${String(ids.length + 1).padStart(2, "0")}`;
     const puzzle = makeThemePuzzle(id, scene, data, pool, bonusPool);
     if (!puzzle) {
@@ -685,6 +741,57 @@ if (errors.length > 0) {
   throw new Error(`The pack failed validation with ${errors.length} errors; nothing was written.`);
 }
 
+// ----- Add-ons -----
+
+/** Every add-on, made (or read back) on top of the pack and the ones before it. */
+const addonFiles: Array<{ addon: (typeof ADDONS)[number]; file: AddonFile; made: boolean }> = [];
+let withAddons: Pack = pack;
+for (const addon of ADDONS) {
+  const path = new URL(`../../public${addon.url}`, import.meta.url);
+  if (RELEASED_ADDONS.includes(addon.id)) {
+    const file = JSON.parse(readFileSync(path, "utf8")) as AddonFile;
+    withAddons = mergeAddon(withAddons, decodeAddon(file));
+    addonFiles.push({ addon, file, made: false });
+    continue;
+  }
+  const { difficulty, first, last } = addon;
+  const ids = withAddons.campaign[difficulty];
+  if (ids.length !== first - 1) throw new Error(`${addon.id} starts at ${first}, but ${difficulty} has ${ids.length} levels`);
+  const recent = ids.slice(-(NEAR_WINDOW - 1)).map((id) => withAddons.puzzles[id]!);
+  const made: Puzzle[] = [];
+  for (let level = first; level <= last; level += 1) {
+    const id = `${difficulty[0]}-${String(level).padStart(3, "0")}`;
+    let spec: Spec | null = difficulty === "challenge" ? extendedChallengeSpec(level) : familySpec(level);
+    let puzzle: Puzzle | null = null;
+    while (spec && !puzzle) {
+      try {
+        puzzle = makePuzzle(id, difficulty, spec, recent.slice(-(NEAR_WINDOW - 1)));
+      } catch {
+        spec = easier(spec);
+        if (spec) eased.push(`${id}: eased to ${spec.letters} letters, ${spec.words} words, ${spec.minLength ?? 3}+ letters each`);
+      }
+    }
+    if (!puzzle) throw new Error(`No puzzle could be made for ${id}, even eased`);
+    made.push(puzzle);
+    recent.push(puzzle);
+  }
+  const file: AddonFile = {
+    id: addon.id,
+    difficulty,
+    first,
+    campaign: made.map((p) => p.id),
+    puzzles: made.map(encodePuzzle),
+  };
+  const merged = mergeAddon(withAddons, decodeAddon(file));
+  const addonErrors = validatePack(merged, themedLexicon);
+  if (addonErrors.length > 0) {
+    console.error(addonErrors.slice(0, 40).join("\n"));
+    throw new Error(`${addon.id} failed validation with ${addonErrors.length} errors; nothing was written.`);
+  }
+  withAddons = merged;
+  addonFiles.push({ addon, file, made: true });
+}
+
 const file: PackFile = {
   version: PACK_VERSION,
   tutorial: base.tutorial,
@@ -696,6 +803,9 @@ const file: PackFile = {
 const out = new URL(`../../public/word-voltage/pack-v${PACK_VERSION}.json`, import.meta.url);
 mkdirSync(new URL(".", out), { recursive: true });
 writeFileSync(out, JSON.stringify(file) + "\n");
+for (const { addon, file: addonFile, made } of addonFiles) {
+  if (made) writeFileSync(new URL(`../../public${addon.url}`, import.meta.url), JSON.stringify(addonFile) + "\n");
+}
 
 // ----- The report -----
 
@@ -734,6 +844,20 @@ for (const p of added.filter((_, i) => i % 10 === 0)) {
   lines.push(`  ${p.id}  ${p.letters}: ${p.words.map((w) => w.word).join(" ")}  (+${p.bonus.length} bonus)`);
 }
 lines.push("", "themes (* marks a theme word):", ...themeReport);
+for (const { addon, file: addonFile, made } of addonFiles) {
+  const list = addonFile.campaign.map((id) => withAddons.puzzles[id]!);
+  lines.push("", `add-on ${addon.id} (${addon.url}): levels ${addon.first}-${addon.last}${made ? "" : ", released, kept unchanged"}`);
+  for (let at = 0; at < list.length; at += 20) {
+    const slice = list.slice(at, at + 20);
+    const sizes = [...new Set(slice.map((p) => p.letters.length))].join("/");
+    const counts = slice.map((p) => p.words.length);
+    const shortest = Math.min(...slice.flatMap((p) => p.words.map((w) => w.word.length)));
+    lines.push(`  circuit ${(addon.first - 1 + at) / 20 + 1}: ${sizes} letters, ${Math.min(...counts)}-${Math.max(...counts)} words, shortest word ${shortest}`);
+  }
+  for (const p of list.filter((_, i) => i % 20 === 0)) {
+    lines.push(`  ${p.id}  ${p.letters}: ${p.words.map((w) => w.word).join(" ")}  (+${p.bonus.length} bonus)`);
+  }
+}
 lines.push("", eased.length === 0 ? "every new level was made at its full spec" : `levels made easier than their spec (${eased.length}):`);
 lines.push(...eased.map((line) => `  ${line}`));
 lines.push("", "candidates rejected on the way (a base word can be tried by many levels):");
@@ -744,3 +868,6 @@ const report = lines.join("\n") + "\n";
 writeFileSync(new URL("generation-report.txt", import.meta.url), report);
 console.log(report);
 console.log(`Wrote ${puzzles.length} puzzles to public/word-voltage/pack-v${PACK_VERSION}.json`);
+for (const { addon, file: addonFile, made } of addonFiles) {
+  if (made) console.log(`Wrote ${addonFile.puzzles.length} puzzles to public${addon.url}`);
+}

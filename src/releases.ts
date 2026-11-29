@@ -34,6 +34,18 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.50.0",
+    date: "2026-11-29",
+    title: "Word Voltage: Christmas, Winter Wonderland, and levels 501 to 760",
+    notes: [
+      "WORD VOLTAGE has a CHRISTMAS theme: 25 levels, one for every day of December up to Christmas morning, and there's no waiting for the date: play them as fast as you like. Santa's workshop, reindeer games, cookies for Santa, carolers, stockings, the sleigh ride, and presents under the tree.",
+      "And WINTER WONDERLAND: 20 snow-day levels, from the first snowflakes and a snowman to sledding, ice skating, a penguin parade and the northern lights.",
+      "Their theme words glow when you find them. Finish all of Christmas to earn Santa's Helper, and all of Winter Wonderland for Snow Day Champ.",
+      "Finished all 500 CHALLENGE levels? There are 260 more. Tap NEW LEVELS on the Word Voltage home screen for a free download of levels 501 to 760, in 13 new circuits from Aurora Drive to Supernova, each with its own badge and wheel style.",
+      "Only players who've finished level 500 ever download them, so Word Voltage stays just as quick to open for everyone else. Once you have them, they play with no signal like the rest.",
+    ],
+  },
+  {
     version: "0.49.0",
     date: "2026-11-26",
     title: "Riley's Slime Shop: the birthday upgrade",

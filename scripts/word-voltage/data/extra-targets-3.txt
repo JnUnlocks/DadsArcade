@@ -1,0 +1,244 @@
+# Word Voltage: plain plurals, added for Challenge levels 501 and up.
+#
+# Every word here is the plural (or the "it does" verb form) of a word
+# already on a target list, spelled out by hand the same way extra-targets-2
+# spells its plurals: CANDLE is a target, so CANDLES is listed here. A long
+# wheel like STRAINED can carry a full board only when its common four- and
+# five-letter words count, and most of those are plurals.
+#
+# Made by listing each target + S / ES / IES that ENABLE has, then reading
+# the list and striking anything a family wouldn't say as a plural (ABLES,
+# BADS, MONEYS, GOOSES), anything that reads as another word (HEARSES,
+# TABES), and the -INGS and -EDS forms. Same bar as the other lists: nothing
+# rude, nothing about fighting, drinking or drugs.
+
+# ----- eight letters -----
+absences accounts achieves acrobats advances airlines airports apricots arranges articles
+attaches attempts attracts averages bakeries balances balloons banquets beanbags bedrooms
+bedtimes bicycles biscuits blenders blossoms boulders brackets branches breathes brothers
+buffalos builders burritos cabbages cabinets cactuses canvases captains caramels caravans
+catalogs catchers cautions ceilings chambers channels cheetahs cherries chickens chimneys
+circuits circuses citizens classics cleaners climates climbers coasters cobblers coconuts
+collects colleges colonies comedies comforts commands comments compares concerts connects
+contains contents contests controls copycats counties cowgirls crackers creators crickets
+crumbles crystals cultures cupcakes currents curtains cushions custards daytimes decimals
+delights dentists deposits desktops desserts displays doorways dressers drummers earnings
+elements encloses energies episodes examples exhibits explores families fashions feelings
+fictions fifteens finishes flannels flickers florists flutters fortunes forwards founders
+freckles freedoms freezers freights furnaces galaxies giraffes glimmers glistens glitters
+gondolas gorillas gourmets grammars grandmas grandpas granolas grumbles habitats
+haircuts hamsters handfuls headings hearings highways hoedowns horizons icebergs imagines
+improves includes inspires instants jackpots jasmines javelins jugglers keyholes
+kitchens ladybugs lanterns launches leathers lettuces lighters lobsters machines mammoths
+managers mansions measures meetings melodies mermaids messages millions minimums miracles
+missions mixtures monsters musicals mustards networks officers opinions outlines overalls
+panthers pantries partners passages pastures patients patterns payments peacocks pelicans
+penguins pictures pilgrims pinballs pioneers plasters plastics plateaus platters plumbers
+polishes portions predicts premiums prepares pretends prevents printers produces products
+programs projects provides puddings purposes pyramids quarters raccoons radishes receipts
+recitals recovers releases reptiles requests respects responds reunions reunites roosters
+routines scallops scatters sciences scooters seagulls searches seasides sections serpents
+services sessions shampoos sharpens shelters shimmers shingles shoppers shuffles silences
+sketches slippers snorkels sparkles spatters speakers specials spindles splashes squashes
+squeezes stadiums staplers starters steamers stencils stingers subjects suggests sunbeams
+sunrises supports surfaces survives sweepers switches teachers textures theaters thinkers
+thoughts toasters toddlers tomatoes tornados tourists tractors trailers treetops
+trinkets trophies troubles trumpets tugboats tuxedoes twinkles unicorns uniforms vanillas
+vehicles versions veterans villages vintages visitors volcanos voyagers walruses weddings
+welcomes wildcats workdays workouts
+
+# ----- seven letters -----
+accepts actions adjusts admires affords almonds amounts anchors animals answers
+appears arrives aspires atlases attends autumns avenues ballets bamboos
+bananas banjoes barrels baskets batches beaches beacons beakers beavers becomes
+beetles behaves belongs benches berries besides birches blesses blushes bonnets
+bonuses borders borrows bottles bottoms bounces brasses breaths breezes bridges
+bronzes brushes bubbles buckets buddies budgets buffets buggies bunches bundles
+bunnies burrows butters buttons buzzers caddies cameras candies canyons cargoes
+carpets carries carrots cartons castles catches cellars centers chances changes
+charges cheeses chilies circles classes closers closets clovers coaches cobwebs
+collars commons coppers cottons couches cougars cousins cradles crashes craters
+creates credits crosses crushes cuddles customs daddies dairies daisies dealers
+debates decides defends degrees departs depends derbies deserts designs details
+diaries dingoes ditches divides doctors dollars dollies donkeys doubles
+dusters efforts elevens emerges empties enables endings enemies entries errands
+escapes estates excepts expects experts fabrics factors fairies falcons fancies
+fathers fellows ferries fetches fiddles figures filters finales finches fingers
+flashes flavors fleeces flights flosses focuses follows forgets fossils
+freezes fringes futures gallons garages garnets gathers geckoes giggles gingers
+gliders glories goblins gophers grasses gravels gravies grilles grounds growths
+guesses guitars guppies hammers hampers happens hastens hatches heavens heights
+helpers hitches hollies hollows hoorays hornets huddles hunches hurdles hurries
+huskies hutches iguanas impacts imports incomes indexes infants inserts
+insists invents ivories jaguars jerseys jiffies jockeys jumbles jumpers jungles
+juniors kennels kitties lagoons laptops latches leagues leashes legends
+lengths liquids litters lobbies locales lockets lotuses lunches manages
+mangoes manners mantles marbles marches margins marinas marines markets marshes
+marvels matches mediums members mercies meteors methods middles minuses mobiles
+moments motions mottoes mulches mummies munches nannies narrows nectars
+nephews nibbles notches nutmegs objects obtains offices origins outfits parcels
+parties patches patrols peaches perches periods permits piggies pinches
+plushes pooches poppies porches pouches praises prefers presses princes profits
+puffins queries raffles rallies ranches reaches reasons recalls reduces regales
+regions relaxes reliefs remotes replies reports rescues results returns
+rhythms ripples rotates rubbers safaris saucers scrapes screams scripts seconds
+selects seniors setters settles shadows signals singles sliders sloshes slushes
+sneezes sockets sorbets sources spirits sprints squeaks staples strains strands
+streaks studies submits subways summits surveys swishes symbols tackles taffies
+tallies targets teaches teacups temples threads thrills thrones tickles
+tinders tissues toggles tongues topazes torches touches tumbles tuxedos
+unfolds unlocks unpacks updates upsides valleys velvets voyages waltzes
+watches weights witches workers worries yogurts zigzags
+
+# ----- six letters -----
+actors admits adopts adores adults agents agrees aisles alarms albums
+alleys allows amazes amuses angels angles ankles apples aprons
+arches arenas argues arises aromas arrows asides attics avoids
+awards babies badges bagels bakers banjos basics basins bathes batons
+beards beasts begins births blanks blasts blazes blends blimps blinds
+blinks blocks blooms bluffs blurts boards boasts bodies boosts booths
+bounds braces braids brains brakes brands braves breaks bricks briefs
+brooks brooms broths bugles builds burros bursts bushes buyers buzzes
+cabins cables cadets camels canals canoes carols carves causes cedars
+cellos chains chairs chalks champs chants charms chases checks cheeks
+cheers chests chicks chiefs chills chimes chirps chives choirs chomps
+chores chunks cities claims clamps clangs clanks clasps cleans clears
+clerks clicks cliffs climbs cloaks clocks closes cloths clouds cloves
+clowns clumps coasts cobras comets comics commas copies corals coughs
+counts courts covers crafts cranes craves crawls creaks creams creeks
+crepes crests crisps croaks crowds crowns crumbs crusts curves cycles
+dashes decals decays delays deltas denims depths digits diners discos
+dishes divers dodges donors donuts doubts dozens drafts drakes dramas
+drifts drills drinks drives drones droops droves dryers duties duvets
+dwells eagles easels eaters echoes ejects elbows elders
+embers enjoys enters equals equips erases errors erupts essays
+events exacts exists extras fables faiths faults feasts fences fevers
+fields fifths finals fishes fjords flakes flames flares fleets flicks
+flints floats flocks floods floors fluffs fluids flukes flutes flyers
+forces forges founds frames frills fronts frosts frowns fruits fudges
+fusses gauges geckos genies genres ghosts giants givers gizmos glades
+glares glazes gleams glints globes glooms gnomes gourds graces grades
+grands grants graphs grasps grates grazes greets grills grinds gripes
+grooms groups groves growls grunts guards guavas guests guides guilds
+habits havens hazels hedges hellos heroes herons hikers hinges hippos
+hoists honeys horses hotels hounds houses hovers humans hushes hyenas
+igloos images inches inputs irises issues jazzes jewels jokers jousts
+judges juices jumbos kayaks kazoos khakis kiosks kneads kneels knocks
+koalas labels ladles lasers lattes laughs layers learns leases leaves
+ledges lemons lemurs lenses levels levers lights lilacs lilies
+limits linens liners llamas lodges lowers lunges lushes lyrics
+macaws majors makers mangos manors maples mashes mayors medals medics
+melons merges merits meshes messes metals mimics minces miners
+misses mixers mochas models months morals mosses motels motors mottos
+mounds mounts mouths movers movies mowers murals nachos navies nieces
+nights ninjas ninths nobles noises nomads novels nudges nurses nylons
+occurs oceans offers olives onions operas orbits orders otters ounces
+owners paints pandas panels panics papers parkas passes pastas pastes
+patios pauses pearls pecans pedals perils phones photos pianos pieces
+pivots pixels pixies pizzas planks plazas pleads plucks plumes plumps
+points polkas ponies pounds powers pranks prawns prices prints
+prisms prizes probes prongs proofs proves prowls prunes pupils purees
+purses pushes quacks quails quakes queens quests queues quills quilts
+quirks quotes racers radars radios raises rapids rashes ravens realms
+rebels recaps refers relays relies renews reuses rhinos rhymes riches
+riders ridges rights rinses ripens rivals rivers roasts robins robots
+rodeos roosts rounds routes rovers rubies rulers rushes salads
+salons salsas satins sauces scales scamps scares scarfs scenes scents
+scolds scones scoops scoots scopes scores scouts scowls scraps scrubs
+selles serves setups sevens shacks shades shakes shapes shares sharks
+shawls sheets shells shifts shines shirts shocks shooks shores
+shorts shouts shrubs shrugs sieves sights sirens sixths skiers skills
+skirts skunks slangs slants sleeps slices slicks slides slimes
+slopes sloths slumps smarts smells smiles smirks smocks snacks
+snakes sneaks sniffs snoops snores snorts solids solves sounds spaces
+spades spares sparks speaks specks spells spends spikes spills spokes
+spoofs spools spoons sports spouts sprays squads squats squids stacks
+staffs stages stains stakes stalks stalls stands starts states steaks
+steams steers sterns sticks stinks stocks stomps stools stoops
+storks storms stoves straps straws strays strums struts stumps stunts
+styles sugars suites surges swamps swarms sweeps sweets swells swirls
+swoops syrups talons tangos tastes tempos themes thinks thirds
+thorns throws thumbs thumps tiaras tigers tights timers
+titans titles toasts tokens topics tosses totals towels towers traces
+tracks traits treads trends trials tricks trikes trolls troops
+trucks trunks trusts truths tulips tuners tunics turbos tutors twangs
+tweaks tweets twines twirls twists uncles unions unites unties unzips
+upsets ushers values valves vaults venues verses videos villas
+vinyls violas vipers visits visors vocals voices voters vowels wafers
+wagons washes weaves wedges weighs whales wheels whines whirls whisks
+widths wishes worlds wrecks wrists writes wrongs yachts yeasts yields
+yodels youths zebras zeroes
+
+# ----- five letters -----
+aches acids acres areas ashes atoms aunts axles backs baits
+bakes balls bands bangs banks barns bases baths beads beaks
+beams beans bears beats beefs beeps bells belts bends bikes
+bills binds birds bites blobs blots blows blurs boils bolts
+bonds booms bowls boxes brags brans brims bulbs bulks bumps
+bunks buses cafes cages calls calms camps canes capes carts
+cases casts caves cells chats chefs chews chins chips chops
+clams claps claws clips clogs clubs clues coals codes
+coils colds colts combs comes cooks cords costs
+coves crabs crews cribs cries crops crows cubes cuffs curbs
+cures curls dares darts dawns decks desks dials dives docks
+dolls domes doses doves downs dozes draws dries drips drops
+ducks duets dumps dunes dusts eases edits evens exams
+exits faces facts fades fairs fakes falls fangs farms
+fates fawns fears feels felts ferns fills films finds
+fives fixes flags flaps flats fleas flies flips flops
+flows foals foams folds folks foods fools forks forms forts
+fours foxes frees fries frogs fuels funds fuses gains gales
+games gases gazes germs gifts girls gives glows
+glues goats goods gowns grabs grams grids grins grips
+grows gulfs gulls gusts hails hairs halls halts hangs harms
+harps hauls hawks heads heals heaps heels helps herbs
+herds hides hikes hills hives holds hoods hoofs hooks
+hoops hoots hopes horns hosts hours hulas hunts icons isles
+ivies jeeps jests joins jokes jolts jumps junks keeps kelps
+kicks kinds kites kiwis knees knits knobs knots knows laces
+lacks lakes lambs lamps lands larks lavas lawns leaks leaps
+licks lifts likes limbs limes limps links lints lives locks
+lofts logos looks loops loses loves lumps lungs lures mails
+makes malls manes masks masts mazes means meats melts memos
+menus meows miles mills minds mists mitts mixes moats modes
+molds moods moons mopes moths moves mules myths nails necks
+newts nodes nooks noons noses nouns oboes
+opens ovals ovens paces packs pails palms parks pasts paths
+pawns peaks pecks peeks peels peeps pests picks piers pints
+pipes plays plots plows plugs plums poems poets pools
+poses prays pries props pucks puffs pulls pumps quits
+racks rafts rakes ramps ranks rears reefs reins rinks
+risks roams rolls roofs rooms ruins rungs rusts sacks
+safes sagas sages saves scans scars seams seeks seems sells
+sends ships shoes shops shots shows shuts sifts sighs silks
+sills sinks sixes sizes skies skips slabs slams slaps slips
+slits slugs snows soaks soaps soars socks sofas soils
+soups spies spins spurs stays stews stirs stops stubs suits
+surfs swans swaps sways swims tacks tacos takes talks
+tasks taxis teams tells tends tests texts ticks tills tilts
+tints totes towns traps trays tries trims trots tubas tubes
+tucks tunas turns tusks twigs twins types units vanes verbs
+views wades wages wakes walks wants wasps waxes weeks
+wells whips wills wilts winds winks wipes wools worms wraps
+yards yarns yawns yells yolks zeros zests zones zooms
+
+# ----- four letters -----
+aces acts adds aids aims airs apes arcs arks asks
+awes axes bays begs bibs bids boys buds buys
+cabs cogs cots cues cuts dabs dads dams days
+dens dews digs dips dues dyes eels elks elms
+emus eras eves ewes fees fibs firs fogs furs
+gaps gels gets gigs gums guys gyms hams hays hems
+hips hits hogs hubs hues hugs hums huts ices
+inks inns jabs jams jaws jays jigs jobs jogs jots
+joys jugs kits labs lads lags laps laws lays lets
+lids logs lots mats moms mops mows nags naps
+nets nips nods oaks oars odds oils orbs ores
+owes pals pans pars pats pays pegs pits pods
+pops pugs puns puts rags rams rays ribs rids rigs
+rims rips rods rots rows rubs runs says
+sees sets sews sips sirs sits skis sobs sows spas
+sums suns tabs tans taps tars teas tees ties tins
+tips toes tons tots tows tubs tugs urns uses vans
+vats vows wags ways webs wigs wits woks wows yaks
+yams yaps zaps zips zoos

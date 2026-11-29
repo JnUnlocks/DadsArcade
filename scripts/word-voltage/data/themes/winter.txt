@@ -1,0 +1,52 @@
+# Word Voltage theme: Winter Wonderland.
+#
+# Snow days from the first flake to the last snowball: sledding, skating,
+# mittens, icicles and penguins. Nothing about Christmas itself, so it reads
+# right all the way through February.
+#
+# One scene per level: "== Title", then that scene's words. Only a scene's own
+# words glow on its board, and a board is built on one of them (the wheel
+# word) or carries three. So each scene leads with a good wheel word (five to
+# eight letters) and lists the themed words inside it.
+# Words must be in ENABLE, three to eight letters.
+
+== Snowflakes
+flakes flake
+== Building a Snowman
+snowman snow
+== Snowball Fun
+snowball snow ball bowl
+== Snow Fort
+forts fort
+== Snowdrifts
+drifts drift
+== Winter Coats
+coats coat
+== Mittens
+mittens mitten mitts mitt
+== Colder and Colder
+colder cold
+== Chilly Wind
+chilly chill
+== Frosty Morning
+frosty frost
+== Frost on the Window
+windows window snow
+== Icicles
+icicles icicle ices ice
+== Sledding Hill
+sledding slide sled
+== Ice Skating
+skaters skater skates skate
+== Frozen Pond
+ponds pond
+== Snowstorm
+storms storm
+== Shoveling Snow
+shovels shovel shove
+== Snowshoes
+snowshoe snow shoe
+== Penguin Parade
+penguins penguin
+== Northern Lights
+northern north

@@ -36,9 +36,10 @@ import { ICONS, badgeSvg, boltSvg, drawWordVoltageIcon } from "./art";
 import { dailyDate, dailyPuzzleId, lastDailyDate, longDate, shareText } from "./daily";
 import { button, div, text } from "./dom";
 import { LevelView, type CoachStep } from "./levelview";
-import { loadPack } from "./pack";
+import { ADDONS, loadAddon, loadPack, mergeAddon, nextAddon, type Addon } from "./pack";
 import { FRESH_ATTEMPT, makeLevel, restoreAttempt, starsFor, type Attempt } from "./play";
 import {
+  addonLine,
   BADGES,
   boltsIn,
   CIRCUITS,
@@ -123,6 +124,9 @@ class WordVoltage implements GameInstance {
   private openedOn = dailyKey();
   private homeDate = "";
   private dateCheck = 0;
+  /** A download of more levels: under way, or the last try failed. */
+  private addonBusy = false;
+  private addonFailed = false;
 
   constructor(host: GameHost, start?: StartOptions) {
     this.host = host;
@@ -130,6 +134,7 @@ class WordVoltage implements GameInstance {
     this.root.append(div("wv-loading", boltText("Charging up…")));
     window.addEventListener("storage", this.onStorage);
     loadPack()
+      .then((pack) => this.withSavedAddons(pack))
       .then((pack) => {
         this.pack = pack;
         if (start?.again && lastLevel && pack.puzzles[lastLevel.puzzleId]) this.openLevel(lastLevel);
@@ -242,6 +247,62 @@ class WordVoltage implements GameInstance {
     if (this.host.exitToArcade) this.host.exitToArcade();
   }
 
+  // ----- More levels: the downloadable add-ons -----
+
+  /**
+   * The pack plus every add-on this player has already downloaded. Each one
+   * is in the service worker's cache after the first time, so this works
+   * offline; if one can't be had, the pack is used without it (and the ones
+   * after it), and the home screen offers to try again.
+   */
+  private async withSavedAddons(pack: Pack): Promise<Pack> {
+    const ledger = new Set(this.save.ledger);
+    let merged = pack;
+    for (const addon of ADDONS) {
+      if (!ledger.has(addonLine(addon.id)) || nextAddon(merged, addon.difficulty) !== addon) continue;
+      try {
+        merged = mergeAddon(merged, await loadAddon(addon));
+      } catch {
+        this.addonFailed = true;
+        break;
+      }
+    }
+    return merged;
+  }
+
+  /** Whether this player has finished every level before the add-on. */
+  private addonOpen(addon: Addon): boolean {
+    return this.completedCount(addon.difficulty) >= addon.first - 1;
+  }
+
+  /** Download an add-on, add its levels to the path, and remember it for good. */
+  private getAddon(addon: Addon, then: () => void, redraw: () => void): void {
+    if (this.addonBusy) return;
+    this.host.sfx("uiSelect");
+    this.addonBusy = true;
+    this.addonFailed = false;
+    redraw();
+    loadAddon(addon)
+      .then((content) => {
+        this.pack = mergeAddon(this.pack!, content);
+        const save = structuredClone(this.save);
+        if (!save.ledger.includes(addonLine(addon.id))) save.ledger = [...save.ledger, addonLine(addon.id)].sort();
+        this.write(save);
+        this.addonBusy = false;
+        this.host.sfx("voltWin");
+        then();
+      })
+      .catch(() => {
+        this.addonBusy = false;
+        this.addonFailed = true;
+        redraw();
+      });
+  }
+
+  private addonRange(addon: Addon): string {
+    return `${addon.first}–${addon.last}`;
+  }
+
   // ----- Progress, worked out from the save -----
 
   private completedCount(difficulty: Difficulty): number {
@@ -330,11 +391,21 @@ class WordVoltage implements GameInstance {
     const total = pack.campaign[difficulty].length;
     const tutorialFirst = !this.save.tutorial.done && this.completedCount("family") + this.completedCount("challenge") === 0;
     const started = current > 0 || Boolean(this.attemptFor(this.campaignRef(difficulty, Math.min(current, total - 1)))?.solved.length);
+    const more = nextAddon(pack, difficulty);
+    const offerMore = !tutorialFirst && current >= total && more !== undefined;
     let playLabel: string;
     let playSub: string;
     if (tutorialFirst) {
       playLabel = "PLAY";
       playSub = "Starts with a quick practice board";
+    } else if (offerMore) {
+      const had = this.save.ledger.includes(addonLine(more.id));
+      playLabel = this.addonBusy ? "DOWNLOADING…" : `NEW LEVELS · ${this.addonRange(more)}`;
+      playSub = this.addonFailed
+        ? "That didn't download. Check the connection and tap to try again."
+        : had
+          ? `Your levels ${this.addonRange(more)} need a connection to load`
+          : `All ${total} done! Tap for ${more.last - more.first + 1} more, a free ${more.size} download`;
     } else if (current >= total) {
       playLabel = "ALL DONE!";
       playSub = `Every ${PATH_NAMES[difficulty]} level finished. Replay any from LEVELS.`;
@@ -343,12 +414,17 @@ class WordVoltage implements GameInstance {
       playSub = `${PATH_NAMES[difficulty]} · ${CIRCUITS[circuitOf(current)]!.name}`;
     }
     const play = button("wv-play-btn", "", () => {
+      if (offerMore) {
+        this.getAddon(more, () => this.showHome(), () => this.showHome());
+        return;
+      }
       this.host.sfx("uiSelect");
       if (tutorialFirst) this.openTutorial();
       else if (current >= total) this.showLevels();
       else this.openLevel(this.campaignRef(difficulty, current));
     });
     play.dataset.autofocus = "";
+    if (offerMore && this.addonBusy) play.setAttribute("aria-busy", "true");
     play.setAttribute("aria-label", `${playLabel.replace("·", "")}. ${playSub}`);
     play.append(text("wv-play-label", playLabel, "span"), text("wv-play-sub", playSub, "span"));
 
@@ -723,6 +799,27 @@ class WordVoltage implements GameInstance {
         });
         go.dataset.autofocus = "";
         actions.append(go);
+      } else if (nextAddon(pack, ref.difficulty)) {
+        const more = nextAddon(pack, ref.difficulty)!;
+        const count = more.last - more.first + 1;
+        const note = text(
+          "wv-result-best",
+          `That's all ${next} ${PATH_NAMES[ref.difficulty]} levels! ${count} more are ready: a free ${more.size} download.`,
+        );
+        const get = button("wv-btn wv-btn--primary", `GET LEVELS ${this.addonRange(more)}`, () => {
+          this.getAddon(
+            more,
+            () => this.openLevel(this.campaignRef(ref.difficulty, more.first - 1)),
+            () => {
+              get.textContent = this.addonBusy ? "DOWNLOADING…" : `TRY AGAIN · LEVELS ${this.addonRange(more)}`;
+              get.disabled = this.addonBusy;
+              if (this.addonFailed) note.textContent = "That didn't download. Check the connection and try again.";
+            },
+          );
+        });
+        get.dataset.autofocus = "";
+        inner.append(note);
+        actions.append(get);
       } else {
         inner.append(text("wv-result-best", `That's every ${PATH_NAMES[ref.difficulty]} level. More are on the way!`));
         const home = button("wv-btn wv-btn--primary", "BACK TO WORD VOLTAGE", this.go(() => this.showHome()));
@@ -962,6 +1059,30 @@ class WordVoltage implements GameInstance {
       sections.push(section);
     });
 
+    // What comes after the last level: a download, once it's earned.
+    const more = nextAddon(pack, difficulty);
+    const after: HTMLElement[] = [];
+    if (more && this.addonOpen(more)) {
+      const get = button("wv-btn wv-btn--primary", `GET LEVELS ${this.addonRange(more)} · ${more.size}`, () =>
+        this.getAddon(more, () => this.showLevels(), () => this.showLevels()),
+      );
+      if (this.addonBusy) {
+        get.textContent = "DOWNLOADING…";
+        get.disabled = true;
+      }
+      after.push(
+        text("wv-note", this.addonFailed ? "That didn't download. Check the connection and try again." : `${more.last - more.first + 1} more ${PATH_NAMES[difficulty]} levels are ready for you.`),
+        get,
+      );
+    } else if (more) {
+      after.push(
+        text(
+          "wv-note",
+          `Finish level ${more.first - 1} and levels ${this.addonRange(more)} open up, as a free download. Phones that aren't there yet never have to carry them.`,
+        ),
+      );
+    }
+
     this.mount(
       div(
         "wv-screen wv-list",
@@ -969,6 +1090,7 @@ class WordVoltage implements GameInstance {
         switcher,
         text("wv-note", "Levels open one at a time. Replay any finished level to try for more stars."),
         ...sections,
+        ...after,
       ),
     );
     this.root.querySelector(".wv-lvl--current")?.scrollIntoView({ block: "center" });
@@ -997,7 +1119,11 @@ class WordVoltage implements GameInstance {
       "A bolt for every level finished the first time, every Daily Charge, and every five bonus words found on a puzzle. They're for show: hints and levels never cost any.",
     );
 
-    const earned = BADGES.filter((badge) => badge.earned(ledger));
+    // A badge or style from an add-on stays hidden until its levels are here.
+    const here = new Set(this.pack?.addons ?? []);
+    const shownBadges = BADGES.filter((b) => !b.addon || here.has(b.addon) || b.earned(ledger));
+    const shownStyles = COSMETICS.filter((s) => !s.addon || here.has(s.addon) || s.unlocked(ledger));
+    const earned = shownBadges.filter((badge) => badge.earned(ledger));
     const badges = div("wv-badges");
     if (earned.length === 0) badges.append(text("wv-note", "No badges yet. Finish your first level to earn First Spark."));
     for (const badge of earned) {
@@ -1006,10 +1132,10 @@ class WordVoltage implements GameInstance {
       item.append(text("wv-badge-name", badge.name), text("wv-badge-says", badge.says));
       badges.append(item);
     }
-    const left = BADGES.length - earned.length;
+    const left = shownBadges.length - earned.length;
 
     const styles = div("wv-styles");
-    for (const style of COSMETICS) {
+    for (const style of shownStyles) {
       const unlocked = style.unlocked(ledger);
       const chosen = this.save.prefs.cosmetic === style.id;
       const pick = button(
@@ -1062,7 +1188,8 @@ class WordVoltage implements GameInstance {
         rule("Fill the board", "Every board word fills its place. Crossing words share a square, so one word gives you letters of the next. Fill every word and the level is Powered Up. There's no timer and no way to lose."),
         rule("Shuffle and hints", "SHUFFLE moves the letters round to help you see new words. HINT lights up one square of a word: tap a square first to choose which word. Hints are free and never run out."),
         rule("Stars", "Three stars with no hints, two with one or two, one with three or more. Wrong words never cost anything. Replay a level any time to try for more."),
-        rule("Themes", "THEMES on the home screen has short sets of levels on one subject: Halloween, Dad's Garage and Bible Stories. Each level is a scene, its theme words glow when you find them, and finishing every level of a theme earns its badge."),
+        rule("Themes", "THEMES on the home screen has short sets of levels on one subject: Christmas, Winter Wonderland, Halloween, Dad's Garage and Bible Stories. Each level is a scene, its theme words glow when you find them, and finishing every level of a theme earns its badge."),
+        rule("More levels", "Challenge has 500 levels in the game. Finish level 500 and levels 501 to 760 open up as a free download, so phones that aren't there yet never have to carry them. Tap NEW LEVELS on the home screen to get them. After that they play with no signal, like the rest."),
         rule("Bonus words", "Real words that aren't on the board count as bonus words. Every five you find on a puzzle fills a bolt for your collection. You never need them to finish."),
         rule("Which words count", "Board words are everyday words a family knows. Bonus words come from a big public word list, with rude words, slurs and the like taken out. Names, short forms and two-letter words don't count. Not every English word is in it, so if a real word doesn't count, try another."),
         rule("Daily Charge", `One new board a day on each path, the same for everyone. It changes at midnight New York time, so the whole family gets the same puzzle wherever they are.${last ? ` This version has Daily Charges up to ${longDate(last)}.` : ""}`),
@@ -1241,6 +1368,7 @@ class WordVoltage implements GameInstance {
         button("wv-btn wv-btn--primary", "TRY AGAIN", () => {
           this.mount(div("wv-loading", boltText("Charging up…")));
           loadPack()
+            .then((pack) => this.withSavedAddons(pack))
             .then((pack) => {
               this.pack = pack;
               this.showHome();
@@ -1284,7 +1412,7 @@ export const wordVoltageModule: GameModule = {
     "Drag across the letters on the wheel to spell a word, then let go. Each letter tile can be used once per word.",
     "Every word fills its place on the board, and crossing words share a square. Fill every word to finish.",
     "SHUFFLE moves the letters round. HINT lights one square, is free, and only costs stars: three with none.",
-    "THEMES are short sets on one subject, like Halloween or Dad's Garage. Theme words glow when you find them.",
+    "THEMES like Christmas are short sets where theme words glow. Done with all 500 Challenge levels? NEW LEVELS downloads 260 more.",
     "Prefer tapping? Switch the wheel to TAP. On a keyboard, type the letters and press Enter.",
     "Daily Charge is one board a day for everyone, changing at midnight New York time. It counts toward the arcade's daily streak.",
   ],

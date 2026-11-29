@@ -1,0 +1,63 @@
+# Word Voltage theme: Christmas.
+#
+# Twenty-five levels, one for each day of December up to Christmas morning,
+# though none waits for its date: they open one after another as usual. Stockings, sleigh bells,
+# cookies, carols and a tree full of presents. The manger and the star are
+# in Bible Stories already, so this one is the house and the North Pole.
+#
+# One scene per level: "== Title", then that scene's words. Only a scene's own
+# words glow on its board, and a board is built on one of them (the wheel
+# word) or carries three. So each scene leads with a good wheel word (five to
+# eight letters) and lists the themed words inside it.
+# Words must be in ENABLE, three to eight letters.
+
+== Santa's Workshop
+workshop works work shop
+== Reindeer Games
+reindeer deer rein
+== Deck the Halls
+decorate decor
+== Garland
+garlands garland
+== Twinkle Lights
+twinkle wink
+== String of Lights
+lights light
+== Sparkle and Shine
+sparkles sparkle sparks spark
+== Wreath on the Door
+wreaths wreath hearts heart
+== Snow Globe
+globes globe
+== Candy Canes
+candies canes
+== Cookies for Santa
+cookies cookie cooks cook
+== Christmas Pudding
+puddings pudding
+== Carolers
+carolers carols carol
+== Jingle Bells
+jingles jingle sing
+== Silent Night
+silent tinsel listen
+== Wrapping Paper
+wrapping wrap
+== Ribbons
+ribbons ribbon
+== Gifts for Everyone
+gifts gift
+== Stockings
+stocking stock sock
+== Chimney
+chimneys chimney
+== By the Fireside
+fireside fires fire side
+== Christmas Eve
+evening even eve
+== Sleigh Ride
+sleighs sleigh
+== Pajama Morning
+pajamas pajama
+== Under the Tree
+presents present trees tree
