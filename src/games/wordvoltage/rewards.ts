@@ -122,6 +122,13 @@ export interface Theme {
   readonly colors: readonly [string, string];
   /** The badge for finishing every level of it. */
   readonly badge: string;
+  /**
+   * Holiday themes only: when they're in season, as "MM-DD" both ends
+   * included (a season may run over New Year). In season a theme goes to the
+   * top of the THEMES shelf; out of season it waits at the bottom. Every
+   * theme stays playable all year either way.
+   */
+  readonly season?: { readonly from: string; readonly to: string };
 }
 
 /**
@@ -138,6 +145,7 @@ export const THEMES: readonly Theme[] = [
     // A truer red than Dad's Garage's pink, beside a holly green.
     colors: ["#ff4545", "#4dff7c"],
     badge: "Santa's Helper",
+    season: { from: "11-15", to: "12-31" },
   },
   {
     id: "winter",
@@ -146,6 +154,7 @@ export const THEMES: readonly Theme[] = [
     blurb: "Snowmen, sledding, mittens and a penguin parade.",
     colors: ["#5cc8ff", "#f8fbff"],
     badge: "Snow Day Champ",
+    season: { from: "12-01", to: "02-28" },
   },
   {
     id: "halloween",
@@ -154,6 +163,7 @@ export const THEMES: readonly Theme[] = [
     blurb: "Ghosts, witches, pumpkins and a friendly haunted house.",
     colors: ["#ff8a2a", "#7748ff"],
     badge: "Pumpkin King",
+    season: { from: "10-01", to: "10-31" },
   },
   {
     id: "garage",
@@ -172,6 +182,25 @@ export const THEMES: readonly Theme[] = [
     badge: "Good Shepherd",
   },
 ];
+
+/** Whether a holiday theme is in season on a date; undefined for a year-round one. */
+export function inSeason(theme: Theme, date: Date = new Date()): boolean | undefined {
+  if (!theme.season) return undefined;
+  const day = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const { from, to } = theme.season;
+  return from <= to ? day >= from && day <= to : day >= from || day <= to;
+}
+
+/**
+ * The THEMES shelf in the order a player sees it on a date: holiday themes
+ * in season first, then the year-round ones, then holidays out of season.
+ * Within each group, the order of THEMES. (THEMES itself never reorders:
+ * the generator reads it.)
+ */
+export function themeShelf(date: Date = new Date()): Theme[] {
+  const rank = (t: Theme) => (inSeason(t, date) === true ? 0 : inSeason(t, date) === undefined ? 1 : 2);
+  return THEMES.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }) => t);
+}
 
 export function themeById(id: string): Theme | undefined {
   return THEMES.find((t) => t.id === id);

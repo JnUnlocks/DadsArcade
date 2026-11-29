@@ -14,6 +14,8 @@
     "noUncheckedIndexedAccess": true,
     "isolatedModules": true,
     "noEmit": true,
+    // So a module the tests also load (runway.ts) can import with ".ts", as Node needs.
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
   "include": ["."],

@@ -77,6 +77,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   .callout { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 0; padding: 12px 14px; text-align: left;
     background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--dim); font-size: 14px; font-weight: 400; }
   .callout.hot { border-color: var(--warn); background: rgba(245,185,66,.1); color: var(--text); }
+  .callout[hidden] { display: none; }
   .callout b { font-size: 20px; font-variant-numeric: tabular-nums; }
   .callout .go { margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; }
   .scope { color: var(--dim); font-size: 12px; margin-top: 8px; }
@@ -160,6 +161,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   <section class="tab" id="tab-overview">
     <div class="card headline" id="headline"></div>
     <button class="callout" id="fbCallout" data-goto="feedback"></button>
+    <button class="callout" id="runwayCallout" data-goto="ops" hidden></button>
 
     <h2>Today so far</h2>
     <div class="tiles" id="tilesToday"></div>
@@ -261,6 +263,12 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   </section>
 
   <section class="tab" id="tab-ops">
+    <h2>Content runway</h2>
+    <p class="hint">Content that ends on a date and needs a release to go on. Overview warns 30 days ahead.</p>
+    <div class="table-wrap"><table id="runwayTable"><thead><tr>
+      <th>What</th><th>Runs through</th><th class="num">Days left</th><th>To fix</th>
+    </tr></thead><tbody></tbody></table></div>
+
     <h2>Capacity — free plan, today (resets 00:00 UTC)</h2>
     <div class="card" id="capacity"></div>
 
@@ -817,8 +825,31 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     }).join("") || emptyRow(6, "No feedback yet."));
   }
 
+  // Content that runs out on a date (worker/runway.ts): Overview warns from
+  // 30 days out, and Ops lists everything tracked.
+  function renderRunway(d) {
+    var items = d.runway || [];
+    var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    function day(s) { var p = s.split("-"); return months[Number(p[1]) - 1] + " " + Number(p[2]) + ", " + p[0]; }
+    function left(i) { return i.daysLeft < 0 ? "ran out" : i.daysLeft === 0 ? "last day today" : i.daysLeft + " day" + (i.daysLeft === 1 ? "" : "s") + " left"; }
+    var pill = { ok: "", soon: "warn", urgent: "bad", out: "bad" };
+    tbody("runwayTable", items.map(function (i) {
+      return "<tr>" + td(i.name) + td(day(i.lastDate)) +
+        "<td class='num'>" + (pill[i.level] ? "<span class='pill " + pill[i.level] + "'>" + esc(left(i)) + "</span>" : esc(String(i.daysLeft))) + "</td>" +
+        td(i.fix) + "</tr>";
+    }).join("") || emptyRow(4, "Nothing tracked."));
+    var worst = items[0];
+    var callout = document.getElementById("runwayCallout");
+    callout.hidden = !(worst && worst.level !== "ok");
+    if (callout.hidden) return;
+    callout.className = "callout hot";
+    callout.innerHTML = "<b>" + (worst.daysLeft < 0 ? "!" : fmtNum(worst.daysLeft)) + "</b><span>" + esc(worst.name) +
+      (worst.daysLeft < 0 ? " ran out after " : " runs out after ") + esc(day(worst.lastDate)) + ". " + esc(worst.fix) + "</span><span class='go'>Details</span>";
+  }
+
   function render(d) {
     lastData = d;
+    renderRunway(d);
     renderScope(d);
     renderFilter(d);
     var s = buildSeries(d);

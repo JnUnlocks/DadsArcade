@@ -145,6 +145,15 @@ plus app version, screen size and whether they'd installed it — enough to act 
 a report without having to ask non-technical questions. `/admin` shows the
 game, place and kind in its own column.
 
+`/admin` also keeps a **content runway** (v0.51.0): anything that ends on a
+date and needs a release to go on. Today that's Word Voltage's Daily Charge,
+whose calendar lives in a frozen pack. `worker/runway.ts` reads its last date
+from `src/games/wordvoltage/calendar.ts`, a two-line file the generator
+writes beside the pack (so the Worker never loads the 600 KB pack;
+`pack.test.ts` fails if the two disagree). Overview shows a warning from 30
+days out (red from 7), and Ops lists everything tracked. Another dated
+content source goes in `TRACKED` there.
+
 To read what's come in:
 
 ```bash
@@ -571,7 +580,11 @@ gives you letters of the next. Fill every word and the level is Powered Up.
 THEMES on the home screen are short sets of levels on one subject, open to
 everyone from the start: Halloween, Dad's Garage and Bible Stories, 20 levels
 each (v0.34.0), then Christmas (25, one for each day of December up to the
-25th, though none waits for its date) and Winter Wonderland (20) in v0.50.0. Each level is a scene with a name ("Witch's Hat", "Under the
+25th, though none waits for its date) and Winter Wonderland (20) in v0.50.0. From v0.51.0 the shelf turns with the
+seasons: a holiday theme carries a `season` (`MM-DD` to `MM-DD`, which may run
+over New Year) and `themeShelf()` in `rewards.ts` puts themes in season first,
+year-round ones next, and holidays out of season last. Every theme stays open
+all year; `THEMES` itself never reorders, because the generator reads it. Each level is a scene with a name ("Witch's Hat", "Under the
 Hood", "Noah's Ark"); its own theme words glow when found, and finishing every
 level of a theme earns its badge.
 

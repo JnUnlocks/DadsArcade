@@ -49,8 +49,8 @@ import {
   describeNew,
   LEVELS_PER_CIRCUIT,
   PATH_NAMES,
-  THEMES,
   themeById,
+  themeShelf,
 } from "./rewards";
 import {
   attemptKey,
@@ -886,7 +886,7 @@ class WordVoltage implements GameInstance {
   /** The home screen's way in: every theme, and how far along each is. */
   private themesCard(): HTMLElement {
     const card = div("wv-themes-card");
-    const live = THEMES.filter((t) => (this.pack!.themes[t.id] ?? []).length > 0);
+    const live = themeShelf().filter((t) => (this.pack!.themes[t.id] ?? []).length > 0);
     card.append(text("wv-themes-head", "THEMES"));
     const chips = div("wv-theme-chips");
     for (const theme of live) {
@@ -908,7 +908,7 @@ class WordVoltage implements GameInstance {
   private showThemes(): void {
     this.screen = "other";
     const pack = this.pack!;
-    const cards = THEMES.filter((t) => (pack.themes[t.id] ?? []).length > 0).map((theme) => {
+    const cards = themeShelf().filter((t) => (pack.themes[t.id] ?? []).length > 0).map((theme) => {
       const total = pack.themes[theme.id]!.length;
       const done = this.themeDone(theme.id);
       const card = button("wv-theme", "", this.go(() => this.showTheme(theme.id)));
@@ -1188,7 +1188,7 @@ class WordVoltage implements GameInstance {
         rule("Fill the board", "Every board word fills its place. Crossing words share a square, so one word gives you letters of the next. Fill every word and the level is Powered Up. There's no timer and no way to lose."),
         rule("Shuffle and hints", "SHUFFLE moves the letters round to help you see new words. HINT lights up one square of a word: tap a square first to choose which word. Hints are free and never run out."),
         rule("Stars", "Three stars with no hints, two with one or two, one with three or more. Wrong words never cost anything. Replay a level any time to try for more."),
-        rule("Themes", "THEMES on the home screen has short sets of levels on one subject: Christmas, Winter Wonderland, Halloween, Dad's Garage and Bible Stories. Each level is a scene, its theme words glow when you find them, and finishing every level of a theme earns its badge."),
+        rule("Themes", "THEMES on the home screen has short sets of levels on one subject: Christmas, Winter Wonderland, Halloween, Dad's Garage and Bible Stories. Each level is a scene, its theme words glow when you find them, and finishing every level of a theme earns its badge. Holiday themes move to the top in their season, and every theme stays open all year."),
         rule("More levels", "Challenge has 500 levels in the game. Finish level 500 and levels 501 to 760 open up as a free download, so phones that aren't there yet never have to carry them. Tap NEW LEVELS on the home screen to get them. After that they play with no signal, like the rest."),
         rule("Bonus words", "Real words that aren't on the board count as bonus words. Every five you find on a puzzle fills a bolt for your collection. You never need them to finish."),
         rule("Which words count", "Board words are everyday words a family knows. Bonus words come from a big public word list, with rude words, slurs and the like taken out. Names, short forms and two-letter words don't count. Not every English word is in it, so if a real word doesn't count, try another."),

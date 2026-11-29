@@ -18,6 +18,7 @@
 
 import { ADMIN_PAGE_HTML } from "./admin-page";
 import { dueForReminder, isPushEndpoint, isTimeZone, localTime, vapidAuthorization } from "./push";
+import { contentRunway } from "./runway";
 
 export interface Env {
   DB: D1Database;
@@ -1319,6 +1320,7 @@ async function getAdminOverview(env: Env, url: URL): Promise<Response> {
     generatedAt: now,
     today,
     includeMine,
+    runway: contentRunway(today),
     totals: rows(totals)[0] ?? {},
     retention: rows(returning)[0] ?? {},
     installSplit: rows(installSplit),

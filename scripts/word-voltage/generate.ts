@@ -807,6 +807,16 @@ for (const { addon, file: addonFile, made } of addonFiles) {
   if (made) writeFileSync(new URL(`../../public${addon.url}`, import.meta.url), JSON.stringify(addonFile) + "\n");
 }
 
+// The calendar's span, for /admin's runway warning (src/games/wordvoltage/calendar.ts).
+const calendarPath = new URL("../../src/games/wordvoltage/calendar.ts", import.meta.url);
+const span = Object.keys(daily).sort();
+writeFileSync(
+  calendarPath,
+  readFileSync(calendarPath, "utf8")
+    .replace(/DAILY_FIRST = "[^"]*"/, `DAILY_FIRST = "${span[0]}"`)
+    .replace(/DAILY_LAST = "[^"]*"/, `DAILY_LAST = "${span[span.length - 1]}"`),
+);
+
 // ----- The report -----
 
 const lines: string[] = [];

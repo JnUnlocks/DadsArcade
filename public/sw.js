@@ -8,7 +8,7 @@
  * Bump CACHE_VERSION on any release that changes the shell.
  */
 
-const CACHE_VERSION = "dads-arcade-v45";
+const CACHE_VERSION = "dads-arcade-v46";
 
 /**
  * Word Voltage's add-ons (levels 501 and up) are fetched only by a player

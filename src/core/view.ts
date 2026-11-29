@@ -38,6 +38,11 @@ export class View {
   resize(): void {
     const cssW = window.innerWidth;
     const cssH = window.innerHeight;
+    // A window can measure 0x0 for a moment (a hidden tab, a rotation, the
+    // app switcher). 0/0 made the playfield height NaN, and the CRT overlay
+    // then threw building its vignette. Keep the last good size until the
+    // window has one again.
+    if (!(cssW > 0 && cssH > 0)) return;
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
     this.w = VIEW_WIDTH;

@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import { describe, it } from "node:test";
 
 import { loadTheme, loadWordLists } from "../../../scripts/word-voltage/lexicon.ts";
+import { DAILY_FIRST, DAILY_LAST } from "./calendar.ts";
 import { dailyDate } from "./daily.ts";
 import { canSpell } from "./letters.ts";
 import { ADDONS, decodeAddon, decodePack, mergeAddon, nextAddon, PACK_URL } from "./pack.ts";
@@ -201,6 +202,12 @@ describe("the content pack", () => {
       if (index >= 140) assert.ok(shortest >= 4, `${id} has a three-letter word`);
       if (index >= 469) assert.ok(shortest >= 5, `${id} has a four-letter word`);
     }
+  });
+
+  it("says in calendar.ts where its Daily Charge calendar starts and ends, for /admin", () => {
+    const dates = Object.keys(pack.daily).sort();
+    assert.equal(DAILY_FIRST, dates[0]);
+    assert.equal(DAILY_LAST, dates[dates.length - 1]);
   });
 
   it("has a daily for today, while this pack is current", () => {

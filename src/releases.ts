@@ -34,6 +34,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.51.0",
+    date: "2026-11-29",
+    title: "Word Voltage themes turn with the seasons",
+    notes: [
+      "WORD VOLTAGE THEMES now follow the calendar. Christmas leads the list from mid-November, Winter Wonderland through the snowy months, and Halloween in October. Out of season they move to the bottom, still there to play any time.",
+      "Fixed a hidden hiccup where the arcade's screen-glow effect could trip when the screen changed size, like when you switch apps or turn your phone.",
+    ],
+  },
+  {
     version: "0.50.0",
     date: "2026-11-29",
     title: "Word Voltage: Christmas, Winter Wonderland, and levels 501 to 760",

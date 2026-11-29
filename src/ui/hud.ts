@@ -87,6 +87,9 @@ let crtCache: HTMLCanvasElement | null = null;
 let crtCacheKey = "";
 
 export function drawCrtOverlay(ctx: CanvasRenderingContext2D, view: View): void {
+  // No size yet (see View.resize): nothing to overlay, and a vignette from a
+  // NaN or zero size throws.
+  if (!(view.w > 0 && view.h > 0 && Number.isFinite(view.w) && Number.isFinite(view.h))) return;
   const key = `${view.w}x${view.h}`;
   if (crtCacheKey !== key || !crtCache) {
     crtCache = buildCrtTexture(view.w, view.h);
