@@ -407,7 +407,7 @@
   padding: 10px 14px;
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas: "grade change" "title change" "sample change";
+  grid-template-areas: "grade change" "title change" "sample change" "learn learn";
   text-align: left;
   border: 3px solid var(--ww-edge);
   border-radius: 16px;
@@ -494,7 +494,7 @@
   padding: 10px 14px;
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas: "title best" "sample best";
+  grid-template-areas: "title best" "sample best" "learn learn";
   text-align: left;
   border: 3px solid var(--ww-edge);
   border-radius: 16px;
@@ -1355,6 +1355,172 @@
 
 .ww-root [hidden] {
   display: none !important;
+}
+
+/* ----- Word Wall: stars, learned bars, ribbons ----- */
+
+.ww-learn {
+  grid-area: learn;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ww-dim);
+}
+
+.ww-learn-text {
+  white-space: nowrap;
+}
+
+.ww-learn-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #0b1530;
+  overflow: hidden;
+}
+
+.ww-learn-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd25e, var(--ww-amber));
+}
+
+.ww-learn.is-done {
+  color: var(--ww-amber);
+}
+
+.ww-home-row .ww-btn--wall {
+  grid-column: 1 / -1;
+  border-color: var(--ww-amber);
+  background: linear-gradient(#3a2c10, #241a08);
+  font-size: 18px;
+}
+
+.ww-wall-deck {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ww-wall-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.ww-wall-chips--lines {
+  grid-template-columns: 1fr;
+}
+
+.ww-wall-chip {
+  min-height: 56px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px solid var(--ww-edge);
+  border-radius: 12px;
+  background: var(--ww-panel);
+  color: var(--ww-dim);
+}
+
+.ww-wall-chips--lines .ww-wall-chip {
+  flex-direction: row;
+  justify-content: space-between;
+  text-align: left;
+  padding: 8px 12px;
+}
+
+.ww-wall-word {
+  font-size: 19px;
+}
+
+.ww-wall-chips--lines .ww-wall-word {
+  font-size: 16px;
+}
+
+.ww-wall-stars {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #5d6f9c;
+}
+
+.ww-wall-chip.is-started {
+  color: var(--ww-ink);
+}
+
+.ww-wall-chip.is-started .ww-wall-stars {
+  color: var(--ww-amber);
+}
+
+.ww-wall-chip.is-learned {
+  border-color: var(--ww-amber);
+  background: linear-gradient(160deg, #f6d1a0, var(--ww-wood) 45%, var(--ww-wood-dark));
+  color: var(--ww-wood-ink);
+}
+
+.ww-wall-chip.is-learned .ww-wall-stars {
+  color: #8a4a00;
+}
+
+/* The pattern in a finished word lights up amber. */
+.ww-slot.is-right.is-pattern {
+  background: linear-gradient(160deg, #fff0b8, #ffc94a 50%, #e89a14);
+  color: #4a2600;
+  box-shadow: 0 0 0 3px #fff3c4, 0 0 16px rgba(255, 190, 60, 0.7);
+  animation: ww-pop 0.45s ease-out;
+}
+
+.ww-streak {
+  color: #ffb06b;
+  font-size: 18px;
+}
+
+.ww-streak-line {
+  color: #ffb06b;
+  font-size: 17px;
+}
+
+.ww-learned-card,
+.ww-master-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  border-color: var(--ww-amber);
+}
+
+.ww-learned-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ww-learned-word {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #fff0b8, #ffc94a 50%, #e89a14);
+  color: #4a2600;
+  font-size: 20px;
+}
+
+.ww-ribbon {
+  font-size: 44px;
+}
+
+.is-counting .ww-learned-card,
+.is-counting .ww-master-card,
+.is-counting .ww-streak-line {
+  visibility: hidden;
 }
 
 /* ----- Small phones ----- */

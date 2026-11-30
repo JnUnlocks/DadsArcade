@@ -55,6 +55,12 @@ const SHORT_O = "The middle sound is short o, like in octopus.";
 const SHORT_U = "The middle sound is short u, like in up.";
 
 const quietE = (vowel: string) => `The e at the end is quiet. It makes the ${vowel} say its name.`;
+const blend = (a: string, b: string) => `It starts with ${a} and ${b} blended together.`;
+const AR = "The a and r work together to say /ar/.";
+const OR = "The o and r work together to say /or/.";
+const ER = (spelling: string) => `The /er/ sound in this word is spelled ${spelling}.`;
+const NG = "It ends with ng, like the end of sing.";
+const NK = "It ends with nk, like the end of pink.";
 
 export const SPELL_DECKS: readonly SpellDeck[] = [
   {
@@ -201,6 +207,150 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
       w("grow", "Plants grow in the sun.", "Long o at the end is spelled ow."),
     ],
   },
+  {
+    id: "w2-blends",
+    grade: "2",
+    title: "Blends",
+    sample: "stop, frog, clap, swim",
+    spares: "aeioulr",
+    words: [
+      w("stop", "The bus will stop here.", blend("s", "t")),
+      w("frog", "The frog sat on a log.", blend("f", "r")),
+      w("clap", "Clap your hands to the beat.", blend("c", "l")),
+      w("flag", "The flag waves in the wind.", blend("f", "l")),
+      w("drum", "I play the drum.", blend("d", "r")),
+      w("snap", "Snap your fingers.", blend("s", "n")),
+      w("swim", "Fish swim in the pond.", blend("s", "w")),
+      w("plan", "We made a plan for the day.", blend("p", "l")),
+      w("grab", "Grab your coat.", blend("g", "r")),
+      w("step", "Watch your step.", blend("s", "t")),
+      w("crab", "A crab walks sideways.", blend("c", "r")),
+      w("sled", "We rode the sled down the hill.", blend("s", "l")),
+      w("trip", "We took a trip to the zoo.", blend("t", "r")),
+      w("spin", "Watch the top spin.", blend("s", "p")),
+      w("glad", "I am glad you came.", blend("g", "l")),
+    ],
+  },
+  {
+    id: "w2-aror",
+    grade: "2",
+    title: "ar and or",
+    sample: "car, star, corn, fork",
+    spares: "aeiouw",
+    words: [
+      w("car", "Dad washed the car.", AR),
+      w("star", "I saw a bright star.", AR),
+      w("park", "We play at the park.", AR),
+      w("farm", "Cows live on the farm.", AR),
+      w("barn", "The horse is in the barn.", AR),
+      w("card", "I made Mom a card.", AR),
+      w("shark", "A shark has sharp teeth.", "It starts with sh. The a and r say /ar/."),
+      w("corn", "We ate corn for dinner.", OR),
+      w("fork", "Eat with a fork.", OR),
+      w("horn", "The car horn beeped.", OR),
+      w("storm", "The storm was loud.", OR),
+      w("sport", "Soccer is my favorite sport.", OR),
+      w("short", "My hair is short.", "It starts with sh. The o and r say /or/."),
+      w("porch", "We sat on the porch.", "The o and r say /or/. It ends with ch."),
+      w("north", "Birds fly north in spring.", "The o and r say /or/. It ends with th."),
+    ],
+  },
+  {
+    id: "w2-erirur",
+    grade: "2",
+    title: "er, ir and ur",
+    sample: "her, bird, girl, turn",
+    spares: "eiuo",
+    words: [
+      w("her", "I gave her a hug.", ER("er")),
+      w("fern", "A fern grows in the shade.", ER("er")),
+      w("herd", "A herd of cows ate grass.", ER("er")),
+      w("bird", "A bird sang in the tree.", ER("ir")),
+      w("girl", "The girl rode her bike.", ER("ir")),
+      w("dirt", "The dog dug in the dirt.", ER("ir")),
+      w("shirt", "I wore a red shirt.", "It starts with sh. The /er/ sound is spelled ir."),
+      w("first", "I was first in line.", ER("ir")),
+      w("third", "She came in third.", "It starts with th. The /er/ sound is spelled ir."),
+      w("fur", "The cat has soft fur.", ER("ur"), ["fir"]),
+      w("burn", "Don't burn the toast.", ER("ur")),
+      w("turn", "It is your turn.", ER("ur"), ["tern"]),
+      w("hurt", "I hurt my knee.", ER("ur")),
+      w("curl", "My hair has a curl.", ER("ur")),
+      w("surf", "We watched them surf the waves.", ER("ur"), ["serf"]),
+    ],
+  },
+  {
+    id: "w2-ngnk",
+    grade: "2",
+    title: "ng and nk",
+    sample: "ring, song, pink, think",
+    spares: "aeiou",
+    words: [
+      w("ring", "The bell will ring.", NG),
+      w("sing", "We sing a song.", NG),
+      w("king", "The king wore a crown.", NG),
+      w("wing", "The bird hurt its wing.", NG),
+      w("song", "I like this song.", NG),
+      w("long", "A snake is long.", NG),
+      w("hang", "Hang your coat up.", NG),
+      w("swing", "I go high on the swing.", `It starts with s and w blended. ${NG}`),
+      w("sink", "Wash your hands in the sink.", NK),
+      w("pink", "My shoes are pink.", NK),
+      w("wink", "Can you wink one eye?", NK),
+      w("bank", "I put a coin in my bank.", NK),
+      w("junk", "The box is full of junk.", NK),
+      w("trunk", "An elephant has a trunk.", `It starts with t and r blended. ${NK}`),
+      w("think", "I think it will rain.", `It starts with th. ${NK}`),
+    ],
+  },
+  {
+    id: "w2-plurals",
+    grade: "2",
+    title: "Adding s or es",
+    sample: "cats, cups, boxes, dishes",
+    spares: "eszu",
+    words: [
+      w("cats", "Two cats sleep on the bed.", "More than one cat: just add s."),
+      w("dogs", "The dogs ran in the yard.", "More than one dog: just add s."),
+      w("bugs", "Bugs crawl on the leaf.", "More than one bug: just add s."),
+      w("hats", "We wore party hats.", "More than one hat: just add s."),
+      w("pens", "I have three pens.", "More than one pen: just add s."),
+      w("cups", "Put the cups on the table.", "More than one cup: just add s."),
+      w("beds", "The beds are made.", "More than one bed: just add s."),
+      w("boxes", "We packed the boxes.", "Box ends in x, so we add es."),
+      w("foxes", "Two foxes ran past.", "Fox ends in x, so we add es."),
+      w("dishes", "I helped wash the dishes.", "Dish ends in sh, so we add es."),
+      w("wishes", "Make three wishes.", "Wish ends in sh, so we add es."),
+      w("buses", "The buses are yellow.", "Bus ends in s, so we add es."),
+      w("bushes", "The ball rolled into the bushes.", "Bush ends in sh, so we add es."),
+      w("kisses", "Grandma gave us kisses.", "Kiss ends in s, so we add es."),
+      w("inches", "The bug is two inches long.", "Inch ends in ch, so we add es."),
+    ],
+  },
+  {
+    id: "w2-tricky",
+    grade: "2",
+    title: "Tricky words",
+    sample: "said, they, was, does",
+    spares: "aeiouh",
+    words: [
+      w("said", "Mom said yes.", "Tricky word! The middle sound is spelled ai."),
+      w("was", "It was a fun day.", "Tricky word! It sounds like wuz, but it's spelled with an a and an s."),
+      w("they", "They went to the park.", "Tricky word! It starts with th and ends with ey."),
+      w("what", "What is your name?", "Tricky word! It starts with wh, and the middle is an a."),
+      w("does", "Does your dog bark?", "Tricky word! It sounds like duz, but it's spelled with oe and s."),
+      w("were", "We were at home.", "Tricky word! It ends with a quiet e."),
+      w("have", "I have a red bike.", "Tricky word! It ends with a quiet e, but the a stays short."),
+      w("give", "Please give me the ball.", "Tricky word! It ends with a quiet e, but the i stays short."),
+      w("come", "Come and play with me.", "Tricky word! It ends with a quiet e, and the o sounds like u."),
+      w("some", "May I have some milk?", "Tricky word! It ends with a quiet e, and the o sounds like u."),
+      w("from", "This card is from me.", "Tricky word! The middle sound is spelled with an o."),
+      w("your", "Is this your hat?", "Tricky word! The end is spelled our."),
+      w("want", "I want a snack.", "Tricky word! The middle sound is spelled with an a."),
+      w("been", "I have been to the beach.", "Tricky word! The middle is spelled with two e's.", ["bean"]),
+      w("once", "Once upon a time there was a dragon.", "Tricky word! It starts with o and ends with ce."),
+    ],
+  },
 ];
 
 /** The words Digit's first lesson is built on. */
@@ -321,6 +471,72 @@ export const FIX_DECKS: readonly FixDeck[] = [
       f("a-owl", "I saw a owl .", 2, "an", ["and", "on"], "Owl starts with a vowel sound, so we use an.", "Look at the word before owl."),
     ],
   },
+  {
+    id: "s2-past",
+    grade: "2",
+    title: "Yesterday",
+    sample: "walk or walked, jump or jumped",
+    items: [
+      f("walk-ed", "Yesterday I walk to school .", 2, "walked", ["walking", "walks"], "It already happened, so we add ed: walked.", "Look at what I did yesterday."),
+      f("jump-ed", "Last night we jump on the bed .", 3, "jumped", ["jumping", "jumps"], "It already happened, so we add ed: jumped.", "Look at what we did last night."),
+      f("play-ed", "Yesterday Sam play with me .", 2, "played", ["playing", "plays"], "It already happened, so we add ed: played.", "Look at what Sam did."),
+      f("help-ed", "Last week Mom help me read .", 3, "helped", ["helping", "helps"], "It already happened, so we add ed: helped.", "Look at what Mom did."),
+      f("kick-ed", "Yesterday Ben kick the ball .", 2, "kicked", ["kicking", "kicks"], "It already happened, so we add ed: kicked.", "Look at what Ben did."),
+      f("look-ed", "This morning I look for my shoe .", 3, "looked", ["looking", "looks"], "It already happened, so we add ed: looked.", "Look at what I did this morning."),
+      f("rain-ed", "It rain all day yesterday .", 1, "rained", ["raining", "rains"], "It already happened, so we add ed: rained.", "Look at the word after It."),
+      f("bake-d", "Yesterday Dad bake a cake .", 2, "baked", ["baking", "bakes"], "Bake already ends in e, so we just add d: baked.", "Look at what Dad did."),
+      f("go-went", "Yesterday we goed to the park .", 2, "went", ["goes", "going"], "Go is a tricky one. When it already happened, we say went.", "Look at what we did."),
+      f("run-ran", "Last night the dog runned away .", 4, "ran", ["runs", "running"], "Run is a tricky one. When it already happened, we say ran.", "Look at what the dog did."),
+      f("eat-ate", "This morning I eated toast .", 3, "ate", ["eats", "eating"], "Eat is a tricky one. When it already happened, we say ate.", "Look at what I did."),
+      f("see-saw", "Yesterday I seed a deer .", 2, "saw", ["sees", "seeing"], "See is a tricky one. When it already happened, we say saw.", "Look at what I did."),
+      f("sit-sat", "Last night we sitted by the fire .", 3, "sat", ["sits", "sitting"], "Sit is a tricky one. When it already happened, we say sat.", "Look at what we did."),
+      f("come-came", "Yesterday Grandma comed to visit .", 2, "came", ["comes", "coming"], "Come is a tricky one. When it already happened, we say came.", "Look at what Grandma did."),
+    ],
+  },
+  {
+    id: "s2-plural",
+    grade: "2",
+    title: "More than one",
+    sample: "two cats, three boxes",
+    items: [
+      f("two-cat", "I have two cat .", 3, "cats", ["cat's", "cates"], "Two means more than one, so we add s: cats.", "Look at the word after two."),
+      f("three-dog", "Three dog ran by .", 1, "dogs", ["dog's", "doges"], "Three means more than one, so we add s: dogs.", "Look at the word after Three."),
+      f("five-book", "I read five book .", 3, "books", ["book's", "bookes"], "Five means more than one, so we add s: books.", "Look at the word after five."),
+      f("two-box", "We have two box .", 3, "boxes", ["boxs", "box's"], "Box ends in x, so we add es: boxes.", "Look at the word after two."),
+      f("four-dish", "Wash the four dish .", 3, "dishes", ["dishs", "dish's"], "Dish ends in sh, so we add es: dishes.", "Look at the word after four."),
+      f("six-bus", "Six bus went by .", 1, "buses", ["buss", "bus's"], "Bus ends in s, so we add es: buses.", "Look at the word after Six."),
+      f("many-fox", "We saw many fox in the woods .", 3, "foxes", ["foxs", "fox's"], "Fox ends in x, so we add es: foxes.", "Look at the word after many."),
+      f("two-lunch", "Mom packed two lunch .", 3, "lunches", ["lunchs", "lunch's"], "Lunch ends in ch, so we add es: lunches.", "Look at the word after two."),
+      f("ten-bug", "There are ten bug on the log .", 3, "bugs", ["bug's", "buges"], "Ten means more than one, so we add s: bugs.", "Look at the word after ten."),
+      f("all-hat", "All the hat are red .", 2, "hats", ["hat's", "hates"], "All the hats means more than one, so we add s.", "Look at the word after the."),
+      f("two-wish", "I made two wish .", 3, "wishes", ["wishs", "wish's"], "Wish ends in sh, so we add es: wishes.", "Look at the word after two."),
+      f("both-shoe", "Put on both shoe .", 3, "shoes", ["shoe's", "shoees"], "Both means two, so we add s: shoes.", "Look at the word after both."),
+      f("three-bench", "The park has three bench .", 4, "benches", ["benchs", "bench's"], "Bench ends in ch, so we add es: benches.", "Look at the word after three."),
+      f("some-egg", "I ate some egg .", 3, "eggs", ["egg's", "egges"], "Some eggs means more than one, so we add s.", "Look at the word after some."),
+    ],
+  },
+  {
+    id: "s2-contractions",
+    grade: "2",
+    title: "Contractions",
+    sample: "can't, don't, it's",
+    items: [
+      f("cant", "I cant reach the shelf .", 1, "can't", ["cant'", "ca'nt"], "Can't is short for can not. The apostrophe takes the place of the missing letters.", "Look at the word after I."),
+      f("dont", "We dont have school today .", 1, "don't", ["dont'", "do'nt"], "Don't is short for do not. The apostrophe takes the place of the o.", "Look at the word after We."),
+      f("its", "Its very cold outside .", 0, "It's", ["Its'", "I'ts"], "It's is short for it is. The apostrophe takes the place of the i.", START),
+      f("im", "Im six years old .", 0, "I'm", ["Im'", "Ima"], "I'm is short for I am. The apostrophe takes the place of the a.", START),
+      f("isnt", "The dog isnt hungry .", 2, "isn't", ["isnt'", "is'nt"], "Isn't is short for is not. The apostrophe takes the place of the o.", "Look at the word after dog."),
+      f("didnt", "I didnt see the bus .", 1, "didn't", ["didnt'", "did'nt"], "Didn't is short for did not. The apostrophe takes the place of the o.", "Look at the word after I."),
+      f("youre", "Youre my best friend .", 0, "You're", ["Your", "Youre'"], "You're is short for you are. The apostrophe takes the place of the a.", START),
+      f("lets", "Lets go to the park !", 0, "Let's", ["Lets'", "Le'ts"], "Let's is short for let us. The apostrophe takes the place of the u.", START),
+      f("thats", "Thats my coat .", 0, "That's", ["Thats'", "Tha'ts"], "That's is short for that is. The apostrophe takes the place of the i.", START),
+      f("hes", "Hes my little brother .", 0, "He's", ["Hes'", "His"], "He's is short for he is. The apostrophe takes the place of the i.", START),
+      f("shes", "Shes reading a book .", 0, "She's", ["Shes'", "Sh'es"], "She's is short for she is. The apostrophe takes the place of the i.", START),
+      f("doesnt", "The cat doesnt like baths .", 2, "doesn't", ["doesnt'", "does'nt"], "Doesn't is short for does not. The apostrophe takes the place of the o.", "Look at the word after cat."),
+      f("wont", "The door wont open .", 2, "won't", ["wont'", "wo'nt"], "Won't is short for will not. It's a tricky one!", "Look at the word after door."),
+      f("arent", "We arent tired yet .", 1, "aren't", ["arent'", "are'nt"], "Aren't is short for are not. The apostrophe takes the place of the o.", "Look at the word after We."),
+    ],
+  },
 ];
 
 export function spellDeck(id: string): SpellDeck | undefined {
@@ -401,19 +617,82 @@ export function trayFor(word: SpellWord, spares: string, rng: Rng): Tile[] {
 }
 
 /**
- * Five different items for a round: words the child needed help with last
- * time come back first (two at most, so a round is never all old trouble),
- * then fresh ones, in a shuffled order.
+ * Five different items for a round. Items the child needed help with last
+ * time come back first (two at most, so a round is never all old trouble).
+ * Then items not yet learned, with one already learned mixed in for review
+ * while there are any, so a learned word isn't forgotten. Shuffled.
  */
-export function deal<T extends { id: string }>(items: readonly T[], count: number, queued: readonly string[], rng: Rng): T[] {
+export function deal<T extends { id: string }>(
+  items: readonly T[],
+  count: number,
+  queued: readonly string[],
+  rng: Rng,
+  learned: ReadonlySet<string> = new Set(),
+): T[] {
   const picked: T[] = [];
   for (const id of queued) {
     const item = items.find((x) => x.id === id);
     if (item && !picked.includes(item) && picked.length < 2) picked.push(item);
   }
-  const rest = shuffle(rng, items.filter((x) => !picked.includes(x)));
-  while (picked.length < count && rest.length) picked.push(rest.shift()!);
+  const fresh = shuffle(rng, items.filter((x) => !picked.includes(x) && !learned.has(x.id)));
+  const review = shuffle(rng, items.filter((x) => !picked.includes(x) && learned.has(x.id)));
+  if (fresh.length && review.length && picked.length < count) picked.push(review.shift()!);
+  while (picked.length < count && fresh.length) picked.push(fresh.shift()!);
+  while (picked.length < count && review.length) picked.push(review.shift()!);
   return shuffle(rng, picked);
+}
+
+/**
+ * Which letters of a word show its deck's pattern, to light up once it's
+ * built: the sh in ship, the a and quiet e in cape. Empty for a deck
+ * without one.
+ */
+export function patternLetters(deckId: string, word: string): number[] {
+  const marks = new Set<number>();
+  const mark = (re: RegExp) => {
+    for (const m of word.matchAll(re)) for (let i = 0; i < m[0].length; i += 1) marks.add(m.index! + i);
+  };
+  switch (deckId) {
+    case "w2-short":
+      mark(/[aeiou]/g);
+      break;
+    case "w2-silente": {
+      const m = /([aeiou])[^aeiou]e$/.exec(word);
+      if (m) {
+        marks.add(m.index);
+        marks.add(word.length - 1);
+      }
+      break;
+    }
+    case "w2-shch":
+      mark(/sh|ch/g);
+      break;
+    case "w2-thwh":
+      mark(/th|wh/g);
+      break;
+    case "w2-ck":
+      mark(/ck/g);
+      break;
+    case "w2-teams":
+      mark(/ai|ay|ee|ea|oa|ow/g);
+      break;
+    case "w2-blends":
+      mark(/^[bcdfgpst][lrw]|^s[nptw]/g);
+      break;
+    case "w2-aror":
+      mark(/ar|or/g);
+      break;
+    case "w2-erirur":
+      mark(/er|ir|ur/g);
+      break;
+    case "w2-ngnk":
+      mark(/ng|nk/g);
+      break;
+    case "w2-plurals":
+      mark(/(?<=(?:sh|ch|x|s))es$|s$/g);
+      break;
+  }
+  return [...marks].sort((a, b) => a - b);
 }
 
 /** The choices for a fix, shuffled. */

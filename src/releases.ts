@@ -34,6 +34,19 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.52.0",
+    date: "2026-11-29",
+    title: "Word Workshop: a Word Wall, nine new decks, and streaks",
+    notes: [
+      "Six new spelling decks: blends, ar and or, er/ir/ur, ng and nk, adding s or es, and tricky words like said and they.",
+      "Three new sentence decks: yesterday's words (walked, went), more than one (cats, boxes), and contractions (can't, it's).",
+      "The Word Wall: every word you build on your own earns a star. Three stars and you've learned it, and learning a whole deck earns a ribbon. Tap any word on the wall to hear Digit say it.",
+      "Words you haven't learned yet come up first, with one learned word mixed in so you don't forget it.",
+      "When you finish a word, the letters that make the sound light up: the sh in ship, the a and the quiet e in cape.",
+      "Get a few right in a row for a streak, and see your best streak when the round ends.",
+    ],
+  },
+  {
     version: "0.51.0",
     date: "2026-11-29",
     title: "Word Voltage themes turn with the seasons, and a cleaner screen on iPad",

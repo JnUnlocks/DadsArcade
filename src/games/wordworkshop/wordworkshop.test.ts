@@ -19,12 +19,16 @@ import {
   parseWorkSave,
   startingDeck,
   benchFor,
+  bestStreak,
+  deckProgress,
+  MASTER,
+  starKey,
   type FinishedRound,
   type WorkSave,
 } from "./records.ts";
 import { spelledOut } from "./speech.ts";
 import { BuildTask, FixTask, MODEL_AFTER, type ItemResult } from "./tasks.ts";
-import { FIX_DECKS, SPELL_DECKS, choicesFor, deal, fixedParts, sentenceText, trayFor, type SpellWord } from "./words.ts";
+import { FIX_DECKS, SPELL_DECKS, choicesFor, deal, fixedParts, patternLetters, sentenceText, trayFor, type SpellWord } from "./words.ts";
 
 const riley = (): Kid => newKid("r", "Riley", "2", "purple");
 const nathan = (): Kid => newKid("n", "Nathan", "4", "teal");
@@ -360,5 +364,86 @@ describe("Word Workshop records", () => {
     assert.equal(startingDeck("build", "2"), "w2-short");
     assert.equal(startingDeck("fix", "5"), FIX_DECKS[0]!.id);
     assert.equal(startingDeck("build", "K"), "w2-short");
+  });
+});
+
+describe("Word Wall", () => {
+  const short = SPELL_DECKS[0]!;
+  const ownAll = (id: string, ids: string[]): FinishedRound => ({ id, mode: "build", deckId: short.id, grade: "2", results: ids.map((x) => ({ id: x, own: true })) });
+
+  it("gives a star for each word done on your own, and learns it at three", () => {
+    let save = emptySave();
+    let kid = riley();
+    const learned: string[][] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const done = play(save, kid, ownAll(`s${i}`, ["cap", "bed"]));
+      save = done.save;
+      kid = done.kid;
+      learned.push(done.outcome.learned);
+    }
+    assert.deepEqual(learned, [[], [], ["cap", "bed"]]);
+    assert.equal(benchFor(save, kid).stars[starKey(short.id, "cap")], MASTER);
+    assert.deepEqual(deckProgress(benchFor(save, kid), "build", short.id), { learned: 2, total: short.words.length });
+  });
+
+  it("gives no star for a word that needed help", () => {
+    const { save, kid } = play(emptySave(), riley(), { ...ownAll("h", ["cap"]), results: [{ id: "cap", own: false }] });
+    assert.equal(benchFor(save, kid).stars[starKey(short.id, "cap")], undefined);
+  });
+
+  it("celebrates the round that learns a whole deck, once", () => {
+    let save = emptySave();
+    let kid = riley();
+    const ids = short.words.map((w) => w.id);
+    let mastered = 0;
+    for (let i = 0; i < 3; i += 1) {
+      for (let j = 0; j < ids.length; j += 5) {
+        const done = play(save, kid, ownAll(`m${i}-${j}`, ids.slice(j, j + 5)));
+        save = done.save;
+        kid = done.kid;
+        if (done.outcome.deckMastered) mastered += 1;
+      }
+    }
+    assert.equal(mastered, 1);
+    assert.equal(play(save, kid, ownAll("again", ids.slice(0, 5))).outcome.deckMastered, false);
+  });
+
+  it("deals words not yet learned first, with one learned word for review", () => {
+    const learned = new Set(short.words.slice(0, 10).map((w) => w.id));
+    for (let seed = 1; seed < 20; seed += 1) {
+      const hand = deal(short.words, 5, [], new Rng(seed), learned);
+      assert.equal(hand.filter((w) => learned.has(w.id)).length, 1);
+    }
+    const all = new Set(short.words.map((w) => w.id));
+    assert.equal(deal(short.words, 5, [], new Rng(3), all).length, 5, "a learned deck still deals a round");
+  });
+
+  it("counts the longest run on your own", () => {
+    const r = (own: boolean[]) => own.map((o, i) => ({ id: `${i}`, own: o }));
+    assert.equal(bestStreak(r([true, true, false, true, true])), 2);
+    assert.equal(bestStreak(r([true, true, true, true, true])), 5);
+    assert.equal(bestStreak(r([false, false])), 0);
+    assert.equal(play(emptySave(), riley(), round("st", 3)).outcome.streak, 3);
+  });
+
+  it("lights up each deck's pattern in its words", () => {
+    const lit = (deck: string, word: string) => patternLetters(deck, word).map((i) => word[i]).join("");
+    assert.equal(lit("w2-shch", "fish"), "sh");
+    assert.equal(lit("w2-silente", "cape"), "ae");
+    assert.equal(lit("w2-teams", "boat"), "oa");
+    assert.equal(lit("w2-erirur", "shirt"), "ir");
+    assert.equal(lit("w2-plurals", "boxes"), "es");
+    assert.equal(lit("w2-plurals", "cats"), "s");
+    assert.equal(lit("w2-blends", "frog"), "fr");
+    assert.equal(lit("w2-tricky", "said"), "");
+    for (const deck of SPELL_DECKS) {
+      if (deck.id === "w2-tricky") continue;
+      for (const w of deck.words) assert.ok(patternLetters(deck.id, w.word).length > 0, `${w.word} lights something`);
+    }
+  });
+
+  it("reads back a save from before the Word Wall", () => {
+    const old = { benches: { r: { stamps: 2, bests: {}, mode: "build", spellDeck: "w2-short", fixDeck: "s2-agree", tutorial: true, queue: {} } }, voice: true, active: null, done: [] };
+    assert.deepEqual(parseWorkSave(JSON.stringify(old)).benches["r"]!.stars, {});
   });
 });

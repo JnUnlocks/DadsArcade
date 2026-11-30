@@ -46,6 +46,10 @@ import {
   commitRound,
   loadWorkSave,
   nextStampPrize,
+  MASTER,
+  deckProgress,
+  learnedIds,
+  starKey,
   outcomeLine,
   storeWorkSave,
   withBench,
@@ -64,6 +68,7 @@ import {
   choicesFor,
   clue,
   deal,
+  patternLetters,
   fixDeck,
   fixedParts,
   sentenceText,
@@ -81,7 +86,7 @@ const GAME_ID = "word-workshop";
 /** What PLAY AGAIN and RESTART start. */
 let lastPlay: { kidId: string; mode: Mode; deckId: string } | null = null;
 
-type Screen = "edit" | "welcome" | "home" | "players" | "decks" | "closet" | "lesson" | "play" | "results" | "pencil";
+type Screen = "edit" | "welcome" | "home" | "players" | "decks" | "closet" | "wall" | "lesson" | "play" | "results" | "pencil";
 
 type Deck = SpellDeck | FixDeck;
 
@@ -639,6 +644,7 @@ class WordWorkshop implements GameInstance {
       h("span", "ww-deck-grade", GRADE_NAMES[deck.grade]),
       h("span", "ww-deck-title", deck.title),
       h("span", "ww-deck-sample", deckSample(deck)),
+      this.learnBar(bench, mode, deck.id),
       h("span", "ww-deck-change", "Change ›"),
     );
     deckButton.setAttribute("aria-label", `${GRADE_NAMES[deck.grade]}, ${deck.title}. Change deck.`);
@@ -685,6 +691,7 @@ class WordWorkshop implements GameInstance {
       h(
         "div",
         "ww-home-row",
+        button("ww-btn ww-btn--small ww-btn--wall", () => (this.tap(), this.showWall()), "📚 Word Wall"),
         button("ww-btn ww-btn--small", () => (this.tap(), this.showCloset()), "👕 Closet"),
         button("ww-btn ww-btn--small", () => (this.tap(), this.showLesson()), "🧢 Lesson"),
         this.voiceButton(),
@@ -719,6 +726,7 @@ class WordWorkshop implements GameInstance {
         h("span", "ww-deck-title", deck.title),
         h("span", "ww-deck-sample", deckSample(deck)),
         h("span", "ww-deck-best", best === undefined ? "New" : best === ROUND_ITEMS ? "★ 5 of 5" : `Best ${best} of ${ROUND_ITEMS}`),
+        this.learnBar(bench, mode, deck.id),
       );
       if (deck.id === current) item.classList.add("is-current");
       list.append(item);
@@ -729,6 +737,70 @@ class WordWorkshop implements GameInstance {
       h("h2", "ww-title", mode === "build" ? "Pick your words" : "Pick your sentences"),
       h("p", "ww-note", kid.grade === "2" ? GRADE_NAMES["2"] : `${GRADE_NAMES["2"]} for now. More grades are coming.`),
       list,
+    );
+  }
+
+  /** "⭐ 7 of 15 learned", with a bar; a ribbon once the deck is all learned. */
+  private learnBar(bench: Bench, mode: Mode, deckId: string): HTMLElement {
+    const { learned, total } = deckProgress(bench, mode, deckId);
+    const done = total > 0 && learned === total;
+    const fill = h("span", "ww-learn-fill");
+    fill.style.width = `${total ? Math.round((learned / total) * 100) : 0}%`;
+    const bar = h(
+      "span",
+      `ww-learn${done ? " is-done" : ""}`,
+      h("span", "ww-learn-text", done ? "🏅 All learned!" : `⭐ ${learned} of ${total} learned`),
+      h("span", "ww-learn-bar", fill),
+    );
+    bar.setAttribute("aria-label", done ? "Every one learned" : `${learned} of ${total} learned`);
+    return bar;
+  }
+
+  /**
+   * Digit's Word Wall: every word in every deck, with a star for each time
+   * it was done on your own. Three stars and it's learned. Tap one to hear it.
+   */
+  private showWall(): void {
+    const kid = this.kidOrEdit();
+    if (!kid) return;
+    const bench = this.bench(kid);
+    const mode = bench.mode;
+    const sections: HTMLElement[] = [];
+    for (const deck of decksOf(mode)) {
+      const items: { id: string; label: string; say: string }[] =
+        mode === "build"
+          ? (deck as SpellDeck).words.map((w) => ({ id: w.id, label: w.word, say: clue(w) }))
+          : (deck as FixDeck).items.map((s) => ({ id: s.id, label: sentenceText(fixedParts(s)), say: sentenceText(fixedParts(s)) }));
+      const chips = h("div", `ww-wall-chips${mode === "fix" ? " ww-wall-chips--lines" : ""}`);
+      for (const item of items) {
+        const n = bench.stars[starKey(deck.id, item.id)] ?? 0;
+        const starText = "★".repeat(n) + "☆".repeat(MASTER - n);
+        const chip = button(
+          `ww-wall-chip${n >= MASTER ? " is-learned" : n > 0 ? " is-started" : ""}`,
+          () => {
+            this.tap();
+            this.speak(item.say);
+          },
+          h("span", "ww-wall-word", item.label),
+          h("span", "ww-wall-stars", starText),
+        );
+        chip.setAttribute("aria-label", `${item.label}. ${n >= MASTER ? "Learned" : `${n} of ${MASTER} stars`}. Tap to hear it.`);
+        chips.append(chip);
+      }
+      sections.push(h("section", "ww-wall-deck", h("h3", "ww-subtitle", deck.title), this.learnBar(bench, mode, deck.id), chips));
+    }
+    this.mount(
+      "wall",
+      this.topBar(button("ww-btn ww-btn--small", () => (this.tap(), this.showHome()), "‹ Back")),
+      h("h2", "ww-title", "📚 Word Wall"),
+      h(
+        "p",
+        "ww-note",
+        mode === "build"
+          ? "Build a word on your own to earn a star. Three stars and you've learned it! Tap a word to hear it."
+          : "Fix a sentence on your own to earn a star. Three stars and you've learned it! Tap one to hear it.",
+      ),
+      ...sections,
     );
   }
 
@@ -821,9 +893,11 @@ class WordWorkshop implements GameInstance {
       results = [...resume.results];
       id = resume.id;
     } else if (mode === "build") {
-      ids = deal((deck as SpellDeck).words, ROUND_ITEMS, queued, this.rng).map((x) => x.id);
+      const words = (deck as SpellDeck).words;
+      ids = deal(words, ROUND_ITEMS, queued, this.rng, learnedIds(bench, deck.id, words.map((x) => x.id))).map((x) => x.id);
     } else {
-      ids = deal((deck as FixDeck).items, ROUND_ITEMS, queued, this.rng).map((x) => x.id);
+      const items = (deck as FixDeck).items;
+      ids = deal(items, ROUND_ITEMS, queued, this.rng, learnedIds(bench, deck.id, items.map((x) => x.id))).map((x) => x.id);
     }
     const words = mode === "build" ? ids.map((x) => (deck as SpellDeck).words.find((w) => w.id === x)).filter((x): x is SpellWord => !!x) : [];
     const sentences = mode === "fix" ? ids.map((x) => (deck as FixDeck).items.find((s) => s.id === x)).filter((x): x is FixItem => !!x) : [];
@@ -1091,10 +1165,22 @@ class WordWorkshop implements GameInstance {
   private solvedBuild(task: BuildTask, digit: HTMLElement): void {
     const ctx = this.buildCtx!;
     this.host.sfx(task.own ? "factRight" : "wordTile");
-    ctx.feedback.textContent = task.own ? `Yes! You built ${task.word.word} on your own!` : `You built ${task.word.word}!`;
+    ctx.feedback.textContent = (task.own ? `Yes! You built ${task.word.word} on your own!` : `You built ${task.word.word}!`) + this.streakNote(task.own);
+    const slots = ctx.board.querySelectorAll(".ww-slot");
+    for (const i of patternLetters(this.round!.deck.id, task.word.word)) slots[i]?.classList.add("is-pattern");
     this.speak(`${task.word.word}!`);
     this.cheer(digit);
     this.nextButton(ctx.board.querySelector<HTMLElement>(".ww-actions")!, { id: task.word.id, own: task.own });
+  }
+
+  /** " 🔥 3 in a row!" once a run on your own reaches two. */
+  private streakNote(own: boolean): string {
+    if (!own || !this.round) return "";
+    let run = 1;
+    for (let i = this.round.results.length - 1; i >= 0 && this.round.results[i]!.own; i -= 1) run += 1;
+    if (run < 2) return "";
+    if (run >= 3) this.host.buzz([20, 40, 20]);
+    return ` 🔥 ${run} in a row!`;
   }
 
   private cheer(digit: HTMLElement): void {
@@ -1215,7 +1301,8 @@ class WordWorkshop implements GameInstance {
       this.host.sfx(task.own ? "factRight" : "wordTile");
       paint();
       const fixed = sentenceText(fixedParts(task.item));
-      feedback.replaceChildren(h("strong", "ww-fixed-line", fixed), h("span", "ww-why", task.item.why));
+      const streak = this.streakNote(task.own);
+      feedback.replaceChildren(h("strong", "ww-fixed-line", fixed), h("span", "ww-why", task.item.why), streak ? h("span", "ww-streak", streak.trim()) : "");
       this.speak(`${fixed} ${task.item.why}`);
       this.cheer(digit);
       this.nextButton(actions, { id: task.item.id, own: task.own });
@@ -1287,8 +1374,32 @@ class WordWorkshop implements GameInstance {
     const bench = this.bench(kid);
     const goal = nextStampPrize(bench, kid);
 
+    const learnedNames = outcome.learned.map((id) =>
+      round.mode === "build" ? id : (round.sentences.find((s) => s.id === id)?.fix ?? id),
+    );
+    const learnedCard = learnedNames.length
+      ? h(
+          "div",
+          "ww-card ww-learned-card",
+          h("strong", "", `⭐ ${round.mode === "build" ? "New words" : "New sentences"} learned!`),
+          h("div", "ww-learned-list", ...learnedNames.map((name) => h("span", "ww-learned-word", name))),
+          h("span", "ww-note", "They're on your Word Wall."),
+        )
+      : null;
+    const progress = deckProgress(bench, round.mode, round.deck.id);
+    const masterCard = outcome.deckMastered
+      ? h(
+          "div",
+          "ww-card ww-master-card",
+          h("span", "ww-ribbon", "🏅"),
+          h("strong", "", `You learned every ${round.mode === "build" ? "word" : "sentence"} in ${round.deck.title}!`),
+          button("ww-btn ww-btn--teal", () => (this.tap(), this.showDecks()), "Pick a new deck"),
+        )
+      : h("p", "ww-goal", `${round.deck.title}: ⭐ ${progress.learned} of ${progress.total} learned`);
+    const streakLine = outcome.streak >= 2 ? h("p", "ww-goal ww-streak-line", `🔥 Best streak: ${outcome.streak} in a row`) : null;
+
     const anotherDeck =
-      outcome.score === ROUND_ITEMS
+      !outcome.deckMastered && outcome.score === ROUND_ITEMS
         ? h(
             "div",
             "ww-card ww-perfect",
@@ -1323,6 +1434,9 @@ class WordWorkshop implements GameInstance {
       stars,
       scoreLine,
       line,
+      streakLine,
+      learnedCard,
+      masterCard,
       stamp,
       prizes,
       goal ? h("p", "ww-goal", `${goal.toGo} more ${goal.toGo === 1 ? "stamp" : "stamps"} to win the ${goal.outfit.name}`) : null,
@@ -1478,8 +1592,9 @@ export const wordWorkshopModule: GameModule = {
     "Build a Word: listen to Digit, then tap letter blocks into place and press Check.",
     "Fix a Sentence: tap the part that's wrong, then choose what it should be.",
     "Getting it right on your own the first time scores a point. Hints and Show me are always there to help.",
-    "Every round earns a workshop stamp. Stamps win Digit the Red Cap and the Red Cape.",
-    "Players and Digit's closet are shared with Fact Frenzy.",
+    "Each word you get on your own earns a star on your Word Wall. Three stars and you've learned it. Learn a whole deck for a ribbon!",
+    "The letters that make the sound light up when you finish a word. Get a few in a row for a streak.",
+    "Every round earns a stamp, which wins Digit the Red Cap and Red Cape. Players and the closet are shared with Fact Frenzy.",
   ],
   drawIcon(ctx, size) {
     if (tileImage.complete && tileImage.naturalWidth > 0) {

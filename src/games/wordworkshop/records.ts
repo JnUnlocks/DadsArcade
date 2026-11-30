@@ -29,6 +29,9 @@ export const RULES = 1;
 export const CAP_STAMPS = 1;
 export const CAPE_STAMPS = 3;
 
+/** Stars to learn a word: built (or fixed) on your own this many times. */
+export const MASTER = 3;
+
 const QUEUE_MAX = 6;
 const DONE_MAX = 40;
 
@@ -44,6 +47,8 @@ export interface Bench {
   tutorial: boolean;
   /** Item ids to bring back, by deck: ones that needed help. */
   queue: Record<string, string[]>;
+  /** Stars per item, by starKey(): one for each time it was done on your own, up to MASTER. */
+  stars: Record<string, number>;
 }
 
 /** A round in progress, saved after every item so a phone call doesn't lose it. */
@@ -89,6 +94,7 @@ export function newBench(grade: Grade): Bench {
     fixDeck: startingDeck("fix", grade),
     tutorial: false,
     queue: {},
+    stars: {},
   };
 }
 
@@ -105,6 +111,38 @@ export function bestKey(mode: Mode, deckId: string, grade: Grade): string {
   return `${mode}|${deckId}|${grade}|r${RULES}`;
 }
 
+/** The Word Wall's key for one word or sentence in one deck. */
+export function starKey(deckId: string, itemId: string): string {
+  return `${deckId}:${itemId}`;
+}
+
+function deckItemIds(mode: Mode, deckId: string): string[] {
+  if (mode === "build") return SPELL_DECKS.find((d) => d.id === deckId)?.words.map((w) => w.id) ?? [];
+  return FIX_DECKS.find((d) => d.id === deckId)?.items.map((s) => s.id) ?? [];
+}
+
+/** Items of a deck learned (MASTER stars), out of how many. */
+export function deckProgress(bench: Bench, mode: Mode, deckId: string): { learned: number; total: number } {
+  const ids = deckItemIds(mode, deckId);
+  return { learned: ids.filter((id) => (bench.stars[starKey(deckId, id)] ?? 0) >= MASTER).length, total: ids.length };
+}
+
+/** Items of a deck already learned, for dealing them last. */
+export function learnedIds(bench: Bench, deckId: string, ids: readonly string[]): Set<string> {
+  return new Set(ids.filter((id) => (bench.stars[starKey(deckId, id)] ?? 0) >= MASTER));
+}
+
+/** The longest run of items done on your own in a row. */
+export function bestStreak(results: readonly ItemResult[]): number {
+  let best = 0;
+  let run = 0;
+  for (const r of results) {
+    run = r.own ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
 // ----- A finished round -----
 
 export interface WorkOutcome {
@@ -115,6 +153,12 @@ export interface WorkOutcome {
   /** Stamps after this round. */
   stamps: number;
   prizes: Outfit[];
+  /** Items that reached MASTER stars this round. */
+  learned: string[];
+  /** True when this round learned the last item of the deck. */
+  deckMastered: boolean;
+  /** Longest run on your own this round. */
+  streak: number;
 }
 
 export interface FinishedRound {
@@ -143,12 +187,25 @@ export function commitRound(save: WorkSave, kid: Kid, round: FinishedRound): { s
   const owned = new Set(round.results.filter((r) => r.own).map((r) => r.id));
   const queue = [...helped, ...(bench.queue[round.deckId] ?? []).filter((id) => !owned.has(id) && !helped.includes(id))].slice(0, QUEUE_MAX);
 
+  const stars = { ...bench.stars };
+  const learned: string[] = [];
+  for (const id of owned) {
+    const k = starKey(round.deckId, id);
+    const before = stars[k] ?? 0;
+    stars[k] = Math.min(MASTER, before + 1);
+    if (before < MASTER && stars[k] === MASTER) learned.push(id);
+  }
+  const progressBefore = deckProgress(bench, round.mode, round.deckId);
+
   const nextBench: Bench = {
     ...bench,
     stamps: bench.stamps + 1,
     bests: { ...bench.bests, [key]: Math.max(score, previous ?? 0) },
     queue: { ...bench.queue, [round.deckId]: queue },
+    stars,
   };
+  const progressAfter = deckProgress(nextBench, round.mode, round.deckId);
+  const deckMastered = progressAfter.total > 0 && progressAfter.learned === progressAfter.total && progressBefore.learned < progressBefore.total;
 
   const outfits = [...kid.outfits];
   const prizes: Outfit[] = [];
@@ -168,7 +225,7 @@ export function commitRound(save: WorkSave, kid: Kid, round: FinishedRound): { s
   return {
     save: nextSave,
     kid: { ...kid, outfits },
-    outcome: { kind, score, total: round.results.length, previous, stamps: nextBench.stamps, prizes },
+    outcome: { kind, score, total: round.results.length, previous, stamps: nextBench.stamps, prizes, learned, deckMastered, streak: bestStreak(round.results) },
   };
 }
 
@@ -238,6 +295,11 @@ function repairBench(value: unknown): Bench | null {
   if (b.queue && typeof b.queue === "object") {
     for (const [k, ids] of Object.entries(b.queue)) if (Array.isArray(ids)) queue[k] = ids.filter((x): x is string => typeof x === "string").slice(0, QUEUE_MAX);
   }
+  // Older saves have no stars: everyone starts the Word Wall empty.
+  const stars: Record<string, number> = {};
+  if (b.stars && typeof b.stars === "object") {
+    for (const [k, n] of Object.entries(b.stars)) if (typeof n === "number" && n > 0) stars[k] = Math.min(MASTER, Math.floor(n));
+  }
   return {
     stamps: typeof b.stamps === "number" && b.stamps >= 0 ? Math.floor(b.stamps) : 0,
     bests,
@@ -246,6 +308,7 @@ function repairBench(value: unknown): Bench | null {
     fixDeck: FIX_DECKS.some((d) => d.id === b.fixDeck) ? b.fixDeck! : FIX_DECKS[0]!.id,
     tutorial: b.tutorial === true,
     queue,
+    stars,
   };
 }
 
