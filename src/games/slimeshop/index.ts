@@ -44,6 +44,7 @@ import type { InputSnapshot } from "../../core/input";
 import { Particles } from "../../core/particles";
 import { Rng } from "../../core/rng";
 import { loadShopArt, MIX_IN_STRIP_URL, mixInBackgroundPosition } from "./art";
+import iconArt from "./art/icon.webp";
 import { isBirthdayWeek } from "./birthday";
 import {
   colourMatch,
@@ -1474,6 +1475,7 @@ export const slimeShopModule: GameModule = {
     "Drag anywhere to stretch the slime and pop its bubbles. Keep squishing to dig out the prizes buried in it.",
   ],
   accent: "#ff5fae",
+  iconImage: iconArt,
 
   drawIcon(ctx, size) {
     drawShopIcon(ctx, size);

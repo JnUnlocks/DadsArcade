@@ -92,6 +92,16 @@ export class Starfield {
 
 // ---------- Ships ----------
 
+/** The painted fighter, once it has loaded; the vector one draws until then. */
+let shipSprite: HTMLImageElement | null = null;
+
+export function useShipSprite(img: HTMLImageElement): void {
+  shipSprite = img;
+}
+
+/** Height of the painted fighter, nose to flame, in playfield units. */
+const SPRITE_H = 30;
+
 export function drawPlayer(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -100,6 +110,21 @@ export function drawPlayer(
 ): void {
   ctx.save();
   ctx.translate(x, y);
+
+  if (shipSprite && shipSprite.complete && shipSprite.naturalWidth > 0) {
+    // A warm wash under the painted flame, flickering with thrust, so the
+    // fighter still feels pushed along.
+    const flare = 4 + thrust * 5 + Math.random() * 3;
+    const glow = ctx.createLinearGradient(0, 11, 0, 15 + flare);
+    glow.addColorStop(0, "rgba(255,190,60,0.85)");
+    glow.addColorStop(1, "rgba(255,190,60,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(-2, 11, 4, 4 + flare);
+    const w = SPRITE_H * (shipSprite.naturalWidth / shipSprite.naturalHeight);
+    ctx.drawImage(shipSprite, -w / 2, -13, w, SPRITE_H);
+    ctx.restore();
+    return;
+  }
 
   // Engine flare, flickering with thrust.
   const flare = 6 + thrust * 5 + Math.random() * 3;

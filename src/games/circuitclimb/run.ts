@@ -1,5 +1,5 @@
 /**
- * One climb: JES, the pads, the camera and the score. No drawing and no DOM,
+ * One climb: JESSIE, the pads, the camera and the score. No drawing and no DOM,
  * so all of it can be tested by bouncing a robot in a loop.
  */
 
@@ -79,7 +79,7 @@ export function score(climb: Climb): number {
   return heightPoints(climb) + climb.relays * RELAY_BONUS;
 }
 
-/** A resize keeps JES where he is in the world; only how much is shown changes. */
+/** A resize keeps JESSIE where he is in the world; only how much is shown changes. */
 export function setViewHeight(climb: Climb, viewH: number): void {
   climb.viewH = viewH;
   extendTo(climb.level, climb.cameraY + viewH * 2);
@@ -88,7 +88,7 @@ export function setViewHeight(climb: Climb, viewH: number): void {
 /**
  * One fixed step. `steer` is -1, 0 or 1. Returns the landing, if there was one.
  *
- * A landing needs JES coming down, his feet crossing the top of a pad during
+ * A landing needs JESSIE coming down, his feet crossing the top of a pad during
  * this step, and the foot over the pad at that moment. Going up, pads are
  * passed straight through. If two pads are crossed in one step -- a long
  * fall -- the higher one is the one he lands on.

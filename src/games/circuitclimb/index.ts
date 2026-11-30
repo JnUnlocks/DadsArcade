@@ -1,7 +1,7 @@
 /**
  * CIRCUIT CLIMB.
  *
- * JES COIL is a spring robot who never stops bouncing. Hold either side of
+ * JESSIE COIL is a spring robot who never stops bouncing. Hold either side of
  * the screen to steer him onto higher pads, and land on relays to power the
  * city back up. Rooftops, then the antenna district, then the orbital
  * station; the run ends when he falls off the bottom of the screen.
@@ -149,7 +149,7 @@ class CircuitClimb implements GameInstance {
     name.textContent = "CIRCUIT CLIMB";
     const hero = document.createElement("p");
     hero.className = "climb-title__hero";
-    hero.textContent = "JES COIL never stops bouncing. Help him climb the city and power it back up.";
+    hero.textContent = "JESSIE COIL never stops bouncing. Help him climb the city and power it back up.";
     const teach = document.createElement("p");
     teach.className = "climb-title__teach";
     teach.textContent = TEACHING;
@@ -255,7 +255,7 @@ class CircuitClimb implements GameInstance {
     if (this.climb.viewH !== this.host.view.h) setViewHeight(this.climb, this.host.view.h);
     this.steer = this.steering(input);
 
-    // Two steps of the climb to one of the arcade's: JES is tuned at 120 a second.
+    // Two steps of the climb to one of the arcade's: JESSIE is tuned at 120 a second.
     for (let i = 0; i < 2; i += 1) {
       const landing = stepClimb(this.climb, this.steer, dt / 2);
       if (landing) this.onLanding(landing.pad, landing.powered);
@@ -504,9 +504,9 @@ export const circuitClimbModule: GameModule = {
   id: GAME_ID,
   title: "CIRCUIT CLIMB",
   progressShort: "HT",
-  blurb: "Bounce JES COIL up the city. Hold a side to steer.",
+  blurb: "Bounce JESSIE COIL up the city. Hold a side to steer.",
   howToPlay: [
-    "JES COIL bounces by himself. Hold the left or right side of the screen to steer him onto a higher pad.",
+    "JESSIE COIL bounces by himself. Hold the left or right side of the screen to steer him onto a higher pad.",
     "On a keyboard, use the arrow keys or A and D.",
     "Land on a relay, the pad with the socket underneath, to light up the city: 50 points, once each.",
     "Violet pads with arrows bounce you higher. Moving pads slide on a rail. Cracked pads break after one bounce.",

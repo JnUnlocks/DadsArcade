@@ -80,6 +80,7 @@ import {
 } from "./rules.ts";
 import { courseKey, COURSES, type Course, type Track } from "./track.ts";
 import "./forestdash.css";
+import iconArt from "./art/icon.webp";
 
 const GAME_ID = "forest-dash";
 
@@ -869,6 +870,8 @@ export const forestDashModule: GameModule = {
       }));
     },
   },
+
+  iconImage: iconArt,
 
   drawIcon(ctx, size) {
     drawForestDashIcon(ctx, size);

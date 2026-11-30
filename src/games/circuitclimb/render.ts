@@ -1,5 +1,5 @@
 /**
- * How Circuit Climb looks: JES COIL, the pads, and the city behind them.
+ * How Circuit Climb looks: JESSIE COIL, the pads, and the city behind them.
  *
  * Pads are drawn in code so their tops are exactly where the physics thinks
  * they are. Each kind has its own shape as well as its own colour -- a relay
@@ -22,7 +22,7 @@ const ORANGE = "#ff8a2a";
 /** Slab thickness under the landing surface. */
 const SLAB = 9;
 
-// ----- JES COIL -----
+// ----- JESSIE COIL -----
 
 export interface JesPose {
   /** Screen position of the feet. */
@@ -38,7 +38,7 @@ export interface JesPose {
   joy: number;
 }
 
-/** JES, drawn from the feet up. About 46 units tall. */
+/** JESSIE, drawn from the feet up. About 46 units tall. */
 export function drawJes(ctx: CanvasRenderingContext2D, pose: JesPose, highContrast = false): void {
   const { x, y, vx, vy, squash, look } = pose;
   // Stretched rising fast, squashed just after a landing.
@@ -635,7 +635,7 @@ function drawPillars(ctx: CanvasRenderingContext2D, w: number, h: number, camera
 
 /**
  * The block of the city a relay powers, behind the far wall from it: dark
- * windows until JES lands on the relay, then lit, glowing amber.
+ * windows until JESSIE lands on the relay, then lit, glowing amber.
  */
 export function drawDistrict(
   ctx: CanvasRenderingContext2D,
@@ -702,7 +702,7 @@ export function drawCircuitClimbIcon(ctx: CanvasRenderingContext2D, size: number
   // A pad.
   const pad = { id: 0, kind: "standard", baseX: 40, y: 0, w: 38, route: true, swing: 0, speed: 0, phase: 0, powered: false, broken: false } as Pad;
   drawPad(ctx, pad, 42, 52, 0, true);
-  // JES, mid-bounce.
+  // JESSIE, mid-bounce.
   ctx.save();
   ctx.translate(38, 44);
   ctx.scale(0.72, 0.72);

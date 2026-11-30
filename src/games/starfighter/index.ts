@@ -17,6 +17,8 @@
 import type { GameHost, GameInstance, GameModule, HudState } from "../../core/game";
 import type { InputSnapshot } from "../../core/input";
 import { Rng } from "../../core/rng";
+import iconArt from "./art/icon.webp";
+import shipArt from "./art/ship.webp";
 import {
   COLS,
   ROWS,
@@ -33,6 +35,7 @@ import {
 import {
   PALETTE,
   Particles,
+  useShipSprite,
   Starfield,
   drawBoss,
   drawBossHealthBar,
@@ -48,6 +51,10 @@ import type { Bullet, Enemy, EnemyKind, Popup } from "./types";
 
 const PLAYER_KEY_SPEED = 260;
 const PLAYER_RADIUS = 8;
+
+const shipImage = new Image();
+shipImage.src = shipArt;
+useShipSprite(shipImage);
 const ENEMY_RADIUS = 10;
 const BULLET_SPEED = 620;
 const ENEMY_BULLET_SPEED = 190;
@@ -1227,6 +1234,7 @@ export const starfighterModule: GameModule = {
     "Three lives. An extra one at 20,000 points, then every 40,000 after.",
   ],
   accent: "#46e0ff",
+  iconImage: iconArt,
 
   drawIcon(ctx, size) {
     const scale = size / 32;

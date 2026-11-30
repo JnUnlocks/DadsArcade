@@ -2,12 +2,12 @@
  * The numbers Circuit Climb is tuned with, in one place.
  *
  * Units: the arena is 360 across, and up is up -- y is height above where
- * JES's feet start, so the camera and the score both read it directly.
+ * JESSIE's feet start, so the camera and the score both read it directly.
  */
 
 export const ARENA_W = 360;
 
-// ----- JES -----
+// ----- JESSIE -----
 
 export const GRAVITY = 1500;
 /** Speed off an ordinary pad. Rises 128 units before it falls. */
@@ -17,13 +17,13 @@ export const BOOST_BOUNCE = 800;
 export const MAX_RUN = 235;
 /** Units a second per second, with a side held. */
 export const ACCEL = 1600;
-/** And with neither held: let go and JES settles rather than sliding on. */
+/** And with neither held: let go and JESSIE settles rather than sliding on. */
 export const NEUTRAL_DECEL = 1100;
 /** Fastest fall, so a long drop stays readable. Landings are swept, so speed can't skip a pad. */
 export const MAX_FALL = 1300;
 /** Half the width of the spring foot: what has to be over a pad to land on it. */
 export const FOOT_HALF = 12;
-/** Half the width of JES's body, for the walls. */
+/** Half the width of JESSIE's body, for the walls. */
 export const BODY_HALF = 17;
 /** From the feet to the top of the antenna. */
 export const BODY_HEIGHT = 46;
@@ -32,9 +32,9 @@ export const STEP = 1 / 120;
 
 // ----- The camera -----
 
-/** JES is followed up once above this share of the screen, from the bottom. */
+/** JESSIE is followed up once above this share of the screen, from the bottom. */
 export const FOLLOW_AT = 0.58;
-/** How far below the bottom edge JES can be before the run is over. */
+/** How far below the bottom edge JESSIE can be before the run is over. */
 export const FALL_GRACE = 24;
 
 // ----- Scoring -----
@@ -78,7 +78,7 @@ export interface ModeTuning {
   readonly widthStart: number;
   readonly widthHardest: number;
   /**
-   * Share of the furthest JES could move sideways that a route step may ask
+   * Share of the furthest JESSIE could move sideways that a route step may ask
    * for, measured from the worst start: the far edge of the pad below, still
    * moving flat out the wrong way.
    */
@@ -107,7 +107,7 @@ export const MODES: Readonly<Record<Mode, ModeTuning>> = {
 };
 
 /**
- * The furthest JES can move sideways between leaving one pad and coming down
+ * The furthest JESSIE can move sideways between leaving one pad and coming down
  * through a pad `rise` units higher, starting from standing still sideways.
  * Used to keep every step of the route reachable.
  */

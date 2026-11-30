@@ -14,7 +14,15 @@ function el(tag: string, className = "", text = ""): HTMLElement {
 }
 
 /** A game's marquee art, small, at device resolution. */
-function smallArt(game: GameModule, size: number): HTMLCanvasElement {
+function smallArt(game: GameModule, size: number): HTMLElement {
+  if (game.iconImage) {
+    const img = document.createElement("img");
+    img.className = "try-art try-art--icon";
+    img.src = game.iconImage;
+    img.alt = "";
+    img.setAttribute("aria-hidden", "true");
+    return img;
+  }
   const art = document.createElement("canvas");
   art.className = "try-art";
   art.setAttribute("aria-hidden", "true");

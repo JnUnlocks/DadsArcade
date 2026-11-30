@@ -546,6 +546,13 @@ export class Shell implements GameHost {
       img.alt = "";
       img.decoding = "async";
       art = img;
+    } else if (game.iconImage) {
+      const img = document.createElement("img");
+      img.className = "cabinet-art cabinet-art--icon";
+      img.src = game.iconImage;
+      img.alt = "";
+      img.decoding = "async";
+      art = img;
     } else {
       const canvas = document.createElement("canvas");
       canvas.className = "cabinet-art";

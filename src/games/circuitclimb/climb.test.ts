@@ -59,7 +59,7 @@ function bare(pads: Array<Partial<Pad> & { y: number }>): Climb {
     ...p,
   }));
   // Nothing new appears above: the test owns the pads. And the camera stays
-  // put, so a test can drop JES from anywhere without the run ending.
+  // put, so a test can drop JESSIE from anywhere without the run ending.
   climb.level.lastRoute = { ...climb.level.pads[0]!, y: 1e9 };
   climb.viewH = 1e7;
   climb.jes.x = ARENA_W / 2;
@@ -265,7 +265,7 @@ describe("steering", () => {
   });
 
   it("bounces the same height whatever the frame rate", () => {
-    // The arcade runs JES in fixed steps; what changes with a phone's screen
+    // The arcade runs JESSIE in fixed steps; what changes with a phone's screen
     // is only how many steps a frame holds. Same steps, same bounce.
     const peaks = [1, 2, 4].map((perFrame) => {
       const climb = bare([{ y: 0, w: 360, kind: "ground" }]);
@@ -317,7 +317,7 @@ describe("the camera and the end", () => {
     assert.equal(climb.jes.y, y);
   });
 
-  it("keeps JES where he is when the screen changes size", () => {
+  it("keeps JESSIE where he is when the screen changes size", () => {
     const climb = createClimb(4, "classic", 640);
     for (let i = 0; i < 100; i += 1) stepClimb(climb, 0);
     const { x, y } = climb.jes;

@@ -36,12 +36,15 @@ export const RELEASES: readonly Release[] = [
   {
     version: "0.53.0",
     date: "2026-11-30",
-    title: "Word Workshop: class patterns and ten new spelling decks",
+    title: "Class patterns, ten new spelling decks, and new cabinet art",
     notes: [
       "Pin your class pattern: in Pick your pattern, tap Set our class pattern and choose what your class is learning this week. It sits at the top of the list and the Word Wall, and home always has a way back to it.",
       "Ten new spelling decks: long a (ai, ay), long e (ee, ea), long o (oa, ow), long i (igh, y), oi and oy, ou and ow, silent k and w (kn, wr), soft c and soft g, -dge and -tch, and -le at the end.",
       "The old Vowel teams deck is now a Vowel teams mix, for practicing them all together. Its stars are kept.",
       "A link can open one pattern: add &deck= and the pattern, like &deck=aror, and that becomes the class pattern.",
+      "New painted cabinet art for Riley's Slime Shop, Forest Dash and Starfighter.",
+      "Starfighter's fighter is the new painted ship, in play too.",
+      "Circuit Climb's hero goes by his full name now: JESSIE COIL.",
     ],
   },
   {
@@ -196,9 +199,9 @@ export const RELEASES: readonly Release[] = [
   {
     version: "0.40.0",
     date: "2026-11-14",
-    title: "Circuit Climb: bounce JES COIL up the city",
+    title: "Circuit Climb: bounce JESSIE COIL up the city",
     notes: [
-      "A new cabinet: CIRCUIT CLIMB. JES COIL is a little spring robot who never stops bouncing. Hold the left or right side of the screen to steer him onto higher pads.",
+      "A new cabinet: CIRCUIT CLIMB. JESSIE COIL is a little spring robot who never stops bouncing. Hold the left or right side of the screen to steer him onto higher pads.",
       "Land on a relay, the pad with a socket hanging underneath, and part of the city lights back up: 50 points, once each. Every 10 units you climb is another point.",
       "The climb goes from the rooftops to the antenna district to an orbital station in space. Violet pads with arrows bounce you higher, some pads slide on rails, and cracked ones break after one bounce.",
       "There is always a way up: the pads you need are solid and never move. The tricky ones are shortcuts and bonuses.",

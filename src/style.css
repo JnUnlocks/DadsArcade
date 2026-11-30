@@ -1274,6 +1274,13 @@ body {
   text-align: left;
 }
 
+/* A painted icon in a square cabinet: scaled smoothly, kept whole. */
+.cabinet-art--icon,
+.try-art--icon {
+  object-fit: contain;
+  image-rendering: auto;
+}
+
 .cabinet-art--image {
   width: calc(76px * var(--ui-scale));
   height: calc(76px * var(--ui-scale));

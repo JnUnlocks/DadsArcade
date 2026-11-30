@@ -313,6 +313,12 @@ export interface GameModule {
    */
   readonly tileImage?: string;
   /**
+   * A painted picture for an arcade cabinet's square icon, shown on the menu
+   * and in TRY ANOTHER in place of drawIcon. drawIcon still has to draw
+   * something: it's the fallback, and what any other canvas gets.
+   */
+  readonly iconImage?: string;
+  /**
    * For a game that ranks times rather than scores -- Forest Dash, where the
    * fastest run of a course wins. Its place on the high-score screen is then
    * these boards, one tab each, in place of ALL TIME / THIS WEEK / TODAY,

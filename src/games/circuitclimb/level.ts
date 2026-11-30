@@ -1,5 +1,5 @@
 /**
- * The climb: pads generated ahead of JES from a seed.
+ * The climb: pads generated ahead of JESSIE from a seed.
  *
  * There is always a guaranteed route -- stationary pads that never break,
  * each within reach of the one below it -- and everything else is a side
@@ -130,7 +130,7 @@ function addStep(level: Level): void {
     : Math.max(tuning.widthHardest * 0.9, lerp(widest, tuning.widthHardest, d) + rng.range(-8, 8));
 
   // How far over this one may sit from the last, centre to centre. Measured
-  // from the worst start -- JES on the far edge of the last pad, running the
+  // from the worst start -- JESSIE on the far edge of the last pad, running the
   // wrong way -- and only a share of even that, because a thumb is late
   // sometimes. Any part of the foot over the new pad is a landing.
   const reach = Math.max(
