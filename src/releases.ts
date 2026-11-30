@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.53.0",
+    date: "2026-11-30",
+    title: "Word Workshop: class patterns and ten new spelling decks",
+    notes: [
+      "Pin your class pattern: in Pick your pattern, tap Set our class pattern and choose what your class is learning this week. It sits at the top of the list and the Word Wall, and home always has a way back to it.",
+      "Ten new spelling decks: long a (ai, ay), long e (ee, ea), long o (oa, ow), long i (igh, y), oi and oy, ou and ow, silent k and w (kn, wr), soft c and soft g, -dge and -tch, and -le at the end.",
+      "The old Vowel teams deck is now a Vowel teams mix, for practicing them all together. Its stars are kept.",
+      "A link can open one pattern: add &deck= and the pattern, like &deck=aror, and that becomes the class pattern.",
+    ],
+  },
+  {
     version: "0.52.0",
     date: "2026-11-29",
     title: "Word Workshop: a Word Wall, nine new decks, and streaks",

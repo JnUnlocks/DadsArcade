@@ -468,3 +468,34 @@ describe("Word Workshop: pick your pattern", () => {
     assert.equal(listed[0]!.id, "w2-short");
   });
 });
+
+describe("Word Workshop: class patterns", () => {
+  it("opens the deck a shared link names, by short name or full id", async () => {
+    const { deckFromLink } = await import("./words.ts");
+    assert.equal(deckFromLink("aror"), "w2-aror");
+    assert.equal(deckFromLink(" W2-KNWR "), "w2-knwr");
+    assert.equal(deckFromLink("nope"), null);
+    assert.equal(deckFromLink(null), null);
+  });
+
+  it("keeps a pinned class pattern, and drops one that isn't a spelling deck", () => {
+    const save = (classDeck: unknown) =>
+      parseWorkSave(JSON.stringify({ benches: { r: { stamps: 0, bests: {}, mode: "build", spellDeck: "w2-short", fixDeck: "s2-agree", tutorial: true, queue: {}, stars: {}, classDeck } }, voice: true, active: null, done: [] })).benches["r"]!.classDeck;
+    assert.equal(save("w2-igh"), "w2-igh");
+    assert.equal(save("s2-agree"), null);
+    assert.equal(save(undefined), null);
+  });
+
+  it("lights up the new patterns", async () => {
+    const { patternLetters } = await import("./words.ts");
+    const lit = (deck: string, word: string) => patternLetters(deck, word).map((i) => word[i]).join("");
+    assert.equal(lit("w2-igh", "night"), "igh");
+    assert.equal(lit("w2-igh", "fly"), "y");
+    assert.equal(lit("w2-knwr", "write"), "wr");
+    assert.equal(lit("w2-softcg", "city"), "c");
+    assert.equal(lit("w2-softcg", "giant"), "g");
+    assert.equal(lit("w2-dgetch", "bridge"), "dge");
+    assert.equal(lit("w2-le", "purple"), "le");
+    assert.equal(lit("w2-ouow", "clown"), "ow");
+  });
+});

@@ -36,6 +36,7 @@ export const PATTERN_GROUPS = [
   { id: "blends", title: "Blends: two sounds side by side" },
   { id: "teams", title: "Vowel teams: two vowels, one sound" },
   { id: "bossy", title: "Bossy R" },
+  { id: "letters", title: "Silent letters, soft c and soft g" },
   { id: "endings", title: "Word endings" },
   { id: "tricky", title: "Tricky words" },
 ] as const;
@@ -78,6 +79,25 @@ const OR = "The o and r work together to say /or/.";
 const ER = (spelling: string) => `The /er/ sound in this word is spelled ${spelling}.`;
 const NG = "It ends with ng, like the end of sing.";
 const NK = "It ends with nk, like the end of pink.";
+const AI = "Long a in the middle of a word is spelled ai.";
+const AY = "Long a at the end of a word is spelled ay.";
+const EE = "Long e here is spelled with two e's.";
+const EA = "Long e here is spelled ea.";
+const OA = "Long o in the middle of a word is spelled oa.";
+const OW_O = "Long o at the end here is spelled ow, like in snow.";
+const IGH = "Long i here is spelled igh. The g and h are quiet.";
+const Y_I = "Long i at the end of a short word is spelled y.";
+const OI = "The /oy/ sound in the middle of a word is spelled oi.";
+const OY = "The /oy/ sound here is spelled oy, like in toy.";
+const OU = "The /ow/ sound here is spelled ou, like in out.";
+const OW_OW = "The /ow/ sound here is spelled ow, like in cow.";
+const KN = "The k is quiet. kn says /n/.";
+const WR = "The w is quiet. wr says /r/.";
+const SOFT_C = "A c before e, i or y says /s/.";
+const SOFT_G = "A g before e, i or y often says /j/.";
+const DGE = "After a short vowel, the /j/ at the end is spelled dge.";
+const TCH = "After a short vowel, the /ch/ at the end is spelled tch.";
+const LE = "The /ul/ sound at the end is spelled le.";
 
 export const SPELL_DECKS: readonly SpellDeck[] = [
   {
@@ -211,10 +231,166 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     ],
   },
   {
+    id: "w2-aiay",
+    grade: "2",
+    title: "Long a: ai and ay",
+    pattern: "ai \u00b7 ay",
+    group: "teams",
+    sample: "rain, train, play, gray",
+    spares: "aeiouy",
+    words: [
+      w("rain", "Rain fell all day.", AI, ["rein"]),
+      w("tail", "The dog wags its tail.", AI, ["tale"]),
+      w("mail", "A letter came in the mail.", AI, ["male"]),
+      w("paint", "We paint a picture.", AI),
+      w("snail", "A snail moves very slowly.", AI),
+      w("train", "The train goes down the track.", AI),
+      w("wait", "Wait for me at the door.", AI),
+      w("chain", "The swing hangs on a chain.", AI),
+      w("play", "Can you come out to play?", AY),
+      w("day", "Today is a sunny day.", AY),
+      w("stay", "Stay with me, please.", AY),
+      w("tray", "Put the cups on the tray.", AY),
+      w("gray", "The sky is gray today.", AY, ["grey"]),
+      w("clay", "I made a bowl out of clay.", AY),
+      w("spray", "Spray the plants with water.", AY),
+    ],
+  },
+  {
+    id: "w2-eeea",
+    grade: "2",
+    title: "Long e: ee and ea",
+    pattern: "ee \u00b7 ea",
+    group: "teams",
+    sample: "feet, tree, eat, beach",
+    spares: "aeiouy",
+    words: [
+      w("feet", "I have two feet.", EE, ["feat"]),
+      w("tree", "A bird is in the tree.", EE),
+      w("seed", "Plant the seed in the dirt.", EE),
+      w("sleep", "I sleep in a bunk bed.", EE),
+      w("green", "Grass is green.", EE),
+      w("sheep", "The sheep says baa.", EE),
+      w("wheel", "The wheel on my bike is flat.", EE),
+      w("eat", "We eat lunch at noon.", EA),
+      w("sea", "Fish swim in the sea.", EA, ["see"]),
+      w("team", "Our team won the game.", EA, ["teem"]),
+      w("leaf", "A red leaf fell down.", EA),
+      w("beach", "We dug in the sand at the beach.", EA, ["beech"]),
+      w("seat", "Please take a seat.", EA),
+      w("clean", "Help me clean the room.", EA),
+      w("dream", "I had a funny dream.", EA),
+    ],
+  },
+  {
+    id: "w2-oaow",
+    grade: "2",
+    title: "Long o: oa and ow",
+    pattern: "oa \u00b7 ow",
+    group: "teams",
+    sample: "boat, coat, snow, grow",
+    spares: "aeiouw",
+    words: [
+      w("boat", "The boat floats on the lake.", OA),
+      w("road", "Cars drive on the road.", OA, ["rode"]),
+      w("coat", "Zip up your coat.", OA),
+      w("goat", "The goat ate the grass.", OA),
+      w("soap", "Wash your hands with soap.", OA),
+      w("toad", "A toad hopped by the pond.", OA),
+      w("loaf", "Mom baked a loaf of bread.", OA),
+      w("float", "Can a rock float?", OA),
+      w("coach", "The coach blew the whistle.", OA),
+      w("snow", "We played in the snow.", OW_O),
+      w("grow", "Plants grow in the sun.", OW_O),
+      w("slow", "A turtle is slow.", OW_O),
+      w("show", "Show me your drawing.", OW_O),
+      w("bowl", "I ate a bowl of soup.", OW_O),
+      w("blow", "Blow out the candles.", OW_O),
+    ],
+  },
+  {
+    id: "w2-igh",
+    grade: "2",
+    title: "Long i: igh and y",
+    pattern: "igh \u00b7 y",
+    group: "teams",
+    sample: "night, light, fly, sky",
+    spares: "aeiouy",
+    words: [
+      w("night", "The moon comes out at night.", IGH),
+      w("light", "Turn on the light.", IGH),
+      w("right", "Raise your right hand.", IGH),
+      w("high", "The kite flew up high.", IGH),
+      w("sight", "The ship came into sight.", IGH),
+      w("fight", "Brothers should not fight.", IGH),
+      w("bright", "The sun is bright.", IGH),
+      w("tight", "My shoes are too tight.", IGH),
+      w("my", "This is my dog.", Y_I),
+      w("fly", "Birds can fly.", Y_I),
+      w("sky", "The sky is blue.", Y_I),
+      w("cry", "Babies cry when they are hungry.", Y_I),
+      w("try", "Try it one more time.", Y_I),
+      w("dry", "Dry your hands on the towel.", Y_I),
+      w("shy", "The new puppy is shy.", Y_I),
+    ],
+  },
+  {
+    id: "w2-oioy",
+    grade: "2",
+    title: "oi and oy",
+    pattern: "oi \u00b7 oy",
+    group: "teams",
+    sample: "coin, point, boy, toy",
+    spares: "aeiouy",
+    words: [
+      w("oil", "Put oil in the pan.", OI),
+      w("boil", "Boil the water for tea.", OI),
+      w("coin", "I found a coin on the floor.", OI),
+      w("soil", "Seeds grow in soil.", OI),
+      w("join", "Come join the game!", OI),
+      w("point", "Point to the big tree.", OI),
+      w("foil", "Wrap the food in foil.", OI),
+      w("spoil", "Milk will spoil if it gets warm.", OI),
+      w("noise", "The dog made a loud noise.", OI),
+      w("toy", "My best toy is a robot.", OY),
+      w("boy", "The boy rode his bike.", OY),
+      w("joy", "The puppy jumped for joy.", OY),
+      w("enjoy", "I enjoy reading books.", OY),
+      w("royal", "The king lives in a royal castle.", OY),
+      w("oyster", "An oyster lives in a shell.", OY),
+    ],
+  },
+  {
+    id: "w2-ouow",
+    grade: "2",
+    title: "ou and ow, like in cow",
+    pattern: "ou \u00b7 ow",
+    group: "teams",
+    sample: "out, house, cow, clown",
+    spares: "aeiouw",
+    words: [
+      w("out", "Let the cat out.", OU),
+      w("shout", "Do not shout in the library.", OU),
+      w("loud", "The music is too loud.", OU),
+      w("cloud", "A cloud covered the sun.", OU),
+      w("mouth", "Open your mouth wide.", OU),
+      w("house", "Our house has a red door.", OU),
+      w("round", "A ball is round.", OU),
+      w("found", "I found my lost shoe.", OU),
+      w("cow", "The cow says moo.", OW_OW),
+      w("now", "Let's go now!", OW_OW),
+      w("how", "How old are you?", OW_OW),
+      w("owl", "The owl hoots at night.", OW_OW),
+      w("town", "We live in a small town.", OW_OW),
+      w("clown", "The clown has a red nose.", OW_OW),
+      w("brown", "The bear is brown.", OW_OW),
+    ],
+  },
+  {
     id: "w2-teams",
     grade: "2",
-    title: "Vowel teams",
-    pattern: "ai · ay · ee · oa",
+    title: "Vowel teams mix",
+    pattern: "ai · ee · oa · ow",
     group: "teams",
     sample: "rain, play, feet, boat",
     spares: "aeiouwy",
@@ -367,6 +543,110 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     ],
   },
   {
+    id: "w2-dgetch",
+    grade: "2",
+    title: "-dge and -tch",
+    pattern: "-dge \u00b7 -tch",
+    group: "endings",
+    sample: "badge, bridge, catch, itch",
+    spares: "aeiouj",
+    words: [
+      w("badge", "The police officer has a badge.", DGE),
+      w("edge", "Don't sit on the edge of the table.", DGE),
+      w("fudge", "We made chocolate fudge.", DGE),
+      w("judge", "The judge gave us a ribbon.", DGE),
+      w("ledge", "A bird sat on the window ledge.", DGE),
+      w("bridge", "We walked over the bridge.", DGE),
+      w("hedge", "The ball went over the hedge.", DGE),
+      w("catch", "Can you catch the ball?", TCH),
+      w("match", "Find the socks that match.", TCH),
+      w("patch", "Mom sewed a patch on my jeans.", TCH),
+      w("itch", "Bug bites itch.", TCH),
+      w("ditch", "The truck got stuck in a ditch.", TCH),
+      w("fetch", "My dog likes to fetch sticks.", TCH),
+      w("sketch", "I made a sketch of my cat.", TCH),
+      w("stitch", "Sew one stitch at a time.", TCH),
+    ],
+  },
+  {
+    id: "w2-le",
+    grade: "2",
+    title: "-le at the end",
+    pattern: "-le",
+    group: "endings",
+    sample: "apple, table, purple, turtle",
+    spares: "aiour",
+    words: [
+      w("apple", "I ate a red apple.", LE),
+      w("table", "Set the table for dinner.", LE),
+      w("little", "The kitten is little.", LE),
+      w("purple", "Grapes can be purple.", LE),
+      w("candle", "Light the candle on the cake.", LE),
+      w("bubble", "I blew a big bubble.", LE),
+      w("puddle", "I jumped in the puddle.", LE),
+      w("turtle", "The turtle hides in its shell.", LE),
+      w("giggle", "The joke made us giggle.", LE),
+      w("circle", "Draw a circle on the page.", LE),
+      w("simple", "This puzzle is simple.", LE),
+      w("jungle", "Monkeys live in the jungle.", LE),
+      w("middle", "Stand in the middle of the line.", LE),
+      w("bottle", "Fill your water bottle.", LE),
+      w("uncle", "My uncle took us fishing.", LE),
+    ],
+  },
+  {
+    id: "w2-knwr",
+    grade: "2",
+    title: "Silent k and w: kn and wr",
+    pattern: "kn \u00b7 wr",
+    group: "letters",
+    sample: "knee, knot, wrap, write",
+    spares: "aeioukw",
+    words: [
+      w("knee", "I fell and scraped my knee.", KN),
+      w("knit", "Grandma likes to knit hats.", KN),
+      w("knot", "Tie a knot in the rope.", KN),
+      w("know", "I know the answer!", KN),
+      w("knob", "Turn the knob to open the door.", KN),
+      w("knife", "Cut the bread with a knife.", KN),
+      w("knock", "Knock on the door.", KN),
+      w("kneel", "Kneel down to pet the cat.", KN),
+      w("wrap", "Wrap the present in paper.", WR),
+      w("write", "Write your name on the page.", WR),
+      w("wrist", "My watch is on my wrist.", WR),
+      w("wreck", "The ship was a wreck.", WR),
+      w("wren", "A wren is a little bird.", WR),
+      w("wrong", "Oops, I went the wrong way.", WR),
+      w("wrote", "I wrote a letter to Grandpa.", WR),
+    ],
+  },
+  {
+    id: "w2-softcg",
+    grade: "2",
+    title: "Soft c and soft g",
+    pattern: "ce \u00b7 ci \u00b7 ge",
+    group: "letters",
+    sample: "ice, city, page, giant",
+    spares: "aeiousj",
+    words: [
+      w("ice", "The pond froze into ice.", SOFT_C),
+      w("rice", "We had rice for dinner.", SOFT_C),
+      w("nice", "It is nice to share.", SOFT_C),
+      w("face", "Wash your face.", SOFT_C),
+      w("race", "Let's race to the tree!", SOFT_C),
+      w("mice", "Two mice ran under the bed.", SOFT_C),
+      w("city", "The city has tall buildings.", SOFT_C),
+      w("dance", "We dance to the music.", SOFT_C),
+      w("page", "Turn the page.", SOFT_G),
+      w("cage", "The bird sings in its cage.", SOFT_G),
+      w("huge", "An elephant is huge.", SOFT_G),
+      w("gem", "The ring has a red gem.", SOFT_G),
+      w("giant", "The giant was very tall.", SOFT_G),
+      w("large", "That is a large pizza.", SOFT_G),
+      w("stage", "The band played on the stage.", SOFT_G),
+    ],
+  },
+  {
     id: "w2-tricky",
     grade: "2",
     title: "Tricky words",
@@ -442,6 +722,16 @@ const f = (id: string, sentence: string, at: number, fix: string, others: string
 
 const END = "Look at the end of the sentence.";
 const START = "Look at the first word.";
+
+/**
+ * The spelling deck a shared link names: `?play=word-workshop&deck=aror`
+ * (or the full id, `w2-aror`). Anything else is ignored.
+ */
+export function deckFromLink(value: string | null): string | null {
+  if (!value) return null;
+  const v = value.trim().toLowerCase();
+  return SPELL_DECKS.find((d) => d.id === v || d.id === `w2-${v}`)?.id ?? null;
+}
 
 /** The spelling decks shelf by shelf, in the order the groups are taught. */
 export function spellDecksByGroup(): SpellDeck[] {
@@ -734,6 +1024,36 @@ export function patternLetters(deckId: string, word: string): number[] {
       break;
     case "w2-ngnk":
       mark(/ng|nk/g);
+      break;
+    case "w2-aiay":
+      mark(/ai|ay/g);
+      break;
+    case "w2-eeea":
+      mark(/ee|ea/g);
+      break;
+    case "w2-oaow":
+      mark(/oa|ow/g);
+      break;
+    case "w2-igh":
+      mark(/igh|y$/g);
+      break;
+    case "w2-oioy":
+      mark(/oi|oy/g);
+      break;
+    case "w2-ouow":
+      mark(/ou|ow/g);
+      break;
+    case "w2-knwr":
+      mark(/^kn|^wr/g);
+      break;
+    case "w2-softcg":
+      mark(/[cg](?=[eiy])/g);
+      break;
+    case "w2-dgetch":
+      mark(/dge$|tch$/g);
+      break;
+    case "w2-le":
+      mark(/le$/g);
       break;
     case "w2-plurals":
       mark(/(?<=(?:sh|ch|x|s))es$|s$/g);

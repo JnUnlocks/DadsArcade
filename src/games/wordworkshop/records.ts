@@ -49,6 +49,8 @@ export interface Bench {
   queue: Record<string, string[]>;
   /** Stars per item, by starKey(): one for each time it was done on your own, up to MASTER. */
   stars: Record<string, number>;
+  /** The spelling deck a grown-up pinned as this week's class pattern, if any. */
+  classDeck: string | null;
 }
 
 /** A round in progress, saved after every item so a phone call doesn't lose it. */
@@ -95,6 +97,7 @@ export function newBench(grade: Grade): Bench {
     tutorial: false,
     queue: {},
     stars: {},
+    classDeck: null,
   };
 }
 
@@ -309,6 +312,7 @@ function repairBench(value: unknown): Bench | null {
     tutorial: b.tutorial === true,
     queue,
     stars,
+    classDeck: typeof b.classDeck === "string" && SPELL_DECKS.some((d) => d.id === b.classDeck) ? b.classDeck : null,
   };
 }
 

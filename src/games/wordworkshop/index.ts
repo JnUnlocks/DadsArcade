@@ -68,6 +68,7 @@ import {
   clue,
   deal,
   spellDecksByGroup,
+  deckFromLink,
   PATTERN_GROUPS,
   patternLetters,
   fixDeck,
@@ -165,12 +166,15 @@ class WordWorkshop implements GameInstance {
   // A round in play.
   private round: RoundState | null = null;
   private task: BuildTask | FixTask | null = null;
+  /** A deck named by a shared link, waiting for a player to land on. */
+  private linkedDeck: string | null = null;
 
   constructor(host: GameHost, start?: StartOptions) {
     this.host = host;
     this.players = loadSave();
     this.work = loadWorkSave();
     warmVoice();
+    this.linkedDeck = this.readDeckLink();
     this.applyCalm();
     window.addEventListener("keydown", this.onKey);
 
@@ -224,6 +228,29 @@ class WordWorkshop implements GameInstance {
   }
 
   // ----- Plumbing -----
+
+  /** `&deck=aror` on the link: read it once and take it off the address bar. */
+  private readDeckLink(): string | null {
+    try {
+      const url = new URL(location.href);
+      const deck = deckFromLink(url.searchParams.get("deck"));
+      if (url.searchParams.has("deck")) {
+        url.searchParams.delete("deck");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      }
+      return deck;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A linked deck becomes the player's class pattern, and the deck they're on. */
+  private applyDeckLink(kid: Kid): void {
+    const deck = this.linkedDeck;
+    if (!deck) return;
+    this.linkedDeck = null;
+    this.storeBench(kid, { ...this.bench(kid), mode: "build", spellDeck: deck, classDeck: deck });
+  }
 
   private get calm(): boolean {
     let system = false;
@@ -506,6 +533,7 @@ class WordWorkshop implements GameInstance {
   private showWelcome(): void {
     const kid = this.kidOrEdit();
     if (!kid) return;
+    this.applyDeckLink(kid);
     const start = button("ww-btn ww-btn--go", () => {
       this.tap("uiSelect");
       this.showLesson();
@@ -616,10 +644,12 @@ class WordWorkshop implements GameInstance {
   private showHome(): void {
     const kid = this.kidOrEdit();
     if (!kid) return;
+    this.applyDeckLink(kid);
     let bench = this.bench(kid);
     const mode = bench.mode;
     const deck = deckFor(mode, mode === "build" ? bench.spellDeck : bench.fixDeck) ?? decksOf(mode)[0]!;
     const best = bench.bests[bestKey(mode, deck.id, deck.grade)];
+    const isClass = mode === "build" && bench.classDeck === deck.id;
     const bubble =
       best === undefined
         ? mode === "build"
@@ -647,13 +677,33 @@ class WordWorkshop implements GameInstance {
     const deckButton = button(
       "ww-deck",
       () => (this.tap(), this.showDecks()),
-      h("span", "ww-deck-grade", GRADE_NAMES[deck.grade]),
+      h(
+        "span",
+        "ww-deck-grade",
+        GRADE_NAMES[deck.grade],
+        isClass ? h("span", "ww-class-tag", "📌 Our class pattern") : "",
+      ),
       h("span", "ww-deck-title", patternBadge(deck), deck.title),
       h("span", "ww-deck-sample", deckSample(deck)),
       this.learnBar(bench, mode, deck.id),
       h("span", "ww-deck-change", "Change ›"),
     );
-    deckButton.setAttribute("aria-label", `${GRADE_NAMES[deck.grade]}, ${deck.title}. Change deck.`);
+    deckButton.setAttribute("aria-label", `${GRADE_NAMES[deck.grade]}, ${deck.title}${isClass ? ", our class pattern" : ""}. Change deck.`);
+    if (isClass) deckButton.classList.add("is-class");
+
+    const classDeck = mode === "build" && bench.classDeck && !isClass ? deckFor("build", bench.classDeck) : undefined;
+    const backToClass = classDeck
+      ? button(
+          "ww-btn ww-btn--small ww-btn--class",
+          () => {
+            this.tap("uiSelect");
+            this.storeBench(kid, { ...this.bench(kid), spellDeck: classDeck.id });
+            this.showHome();
+          },
+          "📌 Back to our class pattern ",
+          patternBadge(classDeck),
+        )
+      : null;
 
     const bestPill = h(
       "div",
@@ -692,6 +742,7 @@ class WordWorkshop implements GameInstance {
       resume,
       tabs,
       deckButton,
+      backToClass,
       bestPill,
       play,
       h(
@@ -713,25 +764,28 @@ class WordWorkshop implements GameInstance {
     this.paintToggles();
   }
 
-  private showDecks(): void {
+  /**
+   * The deck list, shelf by shelf. In Build a Word a grown-up can pin this
+   * week's class pattern: it sits at the top of the list, and home offers
+   * the way back to it.
+   */
+  private showDecks(pinning = false): void {
     const kid = this.kidOrEdit();
     if (!kid) return;
     const bench = this.bench(kid);
     const mode = bench.mode;
     const current = mode === "build" ? bench.spellDeck : bench.fixDeck;
-    const list = h("div", "ww-decks");
-    let shelf = "";
-    for (const deck of decksOf(mode)) {
-      if ("group" in deck && deck.group !== shelf) {
-        shelf = deck.group;
-        list.append(h("h3", "ww-shelf", PATTERN_GROUPS.find((g) => g.id === shelf)!.title));
-      }
+    const classDeck = mode === "build" && bench.classDeck ? deckFor("build", bench.classDeck) : undefined;
+    const list = h("div", `ww-decks${pinning ? " is-pinning" : ""}`);
+    const item = (deck: Deck): HTMLElement => {
       const best = bench.bests[bestKey(mode, deck.id, deck.grade)];
-      const item = button(
+      const el = button(
         "ww-deck-item",
         () => {
           this.tap("uiSelect");
-          this.storeBench(kid, mode === "build" ? { ...this.bench(kid), spellDeck: deck.id } : { ...this.bench(kid), fixDeck: deck.id });
+          const now = this.bench(kid);
+          if (mode === "build") this.storeBench(kid, { ...now, spellDeck: deck.id, ...(pinning ? { classDeck: deck.id } : {}) });
+          else this.storeBench(kid, { ...now, fixDeck: deck.id });
           this.showHome();
         },
         h("span", "ww-deck-title", patternBadge(deck), deck.title),
@@ -739,12 +793,47 @@ class WordWorkshop implements GameInstance {
         h("span", "ww-deck-best", best === undefined ? "New" : best === ROUND_ITEMS ? "★ 5 of 5" : `Best ${best} of ${ROUND_ITEMS}`),
         this.learnBar(bench, mode, deck.id),
       );
-      if (deck.id === current) item.classList.add("is-current");
-      list.append(item);
+      if (deck.id === current) el.classList.add("is-current");
+      if (deck.id === classDeck?.id) el.classList.add("is-class");
+      return el;
+    };
+    if (classDeck && !pinning) list.append(h("h3", "ww-shelf ww-shelf--class", "📌 Our class pattern"), item(classDeck));
+    let shelf = "";
+    for (const deck of decksOf(mode)) {
+      if ("group" in deck && deck.group !== shelf) {
+        shelf = deck.group;
+        list.append(h("h3", "ww-shelf", PATTERN_GROUPS.find((g) => g.id === shelf)!.title));
+      }
+      list.append(item(deck));
     }
+
+    const pinRow =
+      mode !== "build"
+        ? null
+        : pinning
+          ? h(
+              "div",
+              "ww-card ww-pin-card",
+              h("strong", "", "📌 Which pattern is your class learning?"),
+              h("span", "ww-note", "Tap it below. It goes at the top of this list, and Digit keeps it handy on the home screen."),
+              button("ww-btn ww-btn--small", () => (this.tap(), this.showDecks()), "Cancel"),
+            )
+          : h(
+              "div",
+              "ww-pin-row",
+              button("ww-btn ww-btn--small ww-btn--class", () => (this.tap(), this.showDecks(true)), classDeck ? "📌 Change class pattern" : "📌 Set our class pattern"),
+              classDeck
+                ? button("ww-btn ww-btn--small", () => {
+                    this.tap();
+                    this.storeBench(kid, { ...this.bench(kid), classDeck: null });
+                    this.showDecks();
+                  }, "Unpin")
+                : null,
+            );
+
     this.mount(
       "decks",
-      this.topBar(button("ww-btn ww-btn--small", () => (this.tap(), this.showHome()), "‹ Back")),
+      this.topBar(button("ww-btn ww-btn--small", () => (this.tap(), pinning ? this.showDecks() : this.showHome()), "‹ Back")),
       h("h2", "ww-title", mode === "build" ? "Pick your pattern" : "Pick your sentences"),
       h(
         "p",
@@ -755,6 +844,7 @@ class WordWorkshop implements GameInstance {
             ? GRADE_NAMES["2"]
             : `${GRADE_NAMES["2"]} for now. More grades are coming.`,
       ),
+      pinRow,
       list,
     );
   }
@@ -785,7 +875,9 @@ class WordWorkshop implements GameInstance {
     const bench = this.bench(kid);
     const mode = bench.mode;
     const sections: HTMLElement[] = [];
-    for (const deck of decksOf(mode)) {
+    const pinned = mode === "build" ? bench.classDeck : null;
+    const wallDecks = [...decksOf(mode)].sort((a, b) => Number(b.id === pinned) - Number(a.id === pinned));
+    for (const deck of wallDecks) {
       const items: { id: string; label: string; say: string }[] =
         mode === "build"
           ? (deck as SpellDeck).words.map((w) => ({ id: w.id, label: w.word, say: clue(w) }))
@@ -1608,7 +1700,7 @@ export const wordWorkshopModule: GameModule = {
   noLeaderboard: true,
   newUntil: "2027-01-05",
   howToPlay: [
-    "Build a Word: pick a spelling pattern, like the one your class is learning. Listen to Digit, tap letter blocks into place, press Check.",
+    "Build a Word: pick a spelling pattern, or pin the one your class is learning. Listen to Digit, tap letter blocks into place, press Check.",
     "Fix a Sentence: tap the part that's wrong, then choose what it should be.",
     "Getting it right on your own the first time scores a point. Hints and Show me are always there to help.",
     "Each word you get on your own earns a star on your Word Wall. Three stars and you've learned it. Learn a whole deck for a ribbon!",

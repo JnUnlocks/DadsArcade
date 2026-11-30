@@ -1550,6 +1550,58 @@
   margin-top: 0;
 }
 
+/* ----- Class pattern ----- */
+
+.ww-class-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #0e3b3a;
+  color: var(--ww-teal);
+  font-weight: 800;
+}
+
+.ww-deck.is-class,
+.ww-deck-item.is-class {
+  border-color: var(--ww-teal);
+  box-shadow: 0 0 0 2px rgba(60, 220, 200, 0.25);
+}
+
+.ww-btn--class {
+  border-color: var(--ww-teal);
+}
+
+.ww-btn--class .ww-pattern {
+  margin: 0 0 0 4px;
+}
+
+.ww-pin-row {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.ww-pin-row .ww-btn {
+  flex: 1;
+}
+
+.ww-pin-row .ww-btn--class {
+  flex: 2;
+}
+
+.ww-pin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  border-color: var(--ww-teal);
+}
+
+.ww-shelf--class {
+  color: var(--ww-amber);
+}
+
 /* ----- Small phones ----- */
 
 @media (max-height: 700px) {
