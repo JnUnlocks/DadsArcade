@@ -1523,6 +1523,33 @@
   visibility: hidden;
 }
 
+/* ----- Pattern chips and shelves ----- */
+
+.ww-pattern {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 9px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #fff0b8, #ffc94a 55%, #e89a14);
+  color: #4a2600;
+  font-weight: 900;
+  font-size: 0.85em;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
+.ww-shelf {
+  margin: 10px 2px 0;
+  font-size: 15px;
+  color: var(--ww-teal);
+  text-align: left;
+}
+
+.ww-shelf:first-child {
+  margin-top: 0;
+}
+
 /* ----- Small phones ----- */
 
 @media (max-height: 700px) {

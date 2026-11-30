@@ -29,10 +29,27 @@ export interface SpellWord {
   audio?: string;
 }
 
+/** The shelves of the deck list, in teaching order. */
+export const PATTERN_GROUPS = [
+  { id: "vowels", title: "Short and long vowels" },
+  { id: "digraphs", title: "Digraphs: two letters, one sound" },
+  { id: "blends", title: "Blends: two sounds side by side" },
+  { id: "teams", title: "Vowel teams: two vowels, one sound" },
+  { id: "bossy", title: "Bossy R" },
+  { id: "endings", title: "Word endings" },
+  { id: "tricky", title: "Tricky words" },
+] as const;
+
+export type PatternGroup = (typeof PATTERN_GROUPS)[number]["id"];
+
 export interface SpellDeck {
   id: string;
   grade: Grade;
   title: string;
+  /** The pattern as a class word wall writes it: "sh · ch", "a_e". */
+  pattern: string;
+  /** Which shelf of the deck list it sits on. */
+  group: PatternGroup;
   /** A few of its words, for the deck button. */
   sample: string;
   /** Letters a child might reach for by mistake: the two spare tiles come from these. */
@@ -67,6 +84,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-short",
     grade: "2",
     title: "Short vowels",
+    pattern: "a · e · i · o · u",
+    group: "vowels",
     sample: "cap, bed, sit, hot, rug",
     spares: "aeiou",
     words: [
@@ -91,6 +110,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-shch",
     grade: "2",
     title: "sh and ch",
+    pattern: "sh · ch",
+    group: "digraphs",
     sample: "ship, fish, chip, lunch",
     spares: "cshtkw",
     words: [
@@ -115,6 +136,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-silente",
     grade: "2",
     title: "Silent e",
+    pattern: "a_e · i_e · o_e",
+    group: "vowels",
     sample: "cape, kite, home, cube",
     spares: "aeiou",
     words: [
@@ -139,6 +162,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-thwh",
     grade: "2",
     title: "th and wh",
+    pattern: "th · wh",
+    group: "digraphs",
     sample: "this, bath, when, whip",
     spares: "ftvwh",
     words: [
@@ -163,6 +188,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-ck",
     grade: "2",
     title: "ck at the end",
+    pattern: "-ck",
+    group: "digraphs",
     sample: "back, duck, rock, truck",
     spares: "aeiouq",
     words: [
@@ -187,6 +214,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-teams",
     grade: "2",
     title: "Vowel teams",
+    pattern: "ai · ay · ee · oa",
+    group: "teams",
     sample: "rain, play, feet, boat",
     spares: "aeiouwy",
     words: [
@@ -211,6 +240,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-blends",
     grade: "2",
     title: "Blends",
+    pattern: "st · fr · cl",
+    group: "blends",
     sample: "stop, frog, clap, swim",
     spares: "aeioulr",
     words: [
@@ -235,6 +266,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-aror",
     grade: "2",
     title: "ar and or",
+    pattern: "ar · or",
+    group: "bossy",
     sample: "car, star, corn, fork",
     spares: "aeiouw",
     words: [
@@ -259,6 +292,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-erirur",
     grade: "2",
     title: "er, ir and ur",
+    pattern: "er · ir · ur",
+    group: "bossy",
     sample: "her, bird, girl, turn",
     spares: "eiuo",
     words: [
@@ -283,6 +318,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-ngnk",
     grade: "2",
     title: "ng and nk",
+    pattern: "-ng · -nk",
+    group: "endings",
     sample: "ring, song, pink, think",
     spares: "aeiou",
     words: [
@@ -307,6 +344,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-plurals",
     grade: "2",
     title: "Adding s or es",
+    pattern: "-s · -es",
+    group: "endings",
     sample: "cats, cups, boxes, dishes",
     spares: "eszu",
     words: [
@@ -331,6 +370,8 @@ export const SPELL_DECKS: readonly SpellDeck[] = [
     id: "w2-tricky",
     grade: "2",
     title: "Tricky words",
+    pattern: "said · was",
+    group: "tricky",
     sample: "said, they, was, does",
     spares: "aeiouh",
     words: [
@@ -401,6 +442,12 @@ const f = (id: string, sentence: string, at: number, fix: string, others: string
 
 const END = "Look at the end of the sentence.";
 const START = "Look at the first word.";
+
+/** The spelling decks shelf by shelf, in the order the groups are taught. */
+export function spellDecksByGroup(): SpellDeck[] {
+  const order: readonly string[] = PATTERN_GROUPS.map((g) => g.id);
+  return [...SPELL_DECKS].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+}
 
 export const FIX_DECKS: readonly FixDeck[] = [
   {

@@ -447,3 +447,24 @@ describe("Word Wall", () => {
     assert.deepEqual(parseWorkSave(JSON.stringify(old)).benches["r"]!.stars, {});
   });
 });
+
+describe("Word Workshop: pick your pattern", () => {
+  it("gives every spelling deck a pattern chip and a shelf", async () => {
+    const { SPELL_DECKS, PATTERN_GROUPS } = await import("./words.ts");
+    const shelves = new Set<string>(PATTERN_GROUPS.map((g) => g.id));
+    for (const deck of SPELL_DECKS) {
+      assert.ok(deck.pattern.length > 0 && deck.pattern.length <= 18, deck.id);
+      assert.ok(shelves.has(deck.group), deck.id);
+    }
+  });
+
+  it("lists every deck once, shelf by shelf in teaching order", async () => {
+    const { SPELL_DECKS, PATTERN_GROUPS, spellDecksByGroup } = await import("./words.ts");
+    const listed = spellDecksByGroup();
+    assert.deepEqual(new Set(listed.map((d) => d.id)), new Set(SPELL_DECKS.map((d) => d.id)));
+    const order = PATTERN_GROUPS.map((g) => g.id as string);
+    const ranks = listed.map((d) => order.indexOf(d.group));
+    assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
+    assert.equal(listed[0]!.id, "w2-short");
+  });
+});

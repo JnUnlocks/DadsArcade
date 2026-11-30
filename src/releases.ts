@@ -38,6 +38,7 @@ export const RELEASES: readonly Release[] = [
     date: "2026-11-29",
     title: "Word Workshop: a Word Wall, nine new decks, and streaks",
     notes: [
+      "Pick your pattern: spelling decks sit on shelves (digraphs, blends, vowel teams, Bossy R and more) with the pattern on each one, so you can practice the one your class is working on.",
       "Six new spelling decks: blends, ar and or, er/ir/ur, ng and nk, adding s or es, and tricky words like said and they.",
       "Three new sentence decks: yesterday's words (walked, went), more than one (cats, boxes), and contractions (can't, it's).",
       "The Word Wall: every word you build on your own earns a star. Three stars and you've learned it, and learning a whole deck earns a ribbon. Tap any word on the wall to hear Digit say it.",

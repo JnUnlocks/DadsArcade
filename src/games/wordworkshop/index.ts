@@ -63,11 +63,12 @@ import { canSpeak, hush, say, spelledOut, warmVoice } from "./speech";
 import { BuildTask, FixTask, type ItemResult } from "./tasks";
 import {
   FIX_DECKS,
-  SPELL_DECKS,
   TUTORIAL,
   choicesFor,
   clue,
   deal,
+  spellDecksByGroup,
+  PATTERN_GROUPS,
   patternLetters,
   fixDeck,
   fixedParts,
@@ -138,11 +139,16 @@ function deckFor(mode: Mode, id: string): Deck | undefined {
 }
 
 function decksOf(mode: Mode): readonly Deck[] {
-  return mode === "build" ? SPELL_DECKS : FIX_DECKS;
+  return mode === "build" ? spellDecksByGroup() : FIX_DECKS;
 }
 
 function deckSample(deck: Deck): string {
   return deck.sample;
+}
+
+/** The amber pattern chip ("sh · ch") a spelling deck wears; nothing for sentence decks. */
+function patternBadge(deck: Deck): HTMLElement | string {
+  return "pattern" in deck ? h("span", "ww-pattern", deck.pattern) : "";
 }
 
 // ----- The game -----
@@ -642,7 +648,7 @@ class WordWorkshop implements GameInstance {
       "ww-deck",
       () => (this.tap(), this.showDecks()),
       h("span", "ww-deck-grade", GRADE_NAMES[deck.grade]),
-      h("span", "ww-deck-title", deck.title),
+      h("span", "ww-deck-title", patternBadge(deck), deck.title),
       h("span", "ww-deck-sample", deckSample(deck)),
       this.learnBar(bench, mode, deck.id),
       h("span", "ww-deck-change", "Change ›"),
@@ -714,7 +720,12 @@ class WordWorkshop implements GameInstance {
     const mode = bench.mode;
     const current = mode === "build" ? bench.spellDeck : bench.fixDeck;
     const list = h("div", "ww-decks");
+    let shelf = "";
     for (const deck of decksOf(mode)) {
+      if ("group" in deck && deck.group !== shelf) {
+        shelf = deck.group;
+        list.append(h("h3", "ww-shelf", PATTERN_GROUPS.find((g) => g.id === shelf)!.title));
+      }
       const best = bench.bests[bestKey(mode, deck.id, deck.grade)];
       const item = button(
         "ww-deck-item",
@@ -723,7 +734,7 @@ class WordWorkshop implements GameInstance {
           this.storeBench(kid, mode === "build" ? { ...this.bench(kid), spellDeck: deck.id } : { ...this.bench(kid), fixDeck: deck.id });
           this.showHome();
         },
-        h("span", "ww-deck-title", deck.title),
+        h("span", "ww-deck-title", patternBadge(deck), deck.title),
         h("span", "ww-deck-sample", deckSample(deck)),
         h("span", "ww-deck-best", best === undefined ? "New" : best === ROUND_ITEMS ? "★ 5 of 5" : `Best ${best} of ${ROUND_ITEMS}`),
         this.learnBar(bench, mode, deck.id),
@@ -734,8 +745,16 @@ class WordWorkshop implements GameInstance {
     this.mount(
       "decks",
       this.topBar(button("ww-btn ww-btn--small", () => (this.tap(), this.showHome()), "‹ Back")),
-      h("h2", "ww-title", mode === "build" ? "Pick your words" : "Pick your sentences"),
-      h("p", "ww-note", kid.grade === "2" ? GRADE_NAMES["2"] : `${GRADE_NAMES["2"]} for now. More grades are coming.`),
+      h("h2", "ww-title", mode === "build" ? "Pick your pattern" : "Pick your sentences"),
+      h(
+        "p",
+        "ww-note",
+        mode === "build"
+          ? "Working on a pattern in class? Pick the one that matches and practice its words."
+          : kid.grade === "2"
+            ? GRADE_NAMES["2"]
+            : `${GRADE_NAMES["2"]} for now. More grades are coming.`,
+      ),
       list,
     );
   }
@@ -787,7 +806,7 @@ class WordWorkshop implements GameInstance {
         chip.setAttribute("aria-label", `${item.label}. ${n >= MASTER ? "Learned" : `${n} of ${MASTER} stars`}. Tap to hear it.`);
         chips.append(chip);
       }
-      sections.push(h("section", "ww-wall-deck", h("h3", "ww-subtitle", deck.title), this.learnBar(bench, mode, deck.id), chips));
+      sections.push(h("section", "ww-wall-deck", h("h3", "ww-subtitle", patternBadge(deck), deck.title), this.learnBar(bench, mode, deck.id), chips));
     }
     this.mount(
       "wall",
@@ -1589,7 +1608,7 @@ export const wordWorkshopModule: GameModule = {
   noLeaderboard: true,
   newUntil: "2027-01-05",
   howToPlay: [
-    "Build a Word: listen to Digit, then tap letter blocks into place and press Check.",
+    "Build a Word: pick a spelling pattern, like the one your class is learning. Listen to Digit, tap letter blocks into place, press Check.",
     "Fix a Sentence: tap the part that's wrong, then choose what it should be.",
     "Getting it right on your own the first time scores a point. Hints and Show me are always there to help.",
     "Each word you get on your own earns a star on your Word Wall. Three stars and you've learned it. Learn a whole deck for a ribbon!",
