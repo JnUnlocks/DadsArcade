@@ -35,7 +35,7 @@ export interface Release {
 export const RELEASES: readonly Release[] = [
   {
     version: "0.54.0",
-    date: "2026-12-06",
+    date: "2026-12-02",
     title: "Prize Drop dresses up for Christmas, and Brick Blast gets power bricks",
     notes: [
       "DAD'S PRIZE DROP has a Christmas look through January: the little balls are tree ornaments, the toys wear Santa hats, it snows in the tank and the glass is strung with lights. Same prizes, same scores. Switch it off with CHRISTMAS LOOK on the start screen.",
