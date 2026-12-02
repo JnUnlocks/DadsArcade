@@ -34,6 +34,18 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.55.0",
+    date: "2026-12-02",
+    title: "Forest Dash: painted courses, one-tap rivals, and RACE AGAIN",
+    notes: [
+      "FOREST DASH has a new look on its start screen: painted cards for Mossy Floor, Glowcap Grove, Root Tangle and Moonlit Ridge, with your best time on each one.",
+      "RUN TODAY'S COURSE is the big card in the middle, right under your thumb.",
+      "The fox, bunny, raccoon and fawn are painted runners now. The animal you picked last is still picked.",
+      "RACE AGAINST is one line: tap it to choose the fastest racers, the ones near your time, or anyone in the family.",
+      "At the finish it tells you how close it was, like 0.4 seconds behind JSR, and how you did against your own best. RACE AGAIN runs the same course against the same racers.",
+    ],
+  },
+  {
     version: "0.54.0",
     date: "2026-12-02",
     title: "Prize Drop dresses up for Christmas, and Brick Blast gets power bricks",

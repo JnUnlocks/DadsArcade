@@ -148,6 +148,9 @@ export interface RunSummary {
    * so there is still a way back to it -- "CHANGE COURSE".
    */
   changeLabel?: string;
+
+  /** Replaces "PLAY AGAIN" on the results card -- Forest Dash's RACE AGAIN. */
+  againLabel?: string;
 }
 
 /** Values the shell paints into the HUD each frame. */

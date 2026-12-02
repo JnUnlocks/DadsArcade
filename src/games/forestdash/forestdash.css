@@ -63,6 +63,15 @@
   height: 50px;
 }
 
+/* The painted runners (v0.55.0): sized by height, so the long-tailed raccoon
+   and the long-legged fawn sit at the same scale as the others. */
+.fd-animal img {
+  height: calc(44px * var(--ui-scale));
+  max-width: 100%;
+  object-fit: contain;
+  margin: 2px 0;
+}
+
 .fd-animal[aria-pressed="true"] {
   border-color: #ffe14f;
   background: rgba(255, 225, 79, 0.14);
@@ -81,12 +90,11 @@
 .fd-course {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: calc(76px * var(--ui-scale));
-  padding: calc(10px * var(--ui-scale)) 12px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 14px;
-  border: 2px solid rgba(255, 90, 110, 0.55);
-  background: linear-gradient(135deg, rgba(255, 90, 110, 0.22), rgba(8, 14, 30, 0.94) 70%);
+  border: 2px solid rgba(160, 120, 255, 0.55);
+  background: rgba(8, 14, 30, 0.94);
   color: var(--ink);
   font-family: var(--font);
   text-align: left;
@@ -94,8 +102,8 @@
 }
 
 .fd-course.is-last {
-  border-color: #ff5a6e;
-  box-shadow: 0 0 16px rgba(255, 90, 110, 0.3);
+  border-color: #b98cff;
+  box-shadow: 0 0 16px rgba(160, 120, 255, 0.35);
 }
 
 .fd-course:active,
@@ -103,23 +111,38 @@
   transform: scale(0.97);
 }
 
+/* The painting: a strip three times as wide as it is tall. */
+.fd-course__art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.fd-course__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: calc(6px * var(--ui-scale)) 10px calc(8px * var(--ui-scale));
+}
+
 .fd-course__name {
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .fd-course__blurb {
   font-size: calc(10px * var(--ui-scale));
-  line-height: 1.4;
-  opacity: 0.85;
+  line-height: 1.35;
+  color: var(--dim);
 }
 
 .fd-course__best {
-  margin-top: auto;
   color: var(--accent-warm);
-  font-size: calc(10px * var(--ui-scale));
-  font-weight: 700;
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 800;
   letter-spacing: 0.08em;
 }
 
@@ -132,25 +155,86 @@
   text-align: center;
 }
 
-/* Today's course gets the full width, above the four that are always there. */
+/* Today's course gets the full width, above the four that are always there,
+   and the biggest target on the card: it's the race the family shares. */
 .fd-course--daily {
   grid-column: 1 / -1;
-  min-height: calc(60px * var(--ui-scale));
-  border-color: rgba(255, 225, 79, 0.7);
-  background: linear-gradient(135deg, rgba(255, 225, 79, 0.2), rgba(8, 14, 30, 0.94) 70%);
+  border-color: rgba(255, 225, 79, 0.75);
+  box-shadow: 0 0 14px rgba(255, 225, 79, 0.22);
+}
+
+.fd-course--daily .fd-course__art {
+  aspect-ratio: 10 / 1;
+  min-height: calc(46px * var(--ui-scale));
+}
+
+.fd-course--daily .fd-course__name {
+  font-size: calc(15px * var(--ui-scale));
+  color: #ffe14f;
 }
 
 .fd-course--daily.is-last {
   border-color: #ffe14f;
-  box-shadow: 0 0 16px rgba(255, 225, 79, 0.3);
+  box-shadow: 0 0 18px rgba(255, 225, 79, 0.35);
 }
 
 /* ----- Who you race, and the course chips on the times list ----- */
 
+/* One line: the label and a picker that opens the phone's own list. */
 .fd-against {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(160, 120, 255, 0.45);
+  background: rgba(8, 14, 30, 0.88);
+}
+
+.fd-against__pick {
+  min-height: calc(36px * var(--ui-scale));
+  max-width: 60%;
+  padding: 0 30px 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid #ffe14f;
+  background:
+    linear-gradient(45deg, transparent 50%, #ffe14f 50%) right 15px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, #ffe14f 50%) right 10px center / 6px 6px no-repeat,
+    rgba(255, 225, 79, 0.12);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: calc(13px * var(--ui-scale));
+  font-weight: 700;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+/* ----- The results card's lines, in words ----- */
+
+.fd-standing {
+  display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  margin: 4px 0 2px;
+  text-align: center;
+  font-family: var(--font);
+}
+
+.fd-standing p {
+  margin: 0;
+}
+
+.fd-standing__rival {
+  color: var(--ink);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 800;
+}
+
+.fd-standing__best {
+  color: var(--accent-warm);
+  font-size: calc(12px * var(--ui-scale));
 }
 
 .fd-label {

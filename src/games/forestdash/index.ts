@@ -81,6 +81,32 @@ import {
 import { courseKey, COURSES, type Course, type Track } from "./track.ts";
 import "./forestdash.css";
 import iconArt from "./art/icon.webp";
+import dailyArt from "./art/course-daily.webp";
+import mossyArt from "./art/course-mossy.webp";
+import glowcapArt from "./art/course-glowcap.webp";
+import tangleArt from "./art/course-tangle.webp";
+import ridgeArt from "./art/course-ridge.webp";
+import foxArt from "./art/runner-fox.webp";
+import bunnyArt from "./art/runner-bunny.webp";
+import raccoonArt from "./art/runner-raccoon.webp";
+import fawnArt from "./art/runner-fawn.webp";
+import { bestLine, rivalLine } from "./standing.ts";
+
+/** Painted cards for the title screen (v0.55.0), by course id. Today's course has its own. */
+const COURSE_ART: Readonly<Record<string, string>> = {
+  mossy: mossyArt,
+  glowcap: glowcapArt,
+  tangle: tangleArt,
+  ridge: ridgeArt,
+};
+
+/** Painted runners for the animal buttons, by character id. In the race they're still drawn in code. */
+const RUNNER_ART: Readonly<Record<string, string>> = {
+  fox: foxArt,
+  bunny: bunnyArt,
+  raccoon: raccoonArt,
+  fawn: fawnArt,
+};
 
 const GAME_ID = "forest-dash";
 
@@ -161,6 +187,8 @@ export class ForestDash implements GameInstance {
   private finishTime = 0;
   private finishTimer = 0;
   private newBest = false;
+  /** Your best time on this course from before this race, in seconds, for the results card. */
+  private bestBefore: number | null = null;
   private wasHeld = false;
   private lastBeat = -1;
   /** A tip shown after a fall, and how much longer it stays up. */
@@ -243,14 +271,26 @@ export class ForestDash implements GameInstance {
     const animals = CAST.map((who) => {
       const button = document.createElement("button");
       button.className = "fd-animal";
-      const art = document.createElement("canvas");
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      art.width = 56 * dpr;
-      art.height = 50 * dpr;
-      const ctx = art.getContext("2d");
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-        drawRacer(ctx, 30, 46, "run", 0.1, who);
+      // The painted runner (v0.55.0); the drawn one if there's no painting.
+      const painted = RUNNER_ART[who.id];
+      let art: HTMLElement;
+      if (painted) {
+        const img = document.createElement("img");
+        img.src = painted;
+        img.alt = "";
+        img.decoding = "async";
+        art = img;
+      } else {
+        const canvas = document.createElement("canvas");
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.width = 56 * dpr;
+        canvas.height = 50 * dpr;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.scale(dpr, dpr);
+          drawRacer(ctx, 30, 46, "run", 0.1, who);
+        }
+        art = canvas;
       }
       const name = document.createElement("span");
       name.textContent = who.name;
@@ -271,27 +311,47 @@ export class ForestDash implements GameInstance {
     markAnimal();
     cast.append(...animals.map((a) => a.button));
 
+    // The courses as painted cards (v0.55.0). Today's course is the big one,
+    // full width, where a thumb finds it; your best time on each is on its
+    // card, because that is the number worth beating.
     const courses = document.createElement("div");
     courses.className = "fd-courses";
     for (const course of this.courses) {
+      const daily = course === this.daily;
       const button = document.createElement("button");
       button.className = "fd-course";
-      if (course === this.daily) button.classList.add("fd-course--daily");
+      if (daily) button.classList.add("fd-course--daily");
       if (course === this.course) button.classList.add("is-last");
+      const art = daily ? dailyArt : COURSE_ART[course.id];
+      if (art) {
+        const img = document.createElement("img");
+        img.className = "fd-course__art";
+        img.src = art;
+        img.alt = "";
+        img.decoding = "async";
+        button.append(img);
+      }
+      const label = document.createElement("span");
+      label.className = "fd-course__label";
       const name = document.createElement("span");
       name.className = "fd-course__name";
-      name.textContent = course.name;
-      const blurb = document.createElement("span");
-      blurb.className = "fd-course__blurb";
-      blurb.textContent = course.blurb;
-      button.append(name, blurb);
+      name.textContent = daily ? "RUN TODAY'S COURSE" : course.name;
+      label.append(name);
       const best = bestTime(this.keyOf(course, course.build()));
+      const note = document.createElement("span");
       if (best !== null) {
-        const record = document.createElement("span");
-        record.className = "fd-course__best";
-        record.textContent = `YOUR BEST ${formatTime(best / 1000)}`;
-        button.append(record);
+        note.className = "fd-course__best";
+        note.textContent = `BEST ${formatTime(best / 1000)}`;
+      } else {
+        note.className = "fd-course__blurb";
+        note.textContent = daily ? course.blurb : "Not raced yet";
       }
+      label.append(note);
+      button.append(label);
+      button.setAttribute(
+        "aria-label",
+        `${daily ? "Run today's course" : course.name}. ${best !== null ? `Your best ${formatTime(best / 1000)}` : course.blurb}`,
+      );
       button.addEventListener("click", () => this.begin(course));
       courses.append(button);
     }
@@ -318,47 +378,42 @@ export class ForestDash implements GameInstance {
    * arrive a moment after the card does, and not at all with no signal.
    */
   private buildOpponents(): HTMLElement {
-    const wrap = document.createElement("div");
+    // One line, not rows of chips (v0.55.0): a picker that opens the phone's
+    // own list. With the whole family's initials as chips it took more of
+    // the card than the courses did.
+    const wrap = document.createElement("label");
     wrap.className = "fd-against";
     const label = document.createElement("span");
     label.className = "fd-label";
     label.textContent = "RACE AGAINST";
-    const chips = document.createElement("div");
-    chips.className = "fd-chips";
-    wrap.append(label, chips);
+    const pick = document.createElement("select");
+    pick.className = "fd-against__pick";
+    wrap.append(label, pick);
 
-    const buttons = new Map<Opponents, HTMLButtonElement>();
-    const mark = () => {
-      for (const [value, chip] of buttons) {
-        chip.setAttribute("aria-pressed", String(value === this.opponents));
-      }
-    };
+    const have = new Set<string>();
     const add = (value: Opponents, text: string) => {
-      if (buttons.has(value)) return;
-      const chip = document.createElement("button");
-      chip.className = "fd-chip";
-      chip.textContent = text;
-      chip.addEventListener("click", () => {
-        this.opponents = value;
-        this.remember();
-        this.host.sfx("uiMove");
-        mark();
-      });
-      buttons.set(value, chip);
-      chips.append(chip);
+      if (have.has(value)) return;
+      have.add(value);
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      pick.append(option);
     };
-    add("fastest", "FASTEST");
-    add("near", "NEAR MY TIME");
-    // The person picked last time keeps their chip even before the list
-    // arrives, so the card never shows nothing selected.
-    if (this.opponents !== "fastest" && this.opponents !== "near") {
-      add(this.opponents, this.opponents);
-    }
-    mark();
+    add("fastest", "Fastest racers");
+    add("near", "Near my time");
+    // The person picked last time is there before the list arrives, so the
+    // picker never shows the wrong choice.
+    if (this.opponents !== "fastest" && this.opponents !== "near") add(this.opponents, this.opponents);
+    pick.value = this.opponents;
+    pick.addEventListener("change", () => {
+      this.opponents = pick.value as Opponents;
+      this.remember();
+      this.host.sfx("uiMove");
+    });
 
     void fetchRacers(loadVisitorId()).then((racers) => {
       for (const initials of racers) add(initials, initials);
-      mark();
+      pick.value = this.opponents;
     });
     return wrap;
   }
@@ -451,6 +506,8 @@ export class ForestDash implements GameInstance {
     this.fox = createRacer(this.track.startX);
     this.remember();
     lastCourseId = course.id;
+    const before = bestTime(this.key);
+    this.bestBefore = before === null ? null : before / 1000;
     if (course === this.daily) markDailySeen(GAME_ID, dailyKey());
     this.root.replaceChildren();
     this.host.sfx("uiSelect");
@@ -747,9 +804,31 @@ export class ForestDash implements GameInstance {
       // clock also counts the title card, the countdown and the celebration.
       durationMs: Math.round(this.finishTime * 1000),
       ranked: false,
-      // PLAY AGAIN is the same course again; this is the way back to the card.
+      // RACE AGAIN is the same course, animal and rivals again; this is the
+      // way back to the card.
+      againLabel: "RACE AGAIN",
       changeLabel: "CHANGE COURSE",
+      extra: () => this.standing(),
     });
+  }
+
+  /** The results card's lines: the gap to a rival, and to your own best, in words. */
+  private standing(): HTMLElement {
+    const box = document.createElement("div");
+    box.className = "fd-standing";
+    const picked = this.opponents !== "fastest" && this.opponents !== "near" ? this.opponents : undefined;
+    const others = this.rivals
+      .filter((r) => !r.pacer && Number.isFinite(r.finishTime))
+      .map((r) => ({ name: r.name, time: r.finishTime }));
+    const lines = [rivalLine(this.finishTime, others, picked), bestLine(this.finishTime, this.bestBefore)];
+    lines.forEach((text, i) => {
+      if (!text) return;
+      const p = document.createElement("p");
+      p.className = i === 0 ? "fd-standing__rival" : "fd-standing__best";
+      p.textContent = text;
+      box.append(p);
+    });
+    return box;
   }
 
   private onEvent(event: string): void {
@@ -843,7 +922,7 @@ export const forestDashModule: GameModule = {
     "Land on a big mushroom to bounce high.",
     "Hold in the glowing spores to float up.",
     "Logs, brambles and puddles slow you down. Falling in a pit pops you back a few steps. Nothing ends the race.",
-    "The other racers are Pip and the family's saved runs. The faint one marked BEST is your own fastest run.",
+    "The other racers are Pip and the family's saved runs; pick who with RACE AGAINST. The faint one marked BEST is your own fastest run.",
   ],
   accent: "#ff5a6e",
   dailyWithoutBoard: true,

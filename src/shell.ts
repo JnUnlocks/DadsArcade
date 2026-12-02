@@ -952,7 +952,7 @@ export class Shell implements GameHost {
     const status = el("p", "board-status", "");
     screen.append(status);
 
-    const again = el("button", "btn btn--primary", "PLAY AGAIN");
+    const again = el("button", "btn btn--primary", summary.againLabel ?? "PLAY AGAIN");
     again.addEventListener("click", () => {
       if (this.module) this.startGame(this.module, true);
     });
