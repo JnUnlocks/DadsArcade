@@ -662,12 +662,12 @@ export const brickfallModule: GameModule = {
   progressShort: "LV",
   blurb: "CLASSIC: steer the falling pieces. BRICK BLAST: drag pieces onto the board.",
   howToPlay: [
-    "CLASSIC: drag left or right to slide the piece and tap to turn it. The outline shows where it will land.",
-    "CLASSIC: drag down to go faster, or tap DROP. A piece that has just landed can still be slid for a moment.",
+    "CLASSIC: drag to slide the piece, tap to turn it, and drag down or tap DROP to go faster. The outline shows where it lands.",
     "CLASSIC: fill a row to clear it. Four at once scores the most. Each level is faster, and it ends when the stack reaches the top.",
     "BRICK BLAST: nothing falls. Drag one of the three pieces at the bottom onto the board. Tap a piece to turn it.",
     "BRICK BLAST: fill a row or a column to blast it. Several at once scores more, and clears close together build a COMBO.",
     "BRICK BLAST: three new pieces arrive when all three are placed. Wait a few seconds and it shows a spot. It ends when no piece fits.",
+    "BRICK BLAST: clear a line with a power brick in it. A BOMB takes the squares around it, a BOLT its row and column, a STAR doubles the points.",
   ],
   accent: "#8e7bff",
   extraBoard: {

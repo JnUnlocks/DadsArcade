@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.54.0",
+    date: "2026-12-06",
+    title: "Prize Drop dresses up for Christmas, and Brick Blast gets power bricks",
+    notes: [
+      "DAD'S PRIZE DROP has a Christmas look through January: the little balls are tree ornaments, the toys wear Santa hats, it snows in the tank and the glass is strung with lights. Same prizes, same scores. Switch it off with CHRISTMAS LOOK on the start screen.",
+      "BRICK BLAST has POWER BRICKS. Some pieces carry one: clear a line with a BOMB in it and the squares around it go too, a BOLT takes its whole row and column, and a STAR doubles the points. Bombs and bolts set off any other power brick they reach.",
+      "While you're holding a piece that would set off a bomb or bolt, the extra squares it would take light up first.",
+      "Five more levels: Brick Blast now climbs to level 30. Every fifth level brings a POWER GIFT, a power brick in the very next hand.",
+    ],
+  },
+  {
     version: "0.53.0",
     date: "2026-11-30",
     title: "Class patterns, ten new spelling decks, and new cabinet art",

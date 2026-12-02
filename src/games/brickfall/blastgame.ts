@@ -24,13 +24,14 @@ import { PIECE_COLOURS } from "./pieces.ts";
 import {
   anyMoves,
   bestMove,
+  blastScore,
   boardClearBonus,
   canPlace,
-  clearLines,
-  clearScore,
   COMBO_GRACE,
   deal,
   emptyBoard,
+  emptyPowers,
+  GIFT_EVERY,
   fitsTurned,
   fullLines,
   isEmpty,
@@ -38,13 +39,18 @@ import {
   linesUntilNextLevel,
   MAX_LEVEL,
   place,
+  placePower,
   placeScore,
+  powerUp,
+  resolveClear,
   rotate,
   SIZE,
   type Board,
   type Cleared,
   type Lines,
   type Move,
+  type Power,
+  type Powers,
   type Shape,
 } from "./puzzle.ts";
 import { drawBlock, PALETTE } from "./render.ts";
@@ -82,6 +88,10 @@ const TURN_POP = 0.16;
  * short enough that a stuck six-year-old is helped before they give up.
  */
 const HINT_AFTER = 5;
+
+/** What each power brick shouts when it goes off, and its colour. */
+const POWER_SHOUTS: Readonly<Record<Power, string>> = { bomb: "KABOOM!", bolt: "ZAP!", star: "DOUBLE!" };
+const POWER_COLOURS: Readonly<Record<Power, string>> = { bomb: "#ff8a3d", bolt: "#ffe14d", star: "#fff3a8" };
 
 /** What a clear is called, by how many lines went with one piece. */
 const SHOUTS = ["", "NICE!", "GREAT!", "AWESOME!", "BRICK BLAST!"] as const;
@@ -129,6 +139,10 @@ export class BlastPuzzle {
   private readonly rng = new Rng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
 
   private board: Board = emptyBoard();
+  /** Power bricks on the board, square by square (puzzle.ts). */
+  private powers: Powers = emptyPowers();
+  /** Set on reaching every fifth level: the next hand brings a power brick. */
+  private giftNext = false;
   private tray: Array<Shape | null> = [];
   private level = 1;
   private lines = 0;
@@ -157,7 +171,7 @@ export class BlastPuzzle {
 
   constructor(host: GameHost) {
     this.host = host;
-    this.tray = deal(this.board, this.level, () => this.rng.next());
+    this.tray = this.dealHand();
     this.host.playMusic(KOROBEINIKI);
 
     const { canvas } = host.view;
@@ -349,9 +363,18 @@ export class BlastPuzzle {
 
   // ----- Moves -----
 
+  /** Three new pieces, maybe one with a power brick (always, after a gift level). */
+  private dealHand(): Shape[] {
+    const random = () => this.rng.next();
+    const hand = powerUp(deal(this.board, this.level, random), this.level, random, this.giftNext);
+    this.giftNext = false;
+    return hand;
+  }
+
   private put(slot: number, shape: Shape, col: number, row: number): void {
     const layout = this.layout();
     place(this.board, shape, col, row);
+    placePower(this.powers, shape, col, row);
     this.tray[slot] = null;
     this.idle = 0;
     this.hint = null;
@@ -375,9 +398,7 @@ export class BlastPuzzle {
       if (this.sinceClear >= COMBO_GRACE) this.combo = 0;
     }
 
-    if (this.tray.every((piece) => piece === null)) {
-      this.tray = deal(this.board, this.level, () => this.rng.next());
-    }
+    if (this.tray.every((piece) => piece === null)) this.tray = this.dealHand();
 
     if (!anyMoves(this.board, this.tray)) {
       this.ending = true;
@@ -399,14 +420,14 @@ export class BlastPuzzle {
    */
   private blast(lines: Lines, count: number, fromCol: number, fromRow: number, layout: Layout): void {
     const tier = Math.min(count, 4);
-    const gone = clearLines(this.board, lines);
+    const { gone, fired, extra, stars } = resolveClear(this.board, this.powers, lines);
     this.combo += 1;
     this.sinceClear = 0;
     this.lines += count;
 
     const cleared = isEmpty(this.board);
     const points =
-      clearScore(count, this.combo, this.level) + (cleared ? boardClearBonus(this.level) : 0);
+      blastScore(count, this.combo, this.level, extra, stars) + (cleared ? boardClearBonus(this.level) : 0);
     this.host.addScore(points);
 
     this.blastClock = 0;
@@ -439,17 +460,20 @@ export class BlastPuzzle {
       layout.cell * (0.6 + tier * 0.08),
     );
 
+    this.firePowers(fired, layout);
+
     // A single line on its own gets the points alone; the lettering is for a
-    // clear worth a name, or for keeping a combo going.
+    // clear worth a name, for keeping a combo going, or for a power brick.
     const comboText = this.combo >= 2 ? `COMBO x${this.combo}` : "";
-    if (cleared || count >= 2 || comboText) {
-      const text = cleared ? "ALL CLEAR!" : SHOUTS[tier]!;
+    const loudest = fired.find((f) => f.kind === "bolt") ?? fired.find((f) => f.kind === "bomb") ?? fired[0];
+    if (cleared || count >= 2 || comboText || loudest) {
+      const text = cleared ? "ALL CLEAR!" : loudest ? POWER_SHOUTS[loudest.kind] : SHOUTS[tier]!;
       this.fx.shout(
         midX,
         layout.y0 + boardW * 0.4,
         text,
         comboText,
-        cleared ? "#ffffff" : colour,
+        cleared ? "#ffffff" : loudest ? POWER_COLOURS[loudest.kind] : colour,
         // Sized so the longest of them still fits across the board.
         Math.min(layout.cell * 1.1, (boardW * 0.94) / (text.length * 0.62)),
       );
@@ -478,11 +502,47 @@ export class BlastPuzzle {
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.host.sfx("levelUp");
-      this.say(this.level >= MAX_LEVEL ? "MAX LEVEL!" : `LEVEL ${this.level}`, 1.6);
+      // Every fifth level brings a power brick with the next hand.
+      const gift = this.level % GIFT_EVERY === 0;
+      if (gift) this.giftNext = true;
+      this.say(
+        this.level >= MAX_LEVEL ? "MAX LEVEL!" : gift ? `LEVEL ${this.level} · POWER GIFT!` : `LEVEL ${this.level}`,
+        1.6,
+      );
       this.host.setMusicTempo(1 + (this.level - 1) * 0.02);
       this.glow("#ffc14d");
       this.fx.confetti(layout.x0, layout.y0, boardW, Object.values(PIECE_COLOURS));
       this.host.buzz([30, 40, 30, 40, 90]);
+    }
+  }
+
+  /** The show for each power brick that went off: the rules have already done the clearing. */
+  private firePowers(fired: ReadonlyArray<{ kind: Power; col: number; row: number }>, layout: Layout): void {
+    if (fired.length === 0) return;
+    const boardW = layout.cell * SIZE;
+    for (const shot of fired) {
+      const cx = layout.x0 + (shot.col + 0.5) * layout.cell;
+      const cy = layout.y0 + (shot.row + 0.5) * layout.cell;
+      if (shot.kind === "bomb") {
+        this.fx.ring(cx, cy, layout.cell * 2.2, POWER_COLOURS.bomb);
+        this.fx.sweep(cx - layout.cell * 1.5, cy - layout.cell * 1.5, layout.cell * 3, layout.cell * 3);
+      } else if (shot.kind === "bolt") {
+        this.fx.sweep(layout.x0, layout.y0 + shot.row * layout.cell, boardW, layout.cell);
+        this.fx.sweep(layout.x0 + shot.col * layout.cell, layout.y0, layout.cell, boardW);
+        this.fx.ring(cx, cy, layout.cell * 1.4, POWER_COLOURS.bolt);
+      } else {
+        this.fx.popup(cx, cy - layout.cell * 0.4, "x2", POWER_COLOURS.star, layout.cell * 0.8);
+      }
+    }
+    const kinds = new Set(fired.map((f) => f.kind));
+    if (kinds.has("bomb")) this.host.sfx("blastBomb");
+    if (kinds.has("bolt")) this.host.sfx("blastBolt");
+    if (kinds.has("star")) this.host.sfx("blastStar");
+    if (kinds.has("bomb") || kinds.has("bolt")) {
+      this.host.shake(6);
+      this.host.hitStop(0.06);
+      this.glow(POWER_COLOURS[kinds.has("bolt") ? "bolt" : "bomb"]);
+      this.host.buzz([60, 30, 90]);
     }
   }
 
@@ -540,7 +600,10 @@ export class BlastPuzzle {
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
         const tone = this.board[row]![col];
-        if (tone) drawBlock(ctx, x0 + col * cell, y0 + row * cell, cell, tone);
+        if (!tone) continue;
+        drawBlock(ctx, x0 + col * cell, y0 + row * cell, cell, tone);
+        const power = this.powers[row]![col];
+        if (power) drawPowerBrick(ctx, x0 + col * cell, y0 + row * cell, cell, power, this.pulse());
       }
     }
 
@@ -573,9 +636,12 @@ export class BlastPuzzle {
       ctx.shadowColor = "rgba(0,0,0,0.55)";
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 5;
-      for (const [c, r] of held.cells) {
+      held.cells.forEach(([c, r], i) => {
         drawBlock(ctx, origin.x + c * cell, origin.y + r * cell, cell, held.tone);
-      }
+        if (held.power?.at === i) {
+          drawPowerBrick(ctx, origin.x + c * cell, origin.y + r * cell, cell, held.power.kind, this.pulse());
+        }
+      });
       ctx.restore();
     }
 
@@ -604,11 +670,30 @@ export class BlastPuzzle {
     ctx.fillStyle = "rgba(255,255,255,0.2)";
     for (const r of lines.rows) ctx.fillRect(x0, y0 + r * cell, cell * SIZE, cell);
     for (const c of lines.cols) ctx.fillRect(x0 + c * cell, y0, cell, cell * SIZE);
+    // And the squares a power brick in those lines would take with them, in
+    // its own colour, so a bomb or bolt shows its reach before it goes.
+    if (lines.rows.length + lines.cols.length > 0) {
+      const trialPowers = this.powers.map((line) => [...line]);
+      placePower(trialPowers, shape, col, row);
+      const { gone, fired } = resolveClear(trial, trialPowers, lines);
+      const blasting = fired.find((f) => f.kind !== "star");
+      if (blasting) {
+        ctx.fillStyle = POWER_COLOURS[blasting.kind];
+        ctx.globalAlpha = 0.3;
+        for (const square of gone) {
+          if (lines.rows.includes(square.row) || lines.cols.includes(square.col)) continue;
+          ctx.fillRect(x0 + square.col * cell, y0 + square.row * cell, cell, cell);
+        }
+      }
+    }
     ctx.restore();
 
-    for (const [c, r] of shape.cells) {
+    shape.cells.forEach(([c, r], i) => {
       drawBlock(ctx, x0 + (col + c) * cell, y0 + (row + r) * cell, cell, shape.tone, 0.45);
-    }
+      if (shape.power?.at === i) {
+        drawPowerBrick(ctx, x0 + (col + c) * cell, y0 + (row + r) * cell, cell, shape.power.kind, 0, 0.6);
+      }
+    });
   }
 
   /**
@@ -653,10 +738,18 @@ export class BlastPuzzle {
       // A piece with nowhere to go, however it is turned, is dimmed, so a
       // tight board shows which of the three is the problem.
       const alpha = fitsTurned(this.board, shape) ? 1 : 0.3;
-      for (const [c, r] of shape.cells) {
+      shape.cells.forEach(([c, r], i) => {
         drawBlock(ctx, left + c * size, top + r * size, size, shape.tone, alpha);
-      }
+        if (shape.power?.at === i) {
+          drawPowerBrick(ctx, left + c * size, top + r * size, size, shape.power.kind, this.pulse(), alpha);
+        }
+      });
     });
+  }
+
+  /** 0 to 1 and back, for a power brick's glow; still with Reduce motion on. */
+  private pulse(): number {
+    return this.fx.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.clock * 5);
   }
 
   /** Lines, the countdown to the next level, and the combo while one runs. */
@@ -698,4 +791,91 @@ export class BlastPuzzle {
     }
     ctx.restore();
   }
+}
+
+/**
+ * A power brick's mark, over the brick it sits on: a bomb with a lit fuse, a
+ * lightning bolt, or a star, on a glow that breathes so it stands out from
+ * the plain bricks around it. Drawn in code like everything else in the
+ * cabinet.
+ */
+export function drawPowerBrick(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  kind: Power,
+  pulse: number,
+  alpha = 1,
+): void {
+  const cx = x + size / 2;
+  const cy = y + size / 2;
+  const colour = POWER_COLOURS[kind];
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // The glow, then a dark disc to set the mark off from the brick's colour.
+  ctx.shadowColor = colour;
+  ctx.shadowBlur = size * (0.25 + 0.35 * pulse);
+  ctx.fillStyle = "rgba(10,12,24,0.72)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = Math.max(1, size * 0.05);
+  ctx.strokeStyle = colour;
+  ctx.stroke();
+
+  const u = size / 20;
+  if (kind === "bomb") {
+    ctx.fillStyle = "#2a2f45";
+    ctx.beginPath();
+    ctx.arc(cx - u * 0.5, cy + u * 0.8, u * 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#c9d2ea";
+    ctx.lineWidth = Math.max(1, u * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(cx + u * 2.2, cy - u * 2.4);
+    ctx.quadraticCurveTo(cx + u * 3.6, cy - u * 5, cx + u * 4.6, cy - u * 4.4);
+    ctx.stroke();
+    ctx.fillStyle = pulse > 0.5 ? "#ffe14d" : "#ff8a3d";
+    ctx.beginPath();
+    ctx.arc(cx + u * 4.8, cy - u * 4.6, u * (1.1 + 0.6 * pulse), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.beginPath();
+    ctx.arc(cx - u * 2, cy - u * 0.8, u * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === "bolt") {
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1, u * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(cx + u * 1.6, cy - u * 6);
+    ctx.lineTo(cx - u * 3.4, cy + u * 0.8);
+    ctx.lineTo(cx - u * 0.2, cy + u * 0.8);
+    ctx.lineTo(cx - u * 1.6, cy + u * 6);
+    ctx.lineTo(cx + u * 3.4, cy - u * 0.8);
+    ctx.lineTo(cx + u * 0.2, cy - u * 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = "#ffc14d";
+    ctx.lineWidth = Math.max(1, u * 0.6);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const r = i % 2 === 0 ? u * 5.6 : u * 2.4;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + u * 0.4 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }

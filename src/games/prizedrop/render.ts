@@ -20,9 +20,37 @@ const SPRITE_PAD = 1.06;
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
+/**
+ * The Christmas look (v0.54.0): on while the CHRISTMAS season is (see
+ * src/core/seasons.ts) and the player hasn't switched it off. The same ten
+ * prizes, the same sizes and points: the three balls become tree ornaments,
+ * the toys with faces get Santa hats, the capsules go red, green, gold and
+ * silver, it snows in the tank and the rim is strung with lights. Nothing
+ * here touches the physics.
+ */
+let festive = false;
+
+export function setFestive(on: boolean): void {
+  festive = on;
+}
+
+/** Capsule colours for the Christmas look, by tier. */
+const CHRISTMAS_COLORS: readonly string[] = [
+  "#dfe7f2", // marble: a silver bauble
+  "#ff5a5f", // bouncy ball: a red bauble
+  "#3ec46d", // star ball: a green bauble
+  "#ffd166", // duck
+  "#cfd8e6", // racer: silver, so its red hat shows
+  "#2a9d5c", // robot
+  "#8fd3ff", // frog, on ice blue so it doesn't vanish into green
+  "#1f8a52", // slime: holly green, so its red hat shows
+  "#f4b942", // arcade captain
+  "#f1f5ff", // grand prize: snow white with its gold rim
+];
+
 /** A prize's picture, painted the first time it is asked for. */
 function sprite(tier: number, highContrast: boolean): HTMLCanvasElement {
-  const key = `${tier}${highContrast ? "h" : ""}`;
+  const key = `${tier}${highContrast ? "h" : ""}${festive ? "x" : ""}`;
   const cached = sprites.get(key);
   if (cached) return cached;
 
@@ -87,7 +115,7 @@ export function drawPrize(
 // ----- Painting a prize, in a space where its radius is 1 -----
 
 function paintPrize(ctx: CanvasRenderingContext2D, tier: number, highContrast: boolean): void {
-  const color = prize(tier).color;
+  const color = festive ? (CHRISTMAS_COLORS[tier - 1] ?? prize(tier).color) : prize(tier).color;
 
   // The capsule: lit from the top left, darker towards the rim.
   const body = ctx.createRadialGradient(-0.35, -0.4, 0.05, 0, 0, 1);
@@ -119,7 +147,58 @@ function paintPrize(ctx: CanvasRenderingContext2D, tier: number, highContrast: b
     ctx.arc(0, 0, 0.99, 0, Math.PI * 2);
     ctx.stroke();
   }
+  if (festive) paintChristmas(ctx, tier);
 }
+
+/**
+ * The Christmas dress, painted on top of a prize in its own unit circle. It
+ * turns with the prize, so a rolling duck's hat rolls with it. Everything
+ * stays inside the sprite's room (SPRITE_PAD), or it would be clipped.
+ */
+function paintChristmas(ctx: CanvasRenderingContext2D, tier: number): void {
+  ctx.save();
+  if (tier <= 3) {
+    // A bauble's cap and the loop it hangs from.
+    ctx.fillStyle = "#e8b931";
+    ctx.strokeStyle = "#8a6512";
+    ctx.lineWidth = 0.04;
+    ctx.beginPath();
+    roundRect(ctx, -0.24, -1.04, 0.48, 0.24, 0.06);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.fillRect(-0.18, -1.0, 0.1, 0.16);
+  } else {
+    // A Santa hat, tipped over the top right of the capsule.
+    ctx.rotate(0.35);
+    ctx.fillStyle = "#e0262f";
+    ctx.strokeStyle = "#7d0f15";
+    ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    ctx.moveTo(-0.62, -0.62);
+    ctx.quadraticCurveTo(-0.05, -1.25, 0.62, -0.9);
+    ctx.quadraticCurveTo(0.3, -0.72, 0.5, -0.56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Its white fur band and bobble.
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 0.17;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-0.66, -0.55);
+    ctx.quadraticCurveTo(0, -0.72, 0.56, -0.5);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0.66, -0.9, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Bulb colours for the string of lights round the tank and the sign. */
+const BULBS = ["#ff4d5e", "#3ee07a", "#ffd23f", "#4db8ff"] as const;
 
 /**
  * The shine on the capsule. It is a picture of its own, laid over the toy
@@ -506,14 +585,14 @@ export function drawMarquee(
     }
   }
 
-  ctx.fillStyle = "rgba(124,236,255,0.85)";
+  ctx.fillStyle = festive ? "rgba(255,214,102,0.95)" : "rgba(124,236,255,0.85)";
   ctx.font = `700 ${Math.max(8, signH * 0.13)}px ${FONT}`;
-  ctx.fillText("D A D ' S   A R C A D E", mid, top + signH * 0.1);
+  ctx.fillText(festive ? "M E R R Y   C H R I S T M A S" : "D A D ' S   A R C A D E", mid, top + signH * 0.1);
 
-  ctx.shadowColor = "#46e0ff";
+  ctx.shadowColor = festive ? "#ff4d5e" : "#46e0ff";
   ctx.shadowBlur = 14 * glow;
   ctx.fillStyle = "rgba(10,18,48,0.9)";
-  ctx.strokeStyle = `rgba(124,236,255,${glow})`;
+  ctx.strokeStyle = festive ? `rgba(255,120,130,${glow})` : `rgba(124,236,255,${glow})`;
   ctx.lineWidth = 2;
   ctx.beginPath();
   roundRect(ctx, mid - signW / 2, top + signH * 0.26, signW, signH * 0.7, 12);
@@ -524,6 +603,21 @@ export function drawMarquee(
   ctx.fillStyle = "#e9fdff";
   ctx.font = `700 ${signH * 0.4}px ${FONT}`;
   ctx.fillText("PRIZE DROP", mid, top + signH * 0.63, signW - 24);
+
+  // A string of lights along the top of the sign.
+  if (festive) {
+    ctx.shadowBlur = 6;
+    const bulbs = 9;
+    for (let i = 0; i < bulbs; i += 1) {
+      const colour = BULBS[i % BULBS.length]!;
+      const on = calm || Math.sin(clock * 3 + i * 1.7) > -0.4;
+      ctx.shadowColor = colour;
+      ctx.fillStyle = on ? colour : "rgba(255,255,255,0.2)";
+      ctx.beginPath();
+      ctx.arc(mid - signW / 2 + 16 + (i * (signW - 32)) / (bulbs - 1), top + signH * 0.26, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }
 
@@ -551,6 +645,28 @@ export function drawTank(
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, TANK_W, TANK_H);
 
+  // Christmas: snow falling behind the prizes, and a drift on the floor.
+  if (festive) {
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    for (let i = 0; i < 46; i += 1) {
+      const speed = 14 + (i % 5) * 6;
+      const x = (i * 73.3 + (calm ? 0 : Math.sin(clock * 0.7 + i) * 6)) % TANK_W;
+      const y = (i * 131.7 + (calm ? 0 : clock * speed)) % TANK_H;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.2 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(235,243,255,0.22)";
+    ctx.beginPath();
+    ctx.moveTo(0, TANK_H);
+    for (let x = 0; x <= TANK_W; x += 30) ctx.lineTo(x, TANK_H - 7 - 4 * Math.sin(x * 0.05));
+    ctx.lineTo(TANK_W, TANK_H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   // The line. It only shouts when something is over it.
   const hot = danger > 0;
   const pulse = hot && !calm ? 0.6 + 0.4 * Math.sin(clock * 10) : 1;
@@ -566,7 +682,7 @@ export function drawTank(
 }
 
 /** The neon edge, drawn over the prizes so they sit inside the glass. */
-export function drawTankRim(ctx: CanvasRenderingContext2D, danger: number): void {
+export function drawTankRim(ctx: CanvasRenderingContext2D, danger: number, clock = 0, calm = false): void {
   ctx.save();
   ctx.shadowColor = danger > 0 ? "#ff5f5f" : "#46e0ff";
   ctx.shadowBlur = 12;
@@ -581,6 +697,24 @@ export function drawTankRim(ctx: CanvasRenderingContext2D, danger: number): void
   ctx.arcTo(TANK_W + 4, TANK_H + 4, TANK_W + 4, TANK_H - 12, 16);
   ctx.lineTo(TANK_W + 4, -4);
   ctx.stroke();
+
+  // Christmas: lights strung down both sides and along the bottom, twinkling.
+  // Not while the line is red: then the warning is the only thing glowing.
+  if (festive && danger <= 0) {
+    const spots: Array<[number, number]> = [];
+    for (let y = 20; y < TANK_H - 10; y += 34) spots.push([-4, y], [TANK_W + 4, y]);
+    for (let x = 22; x < TANK_W - 10; x += 34) spots.push([x, TANK_H + 4]);
+    spots.forEach(([x, y], i) => {
+      const colour = BULBS[i % BULBS.length]!;
+      const on = calm || Math.sin(clock * 2.6 + i * 2.3) > -0.3;
+      ctx.shadowColor = colour;
+      ctx.shadowBlur = on ? 10 : 0;
+      ctx.fillStyle = on ? colour : "rgba(255,255,255,0.18)";
+      ctx.beginPath();
+      ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
   ctx.restore();
 }
 

@@ -40,8 +40,10 @@ import {
   FONT,
   layoutFor,
   roundRect,
+  setFestive,
   type Layout,
 } from "./render.ts";
+import { CHRISTMAS, inSeason } from "../../core/seasons.ts";
 import {
   canDrop,
   clampAim,
@@ -61,6 +63,8 @@ import "./prizedrop.css";
 const GAME_ID = "prize-drop";
 const SEEN_KEY = "hyperdrive.prizedrop.seenHowTo";
 const MODE_KEY = "hyperdrive.prizedrop.mode";
+/** "classic" once a player switches the Christmas look off; anything else is on. */
+const LOOK_KEY = "hyperdrive.prizedrop.look";
 
 /** Seconds of play between saves of a daily in progress. */
 const SAVE_EVERY = 1;
@@ -146,6 +150,7 @@ class PrizeDrop implements GameInstance {
     this.host = host;
     this.root = document.createElement("div");
     this.root.className = "drop-root";
+    setFestive(christmasLook());
     // A fresh run of prizes each time. The seed never touches the effects.
     this.run = createRun(freshSeed());
     this.best = loadBests()[GAME_ID] ?? 0;
@@ -172,6 +177,8 @@ class PrizeDrop implements GameInstance {
     canvas.removeEventListener("pointerup", this.onPointerUp);
     canvas.removeEventListener("pointercancel", this.onPointerCancel);
     window.removeEventListener("keydown", this.onKeyDown);
+    // The menu's cabinet picture is drawn by the same code: plain again.
+    setFestive(false);
   }
 
   extraControls(): HTMLElement {
@@ -247,6 +254,26 @@ class PrizeDrop implements GameInstance {
       this.best > 0 ? `YOUR BEST ${this.best.toLocaleString("en-US")}` : undefined,
     );
     card.append(daily, endless);
+
+    // In season, a switch for the Christmas look. Out of season there is
+    // nothing to switch, so there's no button.
+    if (inSeason(CHRISTMAS)) {
+      const look = document.createElement("button");
+      const paint = () => {
+        const on = christmasLook();
+        look.className = `drop-look${on ? " drop-look--on" : ""}`;
+        look.textContent = on ? "CHRISTMAS LOOK: ON" : "CHRISTMAS LOOK: OFF";
+        look.setAttribute("aria-pressed", on ? "true" : "false");
+      };
+      paint();
+      look.addEventListener("click", () => {
+        this.host.sfx("uiMove");
+        saveChristmasLook(!christmasLook());
+        setFestive(christmasLook());
+        paint();
+      });
+      card.append(look);
+    }
     this.root.replaceChildren(card);
   }
 
@@ -606,7 +633,7 @@ class PrizeDrop implements GameInstance {
 
     this.particles.render(ctx);
     this.drawEffects(ctx);
-    drawTankRim(ctx, danger);
+    drawTankRim(ctx, danger, this.clock, calm);
 
     if (this.phase === "ending") {
       ctx.fillStyle = "rgba(5,7,15,0.4)";
@@ -849,6 +876,24 @@ function saveLastMode(mode: "endless" | "daily"): void {
   }
 }
 
+/** The Christmas look: on in season unless this player switched it off. */
+function christmasLook(): boolean {
+  if (!inSeason(CHRISTMAS)) return false;
+  try {
+    return localStorage.getItem(LOOK_KEY) !== "classic";
+  } catch {
+    return true;
+  }
+}
+
+function saveChristmasLook(on: boolean): void {
+  try {
+    localStorage.setItem(LOOK_KEY, on ? "christmas" : "classic");
+  } catch {
+    // Storage disabled -- the switch lasts until the cabinet is closed.
+  }
+}
+
 function hasSeenHowTo(): boolean {
   try {
     return localStorage.getItem(SEEN_KEY) === "1";
@@ -877,7 +922,7 @@ export const prizeDropModule: GameModule = {
     "Keep the pile below the glowing line.",
     "Can you make the Grand Prize Bot?",
     "DAILY DROP hands everyone the same prizes each day. Your first go counts, and it's saved as you play.",
-    "On a keyboard, the arrow keys aim and Space drops.",
+    "On a keyboard, the arrow keys aim and Space drops. Through January, CHRISTMAS LOOK on the start screen dresses the toys up.",
   ],
   accent: "#45ddf4",
   hasDailyChallenge: true,

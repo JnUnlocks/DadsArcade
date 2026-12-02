@@ -70,6 +70,29 @@
   line-height: 1.4;
 }
 
+/* The Christmas look switch, in season only (src/core/seasons.ts). */
+.drop-look {
+  align-self: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: #0a0f26;
+  color: var(--dim);
+  font-family: var(--font);
+  font-size: calc(12px * var(--ui-scale));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.drop-look--on {
+  border-color: #ff4d5e;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(255, 77, 94, 0.3), rgba(62, 224, 122, 0.3));
+  box-shadow: 0 0 14px rgba(255, 77, 94, 0.3);
+}
+
 .drop-mode__note {
   font-size: calc(10px * var(--ui-scale));
   color: #ffd166;

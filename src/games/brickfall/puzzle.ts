@@ -31,7 +31,154 @@ export interface Shape {
   readonly tone: PieceKind;
   /** How often it turns up, before the level has its say. */
   readonly weight: number;
+  /**
+   * A power brick, when the piece carries one: which of its squares (an index
+   * into `cells`, which turning keeps in order) and what it does.
+   */
+  readonly power?: { readonly at: number; readonly kind: Power };
 }
+
+// ----- Power bricks -----
+
+/**
+ * A square with something extra in it. It goes off when a line it sits in is
+ * cleared:
+ *
+ *   bomb  also clears the three-by-three around it
+ *   bolt  also clears its whole row and column
+ *   star  doubles the points for that clear
+ *
+ * A bomb or bolt that reaches another power brick sets that one off too.
+ * Added for Riley (v0.54.0): something to aim for besides the line itself.
+ */
+export type Power = "bomb" | "bolt" | "star";
+
+/** Where the power bricks are, square by square, beside the board. */
+export type Powers = Array<Array<Power | null>>;
+
+export function emptyPowers(): Powers {
+  return Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => null as Power | null));
+}
+
+/** Put a piece's power brick on the board where the piece went down. Mutates. */
+export function placePower(powers: Powers, shape: Shape, col: number, row: number): void {
+  if (!shape.power) return;
+  const cell = shape.cells[shape.power.at];
+  if (cell) powers[row + cell[1]]![col + cell[0]] = shape.power.kind;
+}
+
+export interface PowerShot {
+  kind: Power;
+  col: number;
+  row: number;
+}
+
+export interface Blast {
+  /** Every filled square that went, lines and power bricks together, once each. */
+  gone: Cleared[];
+  /** The power bricks that went off, in the order they did. */
+  fired: PowerShot[];
+  /** Filled squares cleared by bombs and bolts that the lines alone would have left. */
+  extra: number;
+  /** Stars among the power bricks that went off. */
+  stars: number;
+}
+
+/**
+ * Clear finished lines and set off every power brick they reach.
+ *
+ * Settled in one go: all the squares that will go are worked out first, so a
+ * chain of bombs is the same whichever one is looked at first, and then the
+ * board and the power grid are emptied together. Like clearLines, a square is
+ * reported once however many lines and blasts reach it.
+ */
+export function resolveClear(board: Board, powers: Powers, lines: Lines): Blast {
+  const hit = new Set<number>();
+  const key = (col: number, row: number) => row * SIZE + col;
+  const add = (col: number, row: number) => {
+    if (col >= 0 && col < SIZE && row >= 0 && row < SIZE) hit.add(key(col, row));
+  };
+  for (const row of lines.rows) for (let col = 0; col < SIZE; col += 1) add(col, row);
+  for (const col of lines.cols) for (let row = 0; row < SIZE; row += 1) add(col, row);
+  const inLines = new Set(hit);
+
+  const fired: PowerShot[] = [];
+  const done = new Set<number>();
+  let more = true;
+  while (more) {
+    more = false;
+    // In reading order, so the same board always fires the same way.
+    for (const at of [...hit].sort((a, b) => a - b)) {
+      const col = at % SIZE;
+      const row = Math.floor(at / SIZE);
+      const kind = powers[row]![col];
+      if (!kind || done.has(at) || board[row]![col] === null) continue;
+      done.add(at);
+      fired.push({ kind, col, row });
+      more = true;
+      if (kind === "bomb") {
+        for (let dr = -1; dr <= 1; dr += 1) for (let dc = -1; dc <= 1; dc += 1) add(col + dc, row + dr);
+      } else if (kind === "bolt") {
+        for (let i = 0; i < SIZE; i += 1) {
+          add(i, row);
+          add(col, i);
+        }
+      }
+    }
+  }
+
+  const gone: Cleared[] = [];
+  let extra = 0;
+  for (const at of [...hit].sort((a, b) => a - b)) {
+    const col = at % SIZE;
+    const row = Math.floor(at / SIZE);
+    const tone = board[row]![col];
+    if (tone !== null && tone !== undefined) {
+      gone.push({ col, row, tone });
+      if (!inLines.has(at)) extra += 1;
+    }
+    board[row]![col] = null;
+    powers[row]![col] = null;
+  }
+  return { gone, fired, extra, stars: fired.filter((f) => f.kind === "star").length };
+}
+
+/** Out of every hundred deals, how many bring a power brick, by level. */
+export function powerChance(level: number): number {
+  return Math.min(0.4, 0.22 + 0.006 * (Math.min(MAX_LEVEL, level) - 1));
+}
+
+/** Stars are the commonest; the bolt, which clears the most, the rarest. */
+const POWER_WEIGHTS: ReadonlyArray<readonly [Power, number]> = [
+  ["star", 0.4],
+  ["bomb", 0.35],
+  ["bolt", 0.25],
+];
+
+/**
+ * Maybe give one piece in a new hand a power brick. `force` always does (the
+ * gift every fifth level). Picks the piece and the square at random; never
+ * more than one a hand, so it stays a treat.
+ */
+export function powerUp(hand: Shape[], level: number, random: () => number, force = false): Shape[] {
+  if (!force && random() >= powerChance(level)) return hand;
+  const slot = Math.min(hand.length - 1, Math.floor(random() * hand.length));
+  const piece = hand[slot]!;
+  const at = Math.min(piece.cells.length - 1, Math.floor(random() * piece.cells.length));
+  let roll = random();
+  let kind: Power = "star";
+  for (const [k, w] of POWER_WEIGHTS) {
+    roll -= w;
+    if (roll <= 0) {
+      kind = k;
+      break;
+    }
+  }
+  return hand.map((shape, i) => (i === slot ? { ...shape, power: { at, kind } } : shape));
+}
+
+/** Every this many levels, the next hand brings a power brick for sure. */
+export const GIFT_EVERY = 5;
 
 /**
  * The pieces, drawn as they look. A piece can be turned in the tray (see
@@ -301,6 +448,19 @@ export function clearScore(lines: number, combo: number, level: number): number 
   return (base + Math.max(0, combo - 1) * COMBO_STEP) * level;
 }
 
+/** Points a square for what a bomb or bolt clears beyond the lines. */
+export const POWER_SQUARE = 20;
+
+/**
+ * Points for a clear with power bricks in it: the lines, plus every extra
+ * square a bomb or bolt took, doubled for a star and doubled again for a
+ * second (never more than four times).
+ */
+export function blastScore(lines: number, combo: number, level: number, extra: number, stars: number): number {
+  const base = clearScore(lines, combo, level) + extra * POWER_SQUARE * level;
+  return base * Math.min(4, 2 ** stars);
+}
+
 /** Points for leaving the board completely empty. */
 export const BOARD_CLEAR_BONUS = 500;
 
@@ -310,7 +470,8 @@ export function boardClearBonus(level: number): number {
 
 // ----- Levels -----
 
-export const MAX_LEVEL = 25;
+/** 25 until v0.54.0, when five more levels went on the top. */
+export const MAX_LEVEL = 30;
 export const LINES_PER_LEVEL = 6;
 
 export function levelForLines(lines: number): number {

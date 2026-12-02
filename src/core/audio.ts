@@ -58,6 +58,9 @@ export type SoundName =
   | "comboUp"
   | "comboHot"
   | "boardClear"
+  | "blastBomb"
+  | "blastBolt"
+  | "blastStar"
   // JB's Tower Trouble
   | "towerJump"
   | "jumpScore"
@@ -502,6 +505,20 @@ export class AudioEngine {
       case "boardClear":
         this.arpeggio(t, [523, 784, 1047, 1568, 2093], 0.08, "sine", 0.22);
         this.burst(t + 0.1, 0.5, 4000, 400, 0.14);
+        break;
+      // Brick Blast's power bricks (v0.54.0).
+      case "blastBomb":
+        // A round, friendly boom: low and soft-edged, nothing harsh.
+        this.burst(t, 0.45, 1200, 90, 0.36);
+        this.blip(t, "sine", 160, 50, 0.35, 0.26);
+        break;
+      case "blastBolt":
+        // A quick electric crackle that rises.
+        this.blip(t, "sawtooth", 220, 1760, 0.14, 0.16);
+        this.burst(t + 0.02, 0.12, 6000, 2500, 0.14);
+        break;
+      case "blastStar":
+        this.arpeggio(t, [1047, 1319, 1568, 2093], 0.045, "triangle", 0.18);
         break;
 
       // ----- JB's Tower Trouble -----
