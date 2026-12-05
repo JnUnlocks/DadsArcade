@@ -169,6 +169,12 @@ export interface HudState {
    * score and draws its own header (Marble Switch's level and flips).
    */
   hidden?: boolean;
+  /**
+   * This player's personal best, shown top right beside the pause button so
+   * the score being played is always next to the one to beat. Once the score
+   * passes it, it reads NEW BEST in gold. Circuit Climb from v0.56.0.
+   */
+  best?: number;
 }
 
 export interface GameInstance {

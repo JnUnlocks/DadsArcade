@@ -36,6 +36,8 @@ export interface JesPose {
   look: number;
   /** Seconds of happy eyes left after powering a relay. */
   joy: number;
+  /** 0..1: his space helmet, fading in as he reaches OUTER SPACE. */
+  helmet?: number;
 }
 
 /** JESSIE, drawn from the feet up. About 46 units tall. */
@@ -142,10 +144,38 @@ export function drawJes(ctx: CanvasRenderingContext2D, pose: JesPose, highContra
   ctx.beginPath();
   ctx.ellipse(-7, -10, 4, 2.2, -0.6, 0, Math.PI * 2);
   ctx.fill();
+
+  // In OUTER SPACE, a glass helmet over the lot, antenna and all.
+  const helmet = pose.helmet ?? 0;
+  if (helmet > 0) {
+    ctx.globalAlpha = helmet;
+    const glass = ctx.createRadialGradient(-6, -10, 2, 0, -4, 26);
+    glass.addColorStop(0, "rgba(220,245,255,0.28)");
+    glass.addColorStop(1, "rgba(120,200,255,0.10)");
+    ctx.fillStyle = glass;
+    ctx.beginPath();
+    ctx.arc(0, -4, 25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(190,235,255,0.85)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // A collar where it meets the spring, and a curved glint.
+    ctx.fillStyle = "#cfd6e4";
+    roundBox(ctx, -13, 17, 26, 5, 2.5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, -4, 20, Math.PI * 1.12, Math.PI * 1.42);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 
-  // The antenna, which lags a little behind the body.
-  const tip = bodyY - 16 * (1 + stretch) - 9;
+  // The antenna, which lags a little behind the body. Inside the helmet in
+  // space, so it stays short there.
+  const tip = bodyY - 16 * (1 + stretch) - 9 * (1 - 0.6 * (pose.helmet ?? 0));
   const sway = -vx / 90;
   ctx.strokeStyle = "#5b6378";
   ctx.lineWidth = 1.8;
@@ -430,6 +460,8 @@ const SKIES: readonly Sky[] = [
   { top: "#1b1450", bottom: "#3a2160" },
   { top: "#120f3a", bottom: "#2b1a55" },
   { top: "#03040e", bottom: "#0b1030" },
+  // OUTER SPACE: deeper, with a violet glow low down where the nebula is.
+  { top: "#02020a", bottom: "#140a2e" },
 ];
 
 /** A stable pseudo-random number from an integer, for scenery that doesn't move when you look again. */
@@ -450,7 +482,7 @@ function mix(a: string, b: string, t: number): string {
 
 /**
  * The scenery for a camera at `cameraY` (world height at the bottom of the
- * screen). `zoneMix` is a smooth 0..2 across the three districts.
+ * screen). `zoneMix` is a smooth 0..3 across the four zones.
  */
 export function drawScenery(
   ctx: CanvasRenderingContext2D,
@@ -461,24 +493,160 @@ export function drawScenery(
   clock: number,
   calm: boolean,
 ): void {
-  const zone = Math.min(1, Math.floor(zoneMix));
+  const last = SKIES.length - 1;
+  const zone = Math.min(last - 1, Math.floor(zoneMix));
   const t = Math.min(1, zoneMix - zone);
   const a = SKIES[zone]!;
-  const b = SKIES[Math.min(2, zone + 1)]!;
+  const b = SKIES[Math.min(last, zone + 1)]!;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, mix(a.top, b.top, t));
   sky.addColorStop(1, mix(a.bottom, b.bottom, t));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  const space = Math.max(0, zoneMix - 1);
+  const space = Math.min(1, Math.max(0, zoneMix - 1));
+  // OUTER SPACE fades in as the station falls away below.
+  const deep = Math.min(1, Math.max(0, (zoneMix - 2.2) * 1.5));
+  if (deep > 0) drawNebula(ctx, w, h, cameraY, deep, clock, calm);
   if (space > 0) drawStars(ctx, w, h, cameraY, space, clock, calm);
 
   const city = Math.max(0, 1 - Math.max(0, zoneMix - 1.4) * 1.8);
   if (city > 0) drawSkyline(ctx, w, h, cameraY, city, zoneMix, clock, calm);
-  if (zoneMix > 1.3) drawStation(ctx, w, h, cameraY, Math.min(1, (zoneMix - 1.3) * 1.5), clock, calm);
+  if (zoneMix > 1.3) {
+    const station = Math.min(1, (zoneMix - 1.3) * 1.5) * (1 - deep);
+    if (station > 0) drawStation(ctx, w, h, cameraY, station, clock, calm);
+  }
+  if (deep > 0) drawDeepSpace(ctx, w, h, cameraY, deep, clock, calm);
 
   drawPillars(ctx, w, h, cameraY, zoneMix);
+}
+
+/** OUTER SPACE's colour: soft clouds of violet, pink and teal, far behind the stars. */
+function drawNebula(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cameraY: number,
+  amount: number,
+  clock: number,
+  calm: boolean,
+): void {
+  const drift = cameraY * 0.02;
+  const clouds: ReadonlyArray<readonly [number, number, number, string]> = [
+    [0.2, 0.3, 170, "rgba(150,70,255,0.22)"],
+    [0.85, 0.55, 200, "rgba(255,80,190,0.16)"],
+    [0.45, 0.85, 220, "rgba(40,200,220,0.12)"],
+  ];
+  ctx.save();
+  ctx.globalAlpha = amount;
+  clouds.forEach(([fx, fy, r, colour], i) => {
+    const x = fx * w + (calm ? 0 : Math.sin(clock * 0.15 + i) * 10);
+    const y = ((fy * h + drift * (0.6 + i * 0.2)) % (h + r)) - r * 0.2;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, colour);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  ctx.restore();
+}
+
+/** OUTER SPACE: a ringed planet, a cratered moon, Earth small far below, and shooting stars. */
+function drawDeepSpace(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cameraY: number,
+  amount: number,
+  clock: number,
+  calm: boolean,
+): void {
+  ctx.save();
+  ctx.globalAlpha = amount;
+
+  // Earth, now a small blue marble far below.
+  const ex = w * 0.2;
+  const ey = h * 0.86 + ((cameraY * 0.01) % 40);
+  const earth = ctx.createRadialGradient(ex - 6, ey - 6, 2, ex, ey, 22);
+  earth.addColorStop(0, "#7cc4ff");
+  earth.addColorStop(0.7, "#1f6fd0");
+  earth.addColorStop(1, "#0d3a80");
+  ctx.fillStyle = earth;
+  ctx.beginPath();
+  ctx.arc(ex, ey, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(90,200,120,0.75)";
+  ctx.beginPath();
+  ctx.ellipse(ex - 4, ey - 3, 7, 4, 0.5, 0, Math.PI * 2);
+  ctx.ellipse(ex + 7, ey + 6, 5, 3, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // A ringed planet, drifting down slowly as he climbs.
+  const px = w * 0.72;
+  const py = h * 0.3 + ((cameraY * 0.025) % 120);
+  const tilt = -0.35;
+  const ring = (front: boolean) => {
+    ctx.strokeStyle = "rgba(255,210,140,0.8)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 58, 14, tilt, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2);
+    ctx.stroke();
+  };
+  ring(false);
+  const planet = ctx.createRadialGradient(px - 12, py - 12, 4, px, py, 34);
+  planet.addColorStop(0, "#ffd59a");
+  planet.addColorStop(0.6, "#ff8a5c");
+  planet.addColorStop(1, "#9a3d6e");
+  ctx.fillStyle = planet;
+  ctx.beginPath();
+  ctx.arc(px, py, 32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(160,60,110,0.45)";
+  ctx.lineWidth = 3;
+  for (const band of [-10, 4, 16]) {
+    ctx.beginPath();
+    ctx.ellipse(px, py + band, 30, 4, tilt * 0.3, 0, Math.PI);
+    ctx.stroke();
+  }
+  ring(true);
+
+  // A moon, with craters.
+  const mx = w * 0.3;
+  const my = h * 0.16 + ((cameraY * 0.018) % 90);
+  ctx.fillStyle = "#d8dcea";
+  ctx.beginPath();
+  ctx.arc(mx, my, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(140,148,175,0.8)";
+  for (const [cx, cy, r] of [[-5, -3, 3.5], [5, 4, 2.6], [3, -7, 1.8]] as const) {
+    ctx.beginPath();
+    ctx.arc(mx + cx, my + cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Now and then a shooting star crosses the top of the sky.
+  if (!calm) {
+    const period = 3.2;
+    const phase = (clock % period) / period;
+    const which = Math.floor(clock / period);
+    if (phase < 0.35) {
+      const k = phase / 0.35;
+      const sx = w * (0.1 + hash(which) * 0.5) + k * 160;
+      const sy = h * (0.08 + hash(which + 7) * 0.25) + k * 70;
+      const tail = ctx.createLinearGradient(sx, sy, sx - 50, sy - 22);
+      tail.addColorStop(0, "rgba(255,255,255,0.95)");
+      tail.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.strokeStyle = tail;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = amount * (1 - k);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 50, sy - 22);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawStars(

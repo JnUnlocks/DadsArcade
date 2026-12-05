@@ -55,7 +55,13 @@ export const ZONES: readonly Zone[] = [
   { name: "ROOFTOPS", from: 0 },
   { name: "ANTENNA DISTRICT", from: 600 },
   { name: "ORBITAL STATION", from: 1500 },
+  // Riley's request (v0.56.0): somewhere to get to past the station. Set just
+  // above her best JUNIOR climb (2,459), so it's the next thing to reach.
+  { name: "OUTER SPACE", from: 2500 },
 ];
+
+/** The zone where JESSIE wears his space helmet. */
+export const SPACE_ZONE = 3;
 
 export function zoneAt(height: number): number {
   const points = height / HEIGHT_PER_POINT;

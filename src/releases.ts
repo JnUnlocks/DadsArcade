@@ -34,6 +34,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.56.0",
+    date: "2026-12-04",
+    title: "Circuit Climb: OUTER SPACE, and your best score in the corner",
+    notes: [
+      "CIRCUIT CLIMB has a new level, just for Riley: climb past the orbital station to 2,500 and you reach OUTER SPACE. There's a ringed planet, a moon, shooting stars and Earth far below, and JESSIE COIL puts on his space helmet.",
+      "Your best score now sits in the top right corner while you play, so you can see how close you are. Beat it and it turns gold and says NEW BEST.",
+    ],
+  },
+  {
     version: "0.55.0",
     date: "2026-12-02",
     title: "Forest Dash: painted courses, one-tap rivals, and RACE AGAIN",

@@ -350,3 +350,16 @@ describe("scoring", () => {
     assert.equal(heightPoints(climb), Math.floor(climb.peak / 10));
   });
 });
+
+describe("OUTER SPACE (v0.56.0)", () => {
+  it("starts at 2,500 points of height, after the station, and is the last zone", async () => {
+    const { HEIGHT_PER_POINT, SPACE_ZONE, ZONES, zoneAt } = await import("./tuning.ts");
+    assert.equal(ZONES[SPACE_ZONE]!.name, "OUTER SPACE");
+    assert.equal(ZONES[SPACE_ZONE]!.from, 2500);
+    assert.equal(SPACE_ZONE, ZONES.length - 1);
+    for (let i = 1; i < ZONES.length; i += 1) assert.ok(ZONES[i]!.from > ZONES[i - 1]!.from);
+    assert.equal(zoneAt(2499 * HEIGHT_PER_POINT), SPACE_ZONE - 1);
+    assert.equal(zoneAt(2500 * HEIGHT_PER_POINT), SPACE_ZONE);
+    assert.equal(zoneAt(99999 * HEIGHT_PER_POINT), SPACE_ZONE);
+  });
+});

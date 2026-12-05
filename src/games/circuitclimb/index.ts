@@ -27,7 +27,7 @@ import {
   FONT,
 } from "./render.ts";
 import { createClimb, heightPoints, score, setViewHeight, stepClimb, type Climb } from "./run.ts";
-import { ARENA_W, HEIGHT_PER_POINT, RELAY_BONUS, ZONES, zoneAt, type Mode } from "./tuning.ts";
+import { ARENA_W, HEIGHT_PER_POINT, RELAY_BONUS, SPACE_ZONE, ZONES, zoneAt, type Mode } from "./tuning.ts";
 import "./climb.css";
 
 const GAME_ID = "circuit-climb";
@@ -75,6 +75,8 @@ class CircuitClimb implements GameInstance {
   /** When each relay was powered, for its district fading up. */
   private litAt = new Map<number, number>();
   private zone = 0;
+  /** This mode's personal best when the run began, for the top-right corner (v0.56.0). */
+  private best = 0;
   private banner = "";
   private bannerTimer = 0;
 
@@ -82,6 +84,7 @@ class CircuitClimb implements GameInstance {
     this.host = host;
     this.mode = loadMode();
     this.climb = createClimb(newSeed(), this.mode, host.view.h);
+    this.best = bestFor(this.mode);
     this.root = document.createElement("div");
     this.root.className = "climb-root";
     this.phase = start?.again ? "play" : "title";
@@ -133,6 +136,8 @@ class CircuitClimb implements GameInstance {
       progress: heightPoints(this.climb),
       progressLabel: "Height",
       rollScore: true,
+      // Top right, so the score there is always next to the one to beat.
+      ...(this.phase !== "title" && this.best > 0 ? { best: this.best } : {}),
     };
   }
 
@@ -166,7 +171,7 @@ class CircuitClimb implements GameInstance {
       desc.className = "climb-mode__pitch";
       desc.textContent = pitch;
       button.append(title, desc);
-      const best = bests[mode === "junior" ? `${GAME_ID}:${JUNIOR_BOARD}` : GAME_ID] ?? 0;
+      const best = bests[bestKey(mode)] ?? 0;
       if (best > 0) {
         const record = document.createElement("span");
         record.className = "climb-mode__best";
@@ -187,6 +192,7 @@ class CircuitClimb implements GameInstance {
     this.mode = mode;
     saveMode(mode);
     this.climb = createClimb(newSeed(), mode, this.host.view.h);
+    this.best = bestFor(mode);
     this.root.replaceChildren();
     this.phase = "play";
     this.playTime = 0;
@@ -272,8 +278,19 @@ class CircuitClimb implements GameInstance {
     const zone = zoneAt(this.climb.peak);
     if (zone > this.zone) {
       this.zone = zone;
-      this.say(ZONES[zone]!.name, 1.6);
+      this.say(ZONES[zone]!.name, zone === SPACE_ZONE ? 2.6 : 1.6);
       this.host.sfx("climbZone");
+      // Space is the big one: a burst of stars and a cheer from the phone.
+      if (zone === SPACE_ZONE) {
+        const jes = this.climb.jes;
+        if (!this.host.settings.reducedMotion) {
+          for (const colour of ["#ffffff", "#ffd23f", "#b98cff", "#7ff6ff"]) {
+            this.particles.burst(jes.x, jes.y + 30, colour, 10, 220);
+          }
+        }
+        this.host.sfx("climbRelay");
+        this.host.buzz([30, 40, 30, 40, 120]);
+      }
     }
 
     this.addScore();
@@ -352,6 +369,8 @@ class CircuitClimb implements GameInstance {
     const toScreen = (y: number) => h - (y - cam);
 
     const zoneMix = smoothZone(climb.cameraY + h * 0.5);
+    // His space helmet comes on as OUTER SPACE fades in, and off if he falls back.
+    const helmet = Math.min(1, Math.max(0, (zoneMix - (SPACE_ZONE - 0.7)) * 2));
     // With reduced motion the scenery holds still; only the pads move.
     drawScenery(ctx, w, h, calm ? 0 : cam, zoneMix, this.clock, calm);
 
@@ -377,7 +396,7 @@ class CircuitClimb implements GameInstance {
       const jes = climb.jes;
       drawJes(
         ctx,
-        { x: jes.x, y: toScreen(jes.y), vx: jes.vx, vy: jes.vy, squash: this.squash, look: this.steer, joy: this.joy },
+        { x: jes.x, y: toScreen(jes.y), vx: jes.vx, vy: jes.vy, squash: this.squash, look: this.steer, joy: this.joy, helmet },
         contrast,
       );
       this.drawParticles(ctx, h, cam);
@@ -458,6 +477,15 @@ function smoothZone(height: number): number {
   return mix;
 }
 
+/** Where the arcade files this mode's personal best (see the shell's gameOver). */
+function bestKey(mode: Mode): string {
+  return mode === "junior" ? `${GAME_ID}:${JUNIOR_BOARD}` : GAME_ID;
+}
+
+function bestFor(mode: Mode): number {
+  return loadBests()[bestKey(mode)] ?? 0;
+}
+
 function newSeed(): number {
   return (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
 }
@@ -510,7 +538,7 @@ export const circuitClimbModule: GameModule = {
     "On a keyboard, use the arrow keys or A and D.",
     "Land on a relay, the pad with the socket underneath, to light up the city: 50 points, once each.",
     "Violet pads with arrows bounce you higher. Moving pads slide on a rail. Cracked pads break after one bounce.",
-    "Every 10 units you climb is a point. Fall off the bottom of the screen and the run is over.",
+    "Every 10 units you climb is a point; your BEST is top right. Past the station at 2,500 is OUTER SPACE. Fall off the bottom and the run is over.",
     "JUNIOR has wider pads and smaller jumps, with its own scores.",
   ],
   accent: "#ff8a2a",

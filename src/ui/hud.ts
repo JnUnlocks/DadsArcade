@@ -50,6 +50,20 @@ export function drawHud(
   ctx.fillStyle = settings.highContrast ? "#ffffff" : "#46e0ff";
   ctx.fillText(String(hud.progress), view.w / 2 - 26, top + labelSize + 4);
 
+  // The best to beat, top right, just left of the pause button. Past it, the
+  // score being played is the new best, and it says so in gold.
+  if (hud.best !== undefined && hud.best > 0) {
+    const passed = score > hud.best;
+    const right = view.w - 76;
+    ctx.textAlign = "right";
+    ctx.font = `${passed ? "700 " : ""}${labelSize}px ${FONT_STACK}`;
+    ctx.fillStyle = passed ? "#ffc14d" : "rgba(142,163,200,0.75)";
+    ctx.fillText(passed ? "NEW BEST" : "BEST", right, top);
+    ctx.font = `700 ${valueSize}px ${FONT_STACK}`;
+    ctx.fillStyle = passed ? "#ffc14d" : settings.highContrast ? "#ffffff" : "#c9b8ff";
+    ctx.fillText(String(passed ? score : hud.best), right, top + labelSize + 4);
+  }
+
   // Lives, bottom-left. Each game can supply its own pip shape; falls back
   // to the ship glyph for games that don't (Starfighter never needs to know
   // this hook exists).
