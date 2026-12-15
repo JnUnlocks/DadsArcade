@@ -55,6 +55,7 @@ import {
   Camera,
   drawBanner,
   drawCourse,
+  drawCourseCard,
   drawForestDashIcon,
   drawRaceBar,
   drawRacer,
@@ -62,6 +63,7 @@ import {
   drawSquirrel,
   drawTag,
   PALETTE,
+  SNOW,
   WORLD_SCALE,
 } from "./render.ts";
 import {
@@ -91,6 +93,7 @@ import bunnyArt from "./art/runner-bunny.webp";
 import raccoonArt from "./art/runner-raccoon.webp";
 import fawnArt from "./art/runner-fawn.webp";
 import { bestLine, rivalLine } from "./standing.ts";
+import { MEDAL_NAMES, medalFor, medalLine, medalTimes, type MedalTimes } from "./medals.ts";
 
 /** Painted cards for the title screen (v0.55.0), by course id. Today's course has its own. */
 const COURSE_ART: Readonly<Record<string, string>> = {
@@ -132,6 +135,24 @@ const ACORN_POINTS = 10;
 
 const PLACES = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"];
 
+/** Courses shown full width with a NEW tag until you've finished them once (v0.57.0). */
+const NEW_COURSES: ReadonlySet<string> = new Set(["pines"]);
+
+/**
+ * Medal times by course key. Working them out means racing the computer
+ * round the course, so each course is only raced once per visit.
+ */
+const medalCache = new Map<string, MedalTimes>();
+
+function medalsOn(key: string, track: Track): MedalTimes {
+  let times = medalCache.get(key);
+  if (!times) {
+    times = medalTimes(recordBotRun(track, STEP).finishTime, RIVAL_PACE);
+    medalCache.set(key, times);
+  }
+  return times;
+}
+
 /**
  * The course of the race just run, so PLAY AGAIN can go straight back to it.
  * Kept here rather than on the instance because PLAY AGAIN makes a new one.
@@ -163,7 +184,7 @@ export class ForestDash implements GameInstance {
   private readonly cam = new Camera();
   private readonly particles = new Particles();
   private readonly taken = new Set<number>();
-  /** Today's course first, then the four that are always there. */
+  /** Today's course first, then the ones that are always there. */
   private readonly courses: readonly Course[];
   private readonly daily: Course;
   /** The day `daily` was built for, which is the day a finish of it counts for. */
@@ -195,6 +216,9 @@ export class ForestDash implements GameInstance {
   private hint = "";
   private hintTimer = 0;
   private falls = 0;
+  private bonks = 0;
+  /** This course's medal times, from the computer's run of it. */
+  private medals: MedalTimes | null = null;
 
   // Assigned explicitly rather than via parameter properties, so Node's type
   // stripping can load this file in tests, as with the other games.
@@ -322,6 +346,11 @@ export class ForestDash implements GameInstance {
       button.className = "fd-course";
       if (daily) button.classList.add("fd-course--daily");
       if (course === this.course) button.classList.add("is-last");
+      const track = course.build();
+      const key = this.keyOf(course, track);
+      const best = bestTime(key);
+      const fresh = NEW_COURSES.has(course.id) && best === null;
+      if (NEW_COURSES.has(course.id)) button.classList.add("fd-course--wide");
       const art = daily ? dailyArt : COURSE_ART[course.id];
       if (art) {
         const img = document.createElement("img");
@@ -330,18 +359,36 @@ export class ForestDash implements GameInstance {
         img.alt = "";
         img.decoding = "async";
         button.append(img);
+      } else {
+        button.append(this.drawnCard(track));
       }
       const label = document.createElement("span");
       label.className = "fd-course__label";
       const name = document.createElement("span");
       name.className = "fd-course__name";
       name.textContent = daily ? "RUN TODAY'S COURSE" : course.name;
+      if (fresh) {
+        const tag = document.createElement("span");
+        tag.className = "fd-course__new";
+        tag.textContent = "NEW";
+        name.append(" ", tag);
+      }
       label.append(name);
-      const best = bestTime(this.keyOf(course, course.build()));
       const note = document.createElement("span");
+      // Your best and the medal it won (v0.57.0).
+      const medal = best === null ? null : medalFor(best / 1000, medalsOn(key, track));
       if (best !== null) {
         note.className = "fd-course__best";
         note.textContent = `BEST ${formatTime(best / 1000)}`;
+        if (medal) {
+          const badge = document.createElement("span");
+          badge.className = `fd-medal fd-medal--${medal}`;
+          badge.textContent = MEDAL_NAMES[medal];
+          note.append(" ", badge);
+        }
+      } else if (fresh) {
+        note.className = "fd-course__blurb";
+        note.textContent = course.blurb;
       } else {
         note.className = "fd-course__blurb";
         note.textContent = daily ? course.blurb : "Not raced yet";
@@ -350,7 +397,7 @@ export class ForestDash implements GameInstance {
       button.append(label);
       button.setAttribute(
         "aria-label",
-        `${daily ? "Run today's course" : course.name}. ${best !== null ? `Your best ${formatTime(best / 1000)}` : course.blurb}`,
+        `${daily ? "Run today's course" : course.name}. ${best !== null ? `Your best ${formatTime(best / 1000)}${medal ? `, ${MEDAL_NAMES[medal].toLowerCase()} medal` : ""}` : course.blurb}`,
       );
       button.addEventListener("click", () => this.begin(course));
       courses.append(button);
@@ -370,6 +417,24 @@ export class ForestDash implements GameInstance {
 
     panel.append(cast, this.buildOpponents(), courses, times, hint);
     this.root.replaceChildren(panel);
+  }
+
+  /** A picture for a course card with no painting: the course itself, drawn. */
+  private drawnCard(track: Track): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.className = "fd-course__art";
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(360 * dpr);
+    canvas.height = Math.round(60 * dpr);
+    const ctx = canvas.getContext("2d");
+    // The first row of icicles if there is one, with your animal hopping the
+    // log in front of it; otherwise just after the start.
+    const icicles = track.icicles[0];
+    const log = icicles && track.hazards.filter((h) => h.x < icicles.x0).at(-1);
+    const racerX = log ? log.x + log.w / 2 : track.startX + 500;
+    const racer = { x: racerX, y: log ? log.base + 80 : 0, who: this.character };
+    if (ctx) drawCourseCard(ctx, canvas.width, canvas.height, track, racerX - 420, racer);
+    return canvas;
   }
 
   /**
@@ -513,6 +578,9 @@ export class ForestDash implements GameInstance {
     this.host.sfx("uiSelect");
 
     const pip = recordBotRun(this.track, STEP);
+    this.medals = medalTimes(pip.finishTime, RIVAL_PACE);
+    medalCache.set(this.key, this.medals);
+    this.bonks = 0;
     this.rivals = [
       {
         name: "PIP",
@@ -646,7 +714,7 @@ export class ForestDash implements GameInstance {
     // picked animal is still lit up on the card, so it just isn't drawn.
     const showRacer = this.phase !== "choosing" || cam.floor >= view.insetTop + 80;
 
-    drawSky(ctx, view.w, view.h, cam, this.time, reduced);
+    drawSky(ctx, view.w, view.h, cam, this.time, reduced, this.track.theme);
     drawCourse(ctx, this.track, cam, view.w, view.h, this.time, this.taken, reduced);
 
     const span = this.track.finishX - this.track.startX;
@@ -820,14 +888,21 @@ export class ForestDash implements GameInstance {
     const others = this.rivals
       .filter((r) => !r.pacer && Number.isFinite(r.finishTime))
       .map((r) => ({ name: r.name, time: r.finishTime }));
-    const lines = [rivalLine(this.finishTime, others, picked), bestLine(this.finishTime, this.bestBefore)];
-    lines.forEach((text, i) => {
-      if (!text) return;
+    const rival = rivalLine(this.finishTime, others, picked);
+    const best = bestLine(this.finishTime, this.bestBefore);
+    const medal = this.medals ? medalFor(this.finishTime, this.medals) : null;
+    const lines: Array<[string, string]> = [
+      [rival, "fd-standing__rival"],
+      [this.medals ? medalLine(this.finishTime, this.medals) : "", `fd-standing__medal fd-medal--${medal ?? "none"}`],
+      [best, "fd-standing__best"],
+    ];
+    for (const [text, className] of lines) {
+      if (!text) continue;
       const p = document.createElement("p");
-      p.className = i === 0 ? "fd-standing__rival" : "fd-standing__best";
+      p.className = className;
       p.textContent = text;
       box.append(p);
-    });
+    }
     return box;
   }
 
@@ -853,6 +928,21 @@ export class ForestDash implements GameInstance {
         break;
       case "respawn":
         this.burst(f.x, f.y + 10, PALETTE.glow, 14, 70);
+        break;
+      case "slide":
+        this.host.sfx("dashSlide");
+        this.burst(f.x, f.y + 2, SNOW.iceLight, 8, 60);
+        break;
+      case "bonk":
+        this.host.sfx("dashBonk");
+        this.host.shake(2);
+        this.burst(f.x, f.y + 30, SNOW.icicle, 10, 70);
+        // The first two times a race, say what the icicles want.
+        this.bonks += 1;
+        if (this.bonks <= 2) {
+          this.hint = "TAP UNDER ICICLES. DON'T HOLD";
+          this.hintTimer = 3;
+        }
         break;
     }
   }
@@ -917,16 +1007,16 @@ export const forestDashModule: GameModule = {
   progressShort: "PL",
   blurb: "Race Pip and the family through the mushroom forest. Tap to jump, hold to glide.",
   howToPlay: [
-    "Your animal runs on its own. Tap to jump. Finishing the daily course counts toward the arcade's daily streak.",
-    "Keep holding after a jump to glide over wide gaps.",
-    "Land on a big mushroom to bounce high.",
-    "Hold in the glowing spores to float up.",
-    "Logs, brambles and puddles slow you down. Falling in a pit pops you back a few steps. Nothing ends the race.",
+    "Your animal runs on its own. Tap to jump, and keep holding after a jump to glide over wide gaps.",
+    "Land on a big mushroom to bounce high. Hold in the glowing spores to float up. Ice speeds you up, even through a jump.",
+    "Under icicles, tap and let go. If you're still gliding when you reach them, you bump them and slow down.",
+    "Logs, brambles, puddles and snowdrifts slow you down. Falling in a pit pops you back a few steps. Nothing ends the race.",
+    "Medals: BRONZE for a good time, SILVER for beating Pip, GOLD for a clean run. The daily course counts toward your streak.",
     "The other racers are Pip and the family's saved runs; pick who with RACE AGAINST. The faint one marked BEST is your own fastest run.",
   ],
   accent: "#ff5a6e",
   dailyWithoutBoard: true,
-  // The high-score screen's boards: today's course first, then the four that
+  // The high-score screen's boards: today's course first, then the ones that
   // are always there. Rows come from the same list the title card shows.
   timeBoards: {
     list: () =>

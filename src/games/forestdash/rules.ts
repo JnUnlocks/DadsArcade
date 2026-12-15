@@ -37,6 +37,26 @@ const TRIP_SPEED = 0.3;
 const TRIP_GRACE = 0.7;
 
 /**
+ * Ice (v0.57.0) lets you run this much faster than top speed. You build up
+ * to it more slowly than you get up to an ordinary run, which is the slide,
+ * and the extra speed fades slowly once you're off the ice -- in the air as
+ * well, so a jump from the ice carries it.
+ *
+ * Nothing else ever takes you over RUN_SPEED, so on a course with no ice the
+ * rules run exactly as they always have, and old saved runs still replay.
+ */
+export const ICE_SPEED = 1.4;
+const ICE_ACCEL = 320;
+const ICE_FADE = 110;
+/**
+ * Bump into icicles (v0.57.0) and you lose speed as you would on a log, and
+ * drop out of your glide: you can't glide again until you let go.
+ */
+const BONK_SPEED = TRIP_SPEED;
+/** How far above the tips an icicle row reaches, to the branch it hangs from. */
+const ICICLE_LENGTH = 70;
+
+/**
  * Forgiveness windows. A press slightly before landing still jumps when you
  * land, and a press slightly after running off an edge still jumps. Without
  * these, a jump that looked right on screen is refused by a frame or two, and
@@ -57,6 +77,8 @@ const RESPAWN_BACK = 130;
 
 /** Half a racer's width, for hazards and acorns. */
 export const RACER_HALF_W = 12;
+/** Feet to the top of the head, for icicles. */
+export const RACER_HEIGHT = 30;
 
 export interface Controls {
   /** True on the step the button went down. */
@@ -86,9 +108,21 @@ export interface Racer {
   safeX: number;
   /** Seconds spent running, for the leg cycle. */
   stride: number;
+  /** On ice last step, so stepping onto it can be heard. */
+  sliding: boolean;
+  /** Knocked out of a glide by icicles; no gliding until the button is let go. */
+  glideLock: boolean;
 }
 
-export type RacerEvent = "jump" | "land" | "bounce" | "trip" | "fall" | "respawn";
+export type RacerEvent =
+  | "jump"
+  | "land"
+  | "bounce"
+  | "trip"
+  | "fall"
+  | "respawn"
+  | "slide"
+  | "bonk";
 
 export function createRacer(x: number): Racer {
   return {
@@ -104,6 +138,8 @@ export function createRacer(x: number): Racer {
     respawnTimer: 0,
     safeX: x,
     stride: 0,
+    sliding: false,
+    glideLock: false,
   };
 }
 
@@ -147,14 +183,25 @@ export function stepRacer(
   // Run speed: always trying to get back to the top, held back by puddles.
   const inPuddle =
     r.grounded && track.puddles.some((p) => r.x >= p.x0 && r.x < p.x1 && r.y <= p.top + 1);
-  const target = RUN_SPEED * (inPuddle ? PUDDLE_SPEED : 1);
-  if (r.vx < target) r.vx = Math.min(target, r.vx + ACCEL * dt);
-  else r.vx = Math.max(target, r.vx - ACCEL * 2 * dt);
+  const onIce =
+    r.grounded && track.ice.some((i) => r.x >= i.x0 && r.x < i.x1 && r.y <= i.top + 1);
+  if (onIce && !r.sliding) events.push("slide");
+  r.sliding = onIce;
+  const target = RUN_SPEED * (inPuddle ? PUDDLE_SPEED : onIce ? ICE_SPEED : 1);
+  if (r.vx < target) {
+    r.vx = Math.min(target, r.vx + (r.vx >= RUN_SPEED ? ICE_ACCEL : ACCEL) * dt);
+  } else if (r.vx > RUN_SPEED && !inPuddle) {
+    // Speed from the ice, fading.
+    r.vx = Math.max(target, r.vx - ICE_FADE * dt);
+  } else {
+    r.vx = Math.max(target, r.vx - ACCEL * 2 * dt);
+  }
 
   // Vertical: gravity, or the glide's gentler version.
   // A glide starts at the top of a jump and lasts as long as you hold on --
   // including while an updraft carries you back up.
-  r.gliding = !r.grounded && controls.held && (r.vy <= 0 || r.gliding);
+  if (!controls.held || r.grounded) r.glideLock = false;
+  r.gliding = !r.grounded && controls.held && !r.glideLock && (r.vy <= 0 || r.gliding);
   if (!r.grounded) {
     r.airTime += dt;
     r.vy -= (r.gliding ? GLIDE_GRAVITY : GRAVITY) * dt;
@@ -230,6 +277,26 @@ export function stepRacer(
     }
   }
 
+  // Icicles: only a racer up at jump height reaches them.
+  if (r.tripTimer <= 0) {
+    for (const c of track.icicles) {
+      if (
+        r.x + RACER_HALF_W > c.x0 &&
+        r.x - RACER_HALF_W < c.x1 &&
+        r.y + RACER_HEIGHT > c.bottom &&
+        r.y < c.bottom + ICICLE_LENGTH
+      ) {
+        r.vx = Math.min(r.vx, RUN_SPEED * BONK_SPEED);
+        r.vy = Math.min(r.vy, -120);
+        r.gliding = false;
+        r.glideLock = true;
+        r.tripTimer = TRIP_GRACE;
+        events.push("bonk");
+        break;
+      }
+    }
+  }
+
   if (r.y < FALL_LIMIT) {
     r.respawnTimer = RESPAWN_SECONDS;
     r.vx = 0;
@@ -254,6 +321,8 @@ function respawn(r: Racer, track: Track): void {
   r.jumpBuffer = 0;
   r.tripTimer = 0;
   r.respawnTimer = 0;
+  r.sliding = false;
+  r.glideLock = false;
 }
 
 // ----- The computer racer -----

@@ -352,3 +352,57 @@
   background: rgba(255, 225, 79, 0.16);
   box-shadow: inset 3px 0 0 #ffe14f;
 }
+
+/* ----- v0.57.0: Snowy Pines and medals ----- */
+
+/* A new course gets a whole row, with its drawn picture as a long strip. */
+.fd-course--wide {
+  grid-column: 1 / -1;
+  border-color: rgba(143, 227, 255, 0.7);
+  box-shadow: 0 0 14px rgba(143, 227, 255, 0.2);
+}
+
+.fd-course--wide .fd-course__art {
+  aspect-ratio: 6 / 1;
+}
+
+.fd-course--wide.is-last {
+  border-color: #8fe3ff;
+  box-shadow: 0 0 16px rgba(143, 227, 255, 0.4);
+}
+
+.fd-course__new {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #8fe3ff;
+  color: #0b1430;
+  font-size: calc(9px * var(--ui-scale));
+  letter-spacing: 0.08em;
+  vertical-align: 1px;
+}
+
+.fd-medal {
+  font-weight: 800;
+}
+
+.fd-medal--gold {
+  color: #ffd23f;
+}
+
+.fd-medal--silver {
+  color: #d9e6f5;
+}
+
+.fd-medal--bronze {
+  color: #e8955a;
+}
+
+.fd-medal--none {
+  color: var(--dim);
+}
+
+.fd-standing__medal {
+  font-size: calc(13px * var(--ui-scale));
+  letter-spacing: 0.04em;
+}

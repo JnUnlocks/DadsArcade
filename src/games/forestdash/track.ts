@@ -53,6 +53,33 @@ export interface Updraft {
   top: number;
 }
 
+/**
+ * A sheet of ice on the ground (v0.57.0). Run across it and you speed up past
+ * your top speed, and the extra speed fades slowly once you're off it -- so a
+ * jump taken from the ice carries you further and faster.
+ */
+export interface Ice {
+  x0: number;
+  x1: number;
+  top: number;
+}
+
+/**
+ * A row of icicles hanging over the path (v0.57.0). They hang high enough to
+ * run under and to land under after a tap, but a racer still gliding along at
+ * jump height bumps into them. They're the one place where letting go early
+ * beats holding on.
+ */
+export interface Icicles {
+  x0: number;
+  x1: number;
+  /** Height of the icicles' tips, from the forest floor. */
+  bottom: number;
+}
+
+/** How a course is dressed. The rules don't look at it. */
+export type Theme = "forest" | "snow";
+
 /** Something to collect. Worth points, never required. */
 export interface Acorn {
   x: number;
@@ -66,11 +93,18 @@ export interface Track {
   caps: Cap[];
   updrafts: Updraft[];
   acorns: Acorn[];
+  ice: Ice[];
+  icicles: Icicles[];
+  /** Missing means the night forest. */
+  theme?: Theme;
   startX: number;
   finishX: number;
   /** Where the world ends. Ground runs past the finish so nobody falls off. */
   endX: number;
 }
+
+/** Icicle tips hang this high: clear of a runner's head, low enough to catch a glider. */
+export const ICICLE_HEIGHT = 50;
 
 /** A cap's bounce surface is this much narrower than it's drawn, so a toe on the rim doesn't count. */
 export const CAP_INSET = 6;
@@ -85,6 +119,8 @@ export class TrackBuilder {
     caps: [],
     updrafts: [],
     acorns: [],
+    ice: [],
+    icicles: [],
     startX: 0,
     finishX: 0,
     endX: 0,
@@ -142,6 +178,18 @@ export class TrackBuilder {
   updraftGap(length: number, from: number, to: number, lift: number, top = this.top): this {
     this.track.updrafts.push({ x0: this.x + from, x1: this.x + to, top: lift });
     return this.gap(length, top);
+  }
+
+  /** A stretch of ice: ground you speed up on. */
+  ice(length: number): this {
+    this.track.ice.push({ x0: this.x, x1: this.x + length, top: this.top });
+    return this.flat(length);
+  }
+
+  /** Ground with icicles hanging `height` above it, tips down. */
+  icicles(length: number, height = ICICLE_HEIGHT): this {
+    this.track.icicles.push({ x0: this.x, x1: this.x + length, bottom: this.top + height });
+    return this.flat(length);
   }
 
   /** A row of acorns `height` above the ground, starting `at` units back from here. */
@@ -303,6 +351,47 @@ function buildMoonlitRidge(): Track {
   return b.build();
 }
 
+/**
+ * Snowy Pines (v0.57.0): the winter one. It teaches two new things the way
+ * the Mossy Floor teaches the old ones, each on its own first:
+ *
+ *   - ice, which speeds you up, so the race rewards landing on it and
+ *     jumping off the end of it;
+ *   - icicles over the path, which only catch you if you're still gliding,
+ *     so here a quick tap beats holding on.
+ *
+ * The icicles always hang over solid ground, starting past where a tapped
+ * jump lands, so the worst they do is slow you down.
+ */
+export function buildSnowyPines(): Track {
+  const b = new TrackBuilder();
+  b.track.theme = "snow";
+  b.flat(140).start().flat(420);
+
+  // The Frozen Brook: ice, on its own, then ice into a jump.
+  b.acorns(4, 20).flat(160).ice(280).flat(320);
+  b.arc(3, 120, 50).gap(120).flat(300);
+  b.acorns(4, 20).puddle(150).flat(260);
+  b.ice(240).arc(3, 170, 50).gap(170).flat(320);
+  b.log().flat(300);
+
+  // Icicle Hollow: tap, don't hold.
+  b.log().flat(170).icicles(170).flat(320);
+  b.arc(3, 120, 50).gap(120).flat(80).icicles(170).flat(320);
+  b.step(40).flat(300);
+  b.arc(3, 120, 40).gap(120, 0).flat(280);
+  b.bramble().flat(170).icicles(170).flat(300);
+
+  // Pine Ridge: everything, and a long slide to the finish.
+  b.capGap(380, [[150, 30]]).flat(320);
+  b.ice(240).arc(5, 300, 60).gap(300).flat(340);
+  b.updraftGap(560, 120, 400, 260).flat(340);
+  b.log().flat(170).icicles(170).flat(300);
+  b.acorns(4, 20).puddle(140).flat(240);
+  b.ice(300).flat(200).acorns(5, 20).flat(240).finish().flat(600);
+  return b.build();
+}
+
 /** One of the courses on the title card. */
 export interface Course {
   /** Stable id: part of the key the family's runs are filed under. */
@@ -343,6 +432,13 @@ export const COURSES: readonly Course[] = [
     blurb: "The hard one. Climb up, then glide the widest gaps.",
     build: buildMoonlitRidge,
   },
+  {
+    id: "pines",
+    name: "SNOWY PINES",
+    short: "PINES",
+    blurb: "Ice to speed up on. Tap under the icicles, don't hold.",
+    build: buildSnowyPines,
+  },
 ];
 
 /**
@@ -354,8 +450,12 @@ export const COURSES: readonly Course[] = [
  * instead of being replayed into a pit that wasn't there when they were set.
  */
 export function courseKey(courseId: string, track: Track, rulesVersion: number): string {
-  const { ground, hazards, puddles, caps, updrafts, startX, finishX } = track;
-  const text = JSON.stringify([ground, hazards, puddles, caps, updrafts, startX, finishX]);
+  const { ground, hazards, puddles, caps, updrafts, ice, icicles, startX, finishX } = track;
+  const parts: unknown[] = [ground, hazards, puddles, caps, updrafts, startX, finishX];
+  // Added in v0.57.0, and only when there are any, so every course without
+  // them keeps the key its saved runs are filed under.
+  if (ice.length > 0 || icicles.length > 0) parts.push(ice, icicles);
+  const text = JSON.stringify(parts);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
     h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);

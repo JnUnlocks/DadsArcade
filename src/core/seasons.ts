@@ -21,6 +21,13 @@ export interface Season {
 /** Prize Drop's Christmas look, from v0.54.0. */
 export const CHRISTMAS: Season = { name: "Christmas", from: "11-15", to: "01-31", enabled: true };
 
+/**
+ * Forest Dash's snowy daily course, from v0.57.0: the course of the day is
+ * dressed in snow and gets the ice and icicle pieces. The look only changes
+ * from one day's course to the next, never halfway through a day.
+ */
+export const WINTER: Season = { name: "Winter", from: "12-01", to: "02-28", enabled: true };
+
 /** Whether a season is on, on a date (the device's own calendar). */
 export function inSeason(season: Season, date: Date = new Date()): boolean {
   if (!season.enabled) return false;

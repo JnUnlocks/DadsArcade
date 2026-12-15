@@ -44,6 +44,8 @@ function pitTrack(gap: number): Track {
     puddles: [],
     caps: [],
     updrafts: [],
+    ice: [],
+    icicles: [],
     acorns: [],
     startX: 50,
     finishX: 2500,

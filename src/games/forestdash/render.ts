@@ -14,7 +14,7 @@
 
 import { CAST, type Character } from "./cast.ts";
 import type { Pose } from "./rules.ts";
-import type { Track } from "./track.ts";
+import type { Theme, Track } from "./track.ts";
 
 export const PALETTE = {
   skyTop: "#120c2e",
@@ -54,6 +54,28 @@ export const PALETTE = {
   text: "#e8f0ff",
 } as const;
 
+/**
+ * Snowy Pines and the winter daily (v0.57.0). Only what changes from the
+ * night forest is here. The hazards keep their own bright colors under the
+ * snow, so a log still reads as a log.
+ */
+export const SNOW = {
+  skyTop: "#0b1430",
+  skyMid: "#1c2f62",
+  skyLow: "#4d6c9c",
+  farPine: "#1a2a50",
+  nearPine: "#122040",
+  snow: "#f2f8ff",
+  snowShade: "#b9d3f0",
+  earth: "#2f2a36",
+  earthDark: "#211d27",
+  ice: "#8fe3ff",
+  iceLight: "#e6fbff",
+  icicle: "#c8efff",
+  branch: "#4a3426",
+  lights: ["#ff5a6e", "#ffe14f", "#7ff5e6", "#8be37a", "#c48bff"],
+} as const;
+
 /** World units to screen units. Below 1 so you can see further ahead. */
 export const WORLD_SCALE = 0.9;
 
@@ -89,11 +111,13 @@ export function drawSky(
   cam: Camera,
   time: number,
   reducedMotion: boolean,
+  theme: Theme = "forest",
 ): void {
+  const snowy = theme === "snow";
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, PALETTE.skyTop);
-  g.addColorStop(0.55, PALETTE.skyMid);
-  g.addColorStop(1, PALETTE.skyLow);
+  g.addColorStop(0, snowy ? SNOW.skyTop : PALETTE.skyTop);
+  g.addColorStop(0.55, snowy ? SNOW.skyMid : PALETTE.skyMid);
+  g.addColorStop(1, snowy ? SNOW.skyLow : PALETTE.skyLow);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
@@ -110,9 +134,97 @@ export function drawSky(
   ctx.arc(moonX, moonY, 18, 0, Math.PI * 2);
   ctx.fill();
 
+  if (snowy) {
+    drawPines(ctx, cam, 0.25, 70, SNOW.farPine, 26, 0, null);
+    drawPines(ctx, cam, 0.5, 120, SNOW.nearPine, 40, 1000, { time, reducedMotion });
+    drawSnowfall(ctx, w, h, cam, time, reducedMotion);
+    return;
+  }
   drawTrunks(ctx, cam, 0.25, 90, PALETTE.farTrunk, 18, 0, null);
   drawTrunks(ctx, cam, 0.5, 140, PALETTE.nearTrunk, 30, 1000, { time, reducedMotion });
   drawFireflies(ctx, w, h, cam, time, reducedMotion);
+}
+
+/**
+ * A row of snowy pines, the winter version of drawTrunks. The near row is
+ * strung with colored lights, which is where the glow comes from in the snow.
+ */
+function drawPines(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  speed: number,
+  gap: number,
+  color: string,
+  width: number,
+  seed: number,
+  lights: { time: number; reducedMotion: boolean } | null,
+): void {
+  const offset = cam.x * speed * WORLD_SCALE;
+  const first = Math.floor(offset / gap) - 1;
+  const base = cam.sy(0) + 10;
+  for (let i = first; i < first + 360 / gap + 3; i += 1) {
+    const x = i * gap - offset + hash(i + seed) * gap * 0.6;
+    const half = (width * (0.7 + hash(i * 3 + seed) * 0.6)) / 2;
+    const tall = half * (5 + hash(i * 5 + seed) * 3);
+    const top = base - tall;
+    // Trunk, then three tiers of branches, each with snow along its lower edge.
+    ctx.fillStyle = color;
+    ctx.fillRect(x - half * 0.18, base - tall * 0.25, half * 0.36, tall * 0.25);
+    for (let k = 0; k < 3; k += 1) {
+      const ty = top + (tall * 0.75 * k) / 3;
+      const by = top + (tall * 0.75 * (k + 1.3)) / 3;
+      const bw = half * (0.55 + 0.25 * k);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, ty);
+      ctx.lineTo(x + bw, by);
+      ctx.lineTo(x - bw, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = lights ? "rgba(242,248,255,0.55)" : "rgba(242,248,255,0.25)";
+      ctx.fillRect(x - bw, by - 2, bw * 2, 2.5);
+    }
+    if (!lights) continue;
+    for (let k = 0; k < 5; k += 1) {
+      const t = 0.2 + k * 0.14;
+      const ly = top + tall * 0.75 * t;
+      const lx = x + (hash(i * 7 + k) - 0.5) * half * 1.2 * t * 1.6;
+      const color = SNOW.lights[(i + k) % SNOW.lights.length]!;
+      const on = lights.reducedMotion ? 0.8 : 0.5 + 0.5 * Math.sin(lights.time * 3 + i * 2 + k);
+      ctx.globalAlpha = 0.25 * on;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.5 + 0.5 * on;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Snow falling past, slower than the forest scrolls; still with reduced motion. */
+function drawSnowfall(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cam: Camera,
+  time: number,
+  reducedMotion: boolean,
+): void {
+  const t = reducedMotion ? 0 : time;
+  ctx.fillStyle = "rgba(242,248,255,0.75)";
+  for (let i = 0; i < 40; i += 1) {
+    const span = w * 1.5;
+    let x = (hash(i) * span - cam.x * 0.4 * WORLD_SCALE + Math.sin(t * 0.8 + i) * 10) % span;
+    if (x < 0) x += span;
+    const y = (hash(i * 3) * h + t * (18 + hash(i * 5) * 22)) % h;
+    ctx.beginPath();
+    ctx.arc(x, y, 0.8 + hash(i * 7) * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /**
@@ -204,6 +316,7 @@ export function drawCourse(
 ): void {
   const left = cam.x - 80;
   const right = cam.x + w / WORLD_SCALE + 80;
+  const snowy = track.theme === "snow";
 
   // The pits: everything below the forest floor is dark unless ground covers it.
   const pitTop = cam.sy(0) + 6;
@@ -216,28 +329,45 @@ export function drawCourse(
   // Updrafts first, so racers and caps draw over them.
   for (const u of track.updrafts) {
     if (u.x1 < left || u.x0 > right) continue;
-    drawUpdraft(ctx, cam, u.x0, u.x1, u.top, h, time, reducedMotion);
+    drawUpdraft(ctx, cam, u.x0, u.x1, u.top, h, time, reducedMotion, snowy);
   }
 
   for (const c of track.caps) {
     if (c.x + c.w < left || c.x - c.w > right) continue;
     drawCap(ctx, cam, c.x, c.w, c.top, h, time, reducedMotion);
+    if (snowy) drawSnowCap(ctx, cam.sx(c.x - c.w / 3), cam.sx(c.x + c.w / 3), cam.sy(c.top) - 10);
   }
 
   for (const g of track.ground) {
     if (g.x1 < left || g.x0 > right) continue;
-    drawGround(ctx, cam, g.x0, g.x1, g.top, h);
+    if (snowy) drawSnowGround(ctx, cam, g.x0, g.x1, g.top, h);
+    else drawGround(ctx, cam, g.x0, g.x1, g.top, h);
+  }
+
+  for (const i of track.ice) {
+    if (i.x1 < left || i.x0 > right) continue;
+    drawIce(ctx, cam, i.x0, i.x1, i.top, time, reducedMotion);
   }
 
   for (const p of track.puddles) {
     if (p.x1 < left || p.x0 > right) continue;
-    drawPuddle(ctx, cam, p.x0, p.x1, p.top, time, reducedMotion);
+    if (snowy) drawDrift(ctx, cam, p.x0, p.x1, p.top);
+    else drawPuddle(ctx, cam, p.x0, p.x1, p.top, time, reducedMotion);
   }
 
   for (const hz of track.hazards) {
     if (hz.x + hz.w < left || hz.x > right) continue;
     if (hz.kind === "log") drawLog(ctx, cam, hz.x, hz.w, hz.h, hz.base);
     else drawBramble(ctx, cam, hz.x, hz.w, hz.h, hz.base);
+    if (snowy) {
+      const top = cam.sy(hz.base) - hz.h * WORLD_SCALE * (hz.kind === "log" ? 1 : 0.9);
+      drawSnowCap(ctx, cam.sx(hz.x + 4), cam.sx(hz.x + hz.w - 4), top);
+    }
+  }
+
+  for (const c of track.icicles) {
+    if (c.x1 < left || c.x0 > right) continue;
+    drawIcicles(ctx, cam, c.x0, c.x1, c.bottom, time, reducedMotion);
   }
 
   for (let i = 0; i < track.acorns.length; i += 1) {
@@ -291,6 +421,157 @@ function drawGround(
     ctx.lineTo(px + 3, sy - 8);
   }
   ctx.stroke();
+}
+
+/** The forest floor under snow: a white top over dark frozen earth. */
+function drawSnowGround(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  x0: number,
+  x1: number,
+  top: number,
+  h: number,
+): void {
+  const sx0 = cam.sx(x0);
+  const sx1 = cam.sx(x1);
+  const sy = cam.sy(top);
+  ctx.fillStyle = SNOW.earth;
+  ctx.fillRect(sx0, sy, sx1 - sx0, h - sy);
+  ctx.fillStyle = SNOW.earthDark;
+  for (let y = sy + 22; y < h; y += 26) ctx.fillRect(sx0, y, sx1 - sx0, 7);
+  // The snow you land on: the brightest edge on screen, as the moss is.
+  ctx.fillStyle = SNOW.snowShade;
+  ctx.fillRect(sx0, sy - 3, sx1 - sx0, 9);
+  ctx.fillStyle = SNOW.snow;
+  ctx.fillRect(sx0, sy - 4, sx1 - sx0, 6);
+  ctx.beginPath();
+  ctx.arc(sx0 + 2, sy, 5, 0, Math.PI * 2);
+  ctx.arc(sx1 - 2, sy, 5, 0, Math.PI * 2);
+  ctx.fill();
+  // Little lumps of snow along the top.
+  for (let x = Math.ceil(x0 / 41) * 41; x < x1 - 10; x += 41) {
+    if (hash(x) < 0.5) continue;
+    ctx.beginPath();
+    ctx.ellipse(cam.sx(x), sy - 4, 6, 2.5, 0, Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+/** A heap of snow along the top of something: a log, a bramble, a mushroom. */
+function drawSnowCap(ctx: CanvasRenderingContext2D, sx0: number, sx1: number, sy: number): void {
+  ctx.fillStyle = SNOW.snow;
+  ctx.beginPath();
+  ctx.ellipse((sx0 + sx1) / 2, sy + 2, (sx1 - sx0) / 2, 5, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * A snowdrift: the winter puddle, slow to wade through. A heap of soft snow
+ * with a blue shadow under it, so it stands out from the snowy ground.
+ */
+function drawDrift(ctx: CanvasRenderingContext2D, cam: Camera, x0: number, x1: number, top: number): void {
+  const sx0 = cam.sx(x0);
+  const sx1 = cam.sx(x1);
+  const sy = cam.sy(top) - 3;
+  const bumps = Math.max(2, Math.round((sx1 - sx0) / 36));
+  const step = (sx1 - sx0) / bumps;
+  const heap = (lift: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(sx0, sy + 3);
+    for (let i = 0; i < bumps; i += 1) {
+      const a = sx0 + i * step;
+      ctx.quadraticCurveTo(a + step / 2, sy - lift - (i % 2) * 5, a + step, sy + 3);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+  heap(24, "#7d9ccc");
+  heap(20, SNOW.snowShade);
+  heap(15, SNOW.snow);
+  // Sparkles, so it reads as fresh, deep snow.
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < bumps; i += 1) {
+    ctx.fillRect(sx0 + step * (i + 0.35), sy - 9 - (i % 2) * 3, 2, 2);
+  }
+}
+
+/** Ice: a glassy strip across the ground, with a glint sliding along it. */
+function drawIce(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  x0: number,
+  x1: number,
+  top: number,
+  time: number,
+  reducedMotion: boolean,
+): void {
+  const sx0 = cam.sx(x0);
+  const sx1 = cam.sx(x1);
+  const sy = cam.sy(top);
+  ctx.fillStyle = SNOW.ice;
+  roundRect(ctx, sx0, sy - 5, sx1 - sx0, 9, 4);
+  ctx.fill();
+  ctx.fillStyle = SNOW.iceLight;
+  ctx.fillRect(sx0 + 6, sy - 4, sx1 - sx0 - 12, 2);
+  // Speed lines, so it reads as "fast" and not just "blue".
+  const slide = reducedMotion ? 0 : (time * 90) % 60;
+  ctx.strokeStyle = SNOW.iceLight;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let x = sx0 + 10 + slide; x < sx1 - 22; x += 60) {
+    ctx.moveTo(x, sy + 1);
+    ctx.lineTo(x + 16, sy + 1);
+  }
+  ctx.stroke();
+}
+
+/** Icicles: a snowy branch with a row of icicles hanging from it, tips at `bottom`. */
+function drawIcicles(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  x0: number,
+  x1: number,
+  bottom: number,
+  time: number,
+  reducedMotion: boolean,
+): void {
+  const sx0 = cam.sx(x0);
+  const sx1 = cam.sx(x1);
+  const tip = cam.sy(bottom);
+  const branch = cam.sy(bottom + 70);
+  // The branch, reaching in from off the top of the picture.
+  ctx.fillStyle = SNOW.branch;
+  ctx.fillRect(sx0 - 10, branch - 6, sx1 - sx0 + 20, 8);
+  ctx.fillStyle = SNOW.snow;
+  ctx.fillRect(sx0 - 10, branch - 9, sx1 - sx0 + 20, 4);
+  const count = Math.max(3, Math.round((sx1 - sx0) / 14));
+  const step = (sx1 - sx0) / count;
+  for (let i = 0; i < count; i += 1) {
+    const cx = sx0 + step * (i + 0.5);
+    // Long ones reach the tip line; short ones in between fill out the row.
+    const long = i % 2 === 0 || hash(i + x0) > 0.6;
+    const end = long ? tip : branch + (tip - branch) * (0.45 + hash(i * 3 + x0) * 0.2);
+    ctx.fillStyle = SNOW.icicle;
+    ctx.beginPath();
+    ctx.moveTo(cx - step * 0.42, branch + 2);
+    ctx.lineTo(cx + step * 0.42, branch + 2);
+    ctx.lineTo(cx, end);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillRect(cx - 1.5, branch + 3, 1.2, (end - branch) * 0.6);
+  }
+  // A drip glinting at the tips.
+  if (!reducedMotion) {
+    const k = Math.floor(time * 1.5) % count;
+    const glow = 0.5 + 0.5 * Math.sin(time * 9);
+    ctx.fillStyle = `rgba(230,251,255,${glow})`;
+    ctx.beginPath();
+    ctx.arc(sx0 + step * (k + 0.5), tip + 2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawPuddle(
@@ -440,18 +721,21 @@ function drawUpdraft(
   h: number,
   time: number,
   reducedMotion: boolean,
+  snowy = false,
 ): void {
   const sx0 = cam.sx(x0);
   const sx1 = cam.sx(x1);
   const syTop = cam.sy(top + 40);
+  // In the snow it's a column of sparkling snow blowing upward instead.
+  const rgb = snowy ? "190,230,255" : "198,255,138";
   const g = ctx.createLinearGradient(0, syTop, 0, h);
-  g.addColorStop(0, "rgba(198,255,138,0)");
-  g.addColorStop(1, "rgba(198,255,138,0.22)");
+  g.addColorStop(0, `rgba(${rgb},0)`);
+  g.addColorStop(1, `rgba(${rgb},0.22)`);
   ctx.fillStyle = g;
   ctx.fillRect(sx0, syTop, sx1 - sx0, h - syTop);
   // Spores drifting upward: the "this lifts you" tell.
   const span = h - syTop;
-  ctx.fillStyle = PALETTE.spore;
+  ctx.fillStyle = snowy ? SNOW.iceLight : PALETTE.spore;
   for (let i = 0; i < 26; i += 1) {
     const px = sx0 + hash(i * 3 + x0) * (sx1 - sx0);
     const rise = reducedMotion ? hash(i * 7) * span : ((time * 70 + hash(i * 7) * span) % span);
@@ -863,6 +1147,33 @@ export function drawForestDashIcon(ctx: CanvasRenderingContext2D, size: number):
   ctx.translate(50, 36);
   ctx.scale(1.25 / WORLD_SCALE, 1.25 / WORLD_SCALE);
   drawRacer(ctx, 0, 0, "glide", 0, CAST[0]!);
+  ctx.restore();
+}
+
+/**
+ * A course card's picture, drawn from the course itself (v0.57.0), for a
+ * course with no painting. `w` by `h` in canvas pixels, about 1100 world
+ * units across from `fromX`, with a racer jumping at world (`racerX`, `racerY`).
+ */
+export function drawCourseCard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  track: Track,
+  fromX: number,
+  racer: { x: number; y: number; who: Character },
+): void {
+  const zoom = w / (1100 * WORLD_SCALE);
+  const vw = w / zoom;
+  const vh = h / zoom;
+  const cam = new Camera();
+  cam.x = fromX;
+  cam.floor = vh * 0.86;
+  ctx.save();
+  ctx.scale(zoom, zoom);
+  drawSky(ctx, vw, vh, cam, 0.4, true, track.theme ?? "forest");
+  drawCourse(ctx, track, cam, vw, vh, 0.4, new Set(), true);
+  drawRacer(ctx, cam.sx(racer.x), cam.sy(racer.y), "jump", 0, racer.who);
   ctx.restore();
 }
 

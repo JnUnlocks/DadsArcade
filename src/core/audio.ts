@@ -106,6 +106,8 @@ export type SoundName =
   | "dashTrip"
   | "dashAcorn"
   | "dashFinish"
+  | "dashSlide"
+  | "dashBonk"
   // Dad's Prize Drop
   | "dropLetGo"
   | "dropKnock"
@@ -689,6 +691,16 @@ export class AudioEngine {
       case "dashFinish":
         this.arpeggio(t, [392, 523, 659, 784, 1047], 0.08, "triangle", 0.22);
         this.blip(t + 0.42, "sine", 1047, 1047, 0.36, 0.13, 6);
+        break;
+      case "dashSlide":
+        // Onto the ice: a quick rising swish.
+        this.burst(t, 0.22, 2400, 5200, 0.07);
+        this.blip(t, "sine", 660, 990, 0.18, 0.06);
+        break;
+      case "dashBonk":
+        // Bumping the icicles: a glassy tinkle, a little down, not a buzzer.
+        this.arpeggio(t, [1568, 1319, 1175], 0.05, "triangle", 0.12);
+        this.burst(t, 0.05, 3000, 1200, 0.08);
         break;
 
       // ----- Dad's Prize Drop -----

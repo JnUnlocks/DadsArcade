@@ -34,8 +34,21 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.57.0",
+    date: "2026-12-15",
+    title: "Forest Dash: SNOWY PINES, a snowy daily course, and medals",
+    notes: [
+      "FOREST DASH has a fifth course, SNOWY PINES: snow on the ground, pine trees strung with lights, and two new things to learn.",
+      "ICE speeds you up. Run across it and you go faster than you can anywhere else, and a jump off the end of it carries the speed with you.",
+      "ICICLES hang over the path. Run under them or tap to jump and you're fine, but if you're still holding on and gliding, you bump into them and slow down. Here a quick tap beats holding on.",
+      "Snowdrifts slow you down, just like puddles do.",
+      "From tomorrow until the end of February, TODAY'S COURSE is a snowy one too, with ice and icicles mixed in.",
+      "Every course has MEDALS now. BRONZE for finishing in good time, SILVER for beating Pip, and GOLD for a run as clean as the computer's. Your medal is on each course card, and the finish tells you how far off the next one you were.",
+    ],
+  },
+  {
     version: "0.56.0",
-    date: "2026-12-04",
+    date: "2026-12-15",
     title: "Circuit Climb: OUTER SPACE, and your best score in the corner",
     notes: [
       "CIRCUIT CLIMB has a new level, just for Riley: climb past the orbital station to 2,500 and you reach OUTER SPACE. There's a ringed planet, a moon, shooting stars and Earth far below, and JESSIE COIL puts on his space helmet.",

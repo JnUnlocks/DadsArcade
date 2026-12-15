@@ -12,6 +12,7 @@
  */
 
 import { dailyKey, dailySeed, Rng, shortDate } from "../../core/rng.ts";
+import { inSeason, WINTER } from "../../core/seasons.ts";
 import { recordBotRun } from "./rules.ts";
 import { buildTrack, TrackBuilder, type Course, type Track } from "./track.ts";
 
@@ -128,9 +129,57 @@ const PIECES: readonly Piece[] = [
   },
 ];
 
-function arrange(seed: number): Track {
+/**
+ * The winter pieces (v0.57.0), the Snowy Pines' own, added to the pool for
+ * winter days. Like the rest, each brings the ground it needs after it: the
+ * ice leaves room for its extra speed to fade before whatever comes next.
+ */
+const WINTER_PIECES: readonly Piece[] = [
+  {
+    name: "ice",
+    max: 2,
+    opener: true,
+    add: (b, rng) => {
+      b.acorns(4, 20).ice(run(rng, 240, 300)).flat(run(rng, 300, 330));
+    },
+  },
+  {
+    name: "ice hop",
+    max: 2,
+    add: (b, rng) => {
+      const width = rng.pick([150, 160, 170]);
+      b.ice(240).arc(3, width, 50).gap(width).flat(run(rng, 320, 340));
+    },
+  },
+  {
+    name: "icicle log",
+    max: 2,
+    add: (b, rng) => {
+      b.log().flat(170).icicles(170).flat(run(rng, 300, 320));
+    },
+  },
+  {
+    name: "icicle hop",
+    max: 1,
+    add: (b, rng) => {
+      b.arc(3, 120, 50).gap(120).flat(80).icicles(170).flat(run(rng, 300, 320));
+    },
+  },
+];
+
+/** The first day with a snowy course: the day after v0.57.0 shipped, so no day's course changed under anyone. */
+const FIRST_WINTER_DAY = "2026-12-16";
+
+/** Whether the course for a day is a snowy one. */
+export function isWinterDay(date: Date): boolean {
+  return dailyKey(date) >= FIRST_WINTER_DAY && inSeason(WINTER, date);
+}
+
+function arrange(seed: number, winter: boolean): Track {
   const rng = new Rng(seed);
   const b = new TrackBuilder();
+  if (winter) b.track.theme = "snow";
+  const pieces = winter ? [...PIECES, ...WINTER_PIECES] : PIECES;
   b.flat(140).start().flat(420);
   const startX = b.x;
 
@@ -138,7 +187,7 @@ function arrange(seed: number): Track {
   let last = "";
   let placed = 0;
   while (b.x - startX < TARGET_LENGTH) {
-    const choices = PIECES.filter(
+    const choices = pieces.filter(
       (p) =>
         p.name !== last && (used.get(p.name) ?? 0) < p.max && (placed >= 2 || p.opener === true),
     );
@@ -168,9 +217,9 @@ function fair(track: Track): boolean {
  * fair one. `attempts` is MAX_ATTEMPTS when none was, and the course is then
  * the Mossy Floor: a day with a familiar course beats a day with a broken one.
  */
-export function generateDaily(seed: number): { track: Track; attempts: number } {
+export function generateDaily(seed: number, winter = false): { track: Track; attempts: number } {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const track = arrange((Math.imul(seed, 31) + attempt) >>> 0);
+    const track = arrange((Math.imul(seed, 31) + attempt) >>> 0, winter);
     if (fair(track)) return { track, attempts: attempt + 1 };
   }
   return { track: buildTrack(), attempts: MAX_ATTEMPTS };
@@ -182,17 +231,20 @@ const built = new Map<number, Track>();
 export function dailyCourse(date = new Date()): Course {
   const seed = dailySeed(date);
   const key = dailyKey(date);
+  const winter = isWinterDay(date);
   return {
     // "daily-YYYYMMDD": the saved-run keys built from it sort by date, which
     // is how the server finds old days' runs to clear out.
     id: `daily-${key.replace(/-/g, "")}`,
     name: "TODAY'S COURSE",
     short: "TODAY",
-    blurb: `${shortDate(key)}. A new course every day, the same one for everyone.`,
+    blurb: winter
+      ? `${shortDate(key)}. A snowy course every winter day, the same one for everyone.`
+      : `${shortDate(key)}. A new course every day, the same one for everyone.`,
     build: () => {
       let track = built.get(seed);
       if (!track) {
-        track = generateDaily(seed).track;
+        track = generateDaily(seed, winter).track;
         built.set(seed, track);
       }
       // A copy each time: a race must never be handed a track another race
