@@ -90,6 +90,22 @@ export interface GameHost {
    * Saved and applied exactly as the Settings screen does it.
    */
   updateSettings?(patch: Partial<Settings>): void;
+
+  /**
+   * The arcade's AudioContext and its master bus, for a game that schedules
+   * its own sound against the audio clock rather than firing effects at
+   * "now" -- Beat Bolt, whose song is the clock the notes fall on. Call it
+   * from inside a tap: it unlocks audio first. Null where the browser has no
+   * Web Audio. Whatever is connected to `out` follows the arcade's volume
+   * and mute.
+   */
+  audioOutput?(): { ctx: AudioContext; out: AudioNode } | null;
+
+  /**
+   * Start the game again as PLAY AGAIN does, from a button of the game's own
+   * on the results card -- Beat Bolt's PASS & PLAY.
+   */
+  restart?(): void;
 }
 
 /** How a game is being started. */
@@ -151,6 +167,12 @@ export interface RunSummary {
 
   /** Replaces "PLAY AGAIN" on the results card -- Forest Dash's RACE AGAIN. */
   againLabel?: string;
+
+  /**
+   * A button of the game's own, placed right under PLAY AGAIN on the results
+   * card: Beat Bolt's PASS & PLAY. Built when the card is.
+   */
+  extraButton?: () => HTMLElement;
 }
 
 /** Values the shell paints into the HUD each frame. */
@@ -195,6 +217,14 @@ export interface GameInstance {
    * puzzle. The pause button still works regardless. Defaults to true.
    */
   pausesWhenHidden?(): boolean;
+
+  /**
+   * True when the game counts itself back in after a pause, so RESUME skips
+   * the shell's 3-2-1. Beat Bolt does: its count-in is four clicks in time
+   * with the song, and a 3-2-1 on top of that is a second countdown at a
+   * different tempo. The shell still resumes audio inside the RESUME tap.
+   */
+  countsInItself?(): boolean;
 
   /**
    * Release anything the garbage collector won't -- observers, timers,

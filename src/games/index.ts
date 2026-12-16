@@ -29,6 +29,7 @@ import { solitaireModule } from "./solitaire";
 import { reflexRushModule } from "./reflexrush";
 import { factFrenzyModule } from "./factfrenzy";
 import { wordWorkshopModule } from "./wordworkshop";
+import { beatBoltModule } from "./beatbolt";
 
 export const GAMES: GameModule[] = [
   // Ordered on 2026-11-15 by how the arcade is actually played, from the
@@ -44,6 +45,9 @@ export const GAMES: GameModule[] = [
   prizeDropModule,
   // The newest cabinet (2026-11-14), up where it's seen.
   circuitClimbModule,
+  // The arcade's first rhythm game (2026-12-15), in BETA while the family
+  // tries it on their phones, next to the other newest cabinet.
+  beatBoltModule,
   // Brickfall was the second most likely to bring a player back.
   brickfallModule,
   reflexRushModule,

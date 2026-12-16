@@ -34,6 +34,21 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.58.0",
+    date: "2026-12-15",
+    title: "BEAT BOLT: the arcade's first rhythm game",
+    notes: [
+      "NEW CABINET: BEAT BOLT. Four neon lanes on a city rooftop. Tap in a lane when its shape reaches the line, hold the long notes, and on Expert play pairs with both thumbs.",
+      "The first song is ROOFTOP RUSH, a minute of rooftop party music. EASY is taps and a few long notes to hold, NORMAL and EXPERT get faster, and EXPERT adds pairs for both thumbs.",
+      "LONG NOTES have a tail: press and keep holding until it ends. Sparks fly while you hold, a ring shows how much is left, and you get a PERFECT HOLD for seeing it through. In the quiet middle of the song, NORMAL and EXPERT have HOLD & TAP: hold one note down while your other thumb plays the tune.",
+      "Missing a note never stops the song, so everyone gets to the end. Your combo lights up neon signs across the skyline and gets the crowd jumping.",
+      "CROWD ECHO: twice in the song the rooftop lights count out four beats. Watch, then play them back, and the crowd cheers. Do it both times in one song to unlock a gold spark trail.",
+      "PASS & PLAY: after your song, hand the phone over and Player 2 plays exactly the same notes. Both scores show side by side.",
+      "First time on a difficulty, a quick practice shows you how. If notes ever feel early or late, TIMING on the start screen lines the game up with your thumbs.",
+      "It's marked BETA while the family tries it. Tell us how it feels with SEND FEEDBACK on the pause screen.",
+    ],
+  },
+  {
     version: "0.57.0",
     date: "2026-12-15",
     title: "Forest Dash: SNOWY PINES, a snowy daily course, and medals",

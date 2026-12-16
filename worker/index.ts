@@ -88,6 +88,15 @@ const TOP_LEVEL: Readonly<Record<string, number>> = { brickfall: 25, "prize-drop
 const BOARD_MAX: Readonly<Record<string, number>> = { "reflex-rush/thumb-storm": 250 };
 /** Slack so short, early runs aren't judged too harshly. */
 const SCORE_GRACE = 10000;
+/**
+ * Games scored out of a fixed maximum, whatever the run's length or waves:
+ * Beat Bolt scores every song out of 1,000,000, and a song is about a minute,
+ * so the per-second ceiling would refuse a good run. A run has to last at
+ * least `minMs` -- no song is shorter -- and can't top `max`.
+ */
+const FIXED_MAX: Readonly<Record<string, { max: number; minMs: number }>> = {
+  "beat-bolt": { max: 1_000_000, minMs: 30_000 },
+};
 
 /** Submissions allowed per device in the rate-limit window. */
 const RATE_LIMIT_MAX = 5;
@@ -1517,6 +1526,12 @@ function validate(body: unknown): ScoreSubmission | { error: string } {
   // a stuck tab rather than a run.
   if (durationMs < 3000 || durationMs > 6 * 60 * 60 * 1000) {
     return { error: "duration_out_of_range" };
+  }
+
+  const fixed = FIXED_MAX[gameId];
+  if (fixed) {
+    if (score > fixed.max || durationMs < fixed.minMs) return { error: "implausible_score" };
+    return { gameId, initials, deviceId, score, wave, durationMs, boardId };
   }
 
   const top = TOP_LEVEL[gameId];

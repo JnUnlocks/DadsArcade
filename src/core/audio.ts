@@ -250,7 +250,10 @@ export class AudioEngine {
       this.master.connect(this.ctx.destination);
       this.noise = this.buildNoiseBuffer(this.ctx);
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // "interrupted" is iOS after a phone call or Siri: it needs a gesture's
+    // resume() just as "suspended" does.
+    const state = this.ctx.state as string;
+    if (state === "suspended" || state === "interrupted") void this.ctx.resume();
 
     // A game may have asked for music before the first gesture unlocked
     // audio; start it now that there is somewhere to play it.
@@ -258,6 +261,15 @@ export class AudioEngine {
     if (this.pendingTrack && !this._muted && !this._musicMuted) {
       this.music.play(this.pendingTrack);
     }
+  }
+
+  /**
+   * The context and master bus, for a game that schedules its own audio
+   * (GameHost.audioOutput). Unlocks first, so call it from inside a tap.
+   */
+  output(): { ctx: AudioContext; out: AudioNode } | null {
+    this.unlock();
+    return this.ctx && this.master ? { ctx: this.ctx, out: this.master } : null;
   }
 
   // ----- Music -----
@@ -305,7 +317,8 @@ export class AudioEngine {
   }
 
   resume(): void {
-    if (this.ctx?.state === "suspended") void this.ctx.resume();
+    const state = this.ctx?.state as string | undefined;
+    if (state === "suspended" || state === "interrupted") void this.ctx?.resume();
     if (this.pendingTrack && !this._muted && !this._musicMuted) {
       this.music.play(this.pendingTrack);
     }

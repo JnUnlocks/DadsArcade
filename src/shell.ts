@@ -193,6 +193,14 @@ export class Shell implements GameHost {
     this.showMenu();
   }
 
+  audioOutput(): { ctx: AudioContext; out: AudioNode } | null {
+    return this.audio.output();
+  }
+
+  restart(): void {
+    if (this.module) this.startGame(this.module, true);
+  }
+
   gameOver(summary: RunSummary): void {
     if (this.screen === "gameover") return;
     this.screen = "gameover";
@@ -827,6 +835,17 @@ export class Shell implements GameHost {
     const extra = this.instance?.extraControls?.();
     if (extra) this.ui.append(extra);
 
+    // A game that counts itself back in (Beat Bolt, in time with its song)
+    // goes straight back; audio is resumed here, inside the tap.
+    if (this.instance?.countsInItself?.()) {
+      this.audio.resume();
+      this.screen = "playing";
+      this.input.reset();
+      this.instance.onResume?.();
+      this.loop.resume();
+      return;
+    }
+
     const overlay = el("div", "countdown");
     const label = el("span", "", "3");
     overlay.append(label);
@@ -959,6 +978,8 @@ export class Shell implements GameHost {
     // PLAY AGAIN goes straight back in, so a game with a title card worth
     // returning to names a second button that opens it.
     const afterAgain: HTMLElement[] = [];
+    const own = summary.extraButton?.();
+    if (own) afterAgain.push(own);
     if (summary.changeLabel) {
       const change = el("button", "btn", summary.changeLabel);
       change.addEventListener("click", () => {
