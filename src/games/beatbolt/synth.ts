@@ -1,7 +1,8 @@
 /**
- * The band. Plays song.ts into an array of samples once, so ROOFTOP RUSH
+ * The band. Plays a song's score into an array of samples once, so it
  * becomes an ordinary AudioBuffer that the game plays back like a recording
- * -- sample-accurate, and never retriggered by a tap.
+ * -- sample-accurate, and never retriggered by a tap. ROOFTOP RUSH's
+ * arrangement is here; the other songs bring theirs (tracks/).
  *
  * It is written as plain arithmetic rather than a Web Audio graph. The first
  * version scheduled ~2,000 oscillator and filter nodes on an
@@ -14,6 +15,7 @@
  * click, the soft tick a tap makes, and the crowd's cheer after an echo.
  */
 
+import { timing, type SongScore } from "./score.ts";
 import {
   barMelody,
   barStart,
@@ -25,12 +27,48 @@ import {
   EIGHTH_MS,
   FINAL_CHORD_MS,
   sectionOf,
-  SONG_MS,
 } from "./song.ts";
 
 /** Low enough to keep a 68 s buffer small, high enough for the hats. */
 export const RATE = 32000;
 const TAU = Math.PI * 2;
+
+/**
+ * Single-cycle waveforms, built once from their harmonics and read with
+ * linear interpolation: a piano note is two table reads a sample rather than
+ * a dozen sines. Harmonics stop low enough that the top of any tune here
+ * stays under the 16 kHz the render rate allows.
+ */
+const TABLE_SIZE = 2048;
+
+function waveTable(amps: readonly number[]): Float32Array {
+  const t = new Float32Array(TABLE_SIZE + 1);
+  let peak = 0;
+  for (let i = 0; i <= TABLE_SIZE; i++) {
+    let v = 0;
+    amps.forEach((a, k) => {
+      v += a * Math.sin((TAU * (k + 1) * i) / TABLE_SIZE);
+    });
+    t[i] = v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  for (let i = 0; i <= TABLE_SIZE; i++) t[i]! /= peak;
+  return t;
+}
+
+const SINE = waveTable([1]);
+const PIANO_BRIGHT = waveTable([1, 0.55, 0.32, 0.22, 0.14, 0.1, 0.07, 0.05, 0.035, 0.025]);
+const PIANO_SOFT = waveTable([1, 0.25, 0.06, 0.02]);
+const FLUTE = waveTable([1, 0.18, 0.08, 0.03]);
+const TUBA = waveTable([1, 0.6, 0.35, 0.2, 0.1, 0.05]);
+
+/** Read a table at phase p (0-1). */
+function look(tab: Float32Array, p: number): number {
+  const x = p * TABLE_SIZE;
+  const i = x | 0;
+  const a = tab[i]!;
+  return a + (tab[i + 1]! - a) * (x - i);
+}
 
 function midiHz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
@@ -121,7 +159,7 @@ class Biquad {
 }
 
 /** The instruments, each writing straight into the mix. Times in seconds. */
-class Band {
+export class Band {
   readonly dry: Float32Array;
   /** What goes to the echo. */
   readonly send: Float32Array;
@@ -134,7 +172,7 @@ class Band {
     this.rate = rate;
   }
 
-  private noise(): number {
+  noise(): number {
     this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff;
     return (this.seed / 0x7fffffff) * 2 - 1;
   }
@@ -156,7 +194,7 @@ class Band {
     }
   }
 
-  private noiseHit(t: number, filter: Biquad, peak: number, decay: number, shape?: (tt: number) => number): void {
+  noiseHit(t: number, filter: Biquad, peak: number, decay: number, shape?: (tt: number) => number): void {
     const [a, b] = this.span(t, decay + 0.02);
     for (let i = a; i < b; i++) {
       const tt = (i - a) / this.rate;
@@ -229,9 +267,9 @@ class Band {
     }
   }
 
-  pad(t: number, chord: readonly number[], dur: number, peak = 0.03): void {
+  pad(t: number, chord: readonly number[], dur: number, peak = 0.03, attack = 0.22, cutoff = 1100): void {
     const [a, b] = this.span(t, dur + 0.3);
-    const lp = new Biquad("lowpass", 1100, 0.707, this.rate);
+    const lp = new Biquad("lowpass", cutoff, 0.707, this.rate);
     const dts: number[] = [];
     for (const midi of chord) for (const cents of [-8, 8]) dts.push((midiHz(midi) * 2 ** (cents / 1200)) / this.rate);
     const phases = dts.map((_, k) => (k * 0.37) % 1);
@@ -244,7 +282,7 @@ class Band {
         phases[k] = p;
         s += saw(p, dt);
       }
-      this.dry[i]! += lp.run(s) * peak * env(tt, 0.22, Math.max(0, dur - 0.5), 0.3);
+      this.dry[i]! += lp.run(s) * peak * env(tt, attack, Math.max(0, dur - attack - 0.28), 0.3);
     }
   }
 
@@ -278,15 +316,148 @@ class Band {
     }
   }
 
-  /** The dotted-eighth echo, darkening each time round, then a soft limiter. */
-  finish(): Float32Array {
+  /**
+   * A piano: bright for the first moment of the strike, mellowing as it
+   * rings, lower notes ringing longer. `honky` detunes two strings apart by
+   * that many cents, for the old upright of a ragtime parlour.
+   */
+  piano(t: number, midi: number, dur: number, peak = 0.12, honky = 0, send = 0.12): void {
+    const ring = Math.min(1.8, Math.max(0.35, 1.3 - (midi - 60) * 0.025));
+    const [a, b] = this.span(t, Math.min(dur, ring * 2.5) + 0.12);
+    const f = midiHz(midi);
+    const dts = honky > 0 ? [-honky, honky].map((c) => (f * 2 ** (c / 1200)) / this.rate) : [f / this.rate];
+    const phases = dts.map((_, k) => k * 0.25);
+    const gain = peak / dts.length;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      const bright = Math.exp(-tt / (ring * 0.22));
+      let s = 0;
+      for (let k = 0; k < dts.length; k++) {
+        const p = (phases[k]! + dts[k]!) % 1;
+        phases[k] = p;
+        const soft = look(PIANO_SOFT, p);
+        s += soft + bright * (look(PIANO_BRIGHT, p) - soft);
+      }
+      const e = (tt < 0.003 ? tt / 0.003 : 1) * Math.exp(-tt / ring) * (tt > dur ? Math.exp(-(tt - dur) / 0.06) : 1);
+      const v = s * gain * e;
+      this.dry[i]! += v;
+      this.send[i]! += v * send;
+    }
+  }
+
+  /** A celesta: a pure bell with a quick shimmer two octaves up. */
+  bell(t: number, midi: number, peak = 0.05): void {
+    const [a, b] = this.span(t, 1.3);
+    const dt = midiHz(midi) / this.rate;
+    let p1 = 0;
+    let p2 = 0;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      p1 = (p1 + dt) % 1;
+      p2 = (p2 + dt * 4) % 1;
+      const v = (look(SINE, p1) * Math.exp(-tt / 0.45) + 0.3 * look(SINE, p2) * Math.exp(-tt / 0.06)) * peak * (tt < 0.002 ? tt / 0.002 : 1);
+      this.dry[i]! += v;
+      this.send[i]! += v * 0.5;
+    }
+  }
+
+  /** A flute: breathy at the start, then a voice that sings with a slow vibrato. */
+  flute(t: number, midi: number, dur: number, peak = 0.11): void {
+    const [a, b] = this.span(t, dur + 0.12);
+    const f = midiHz(midi);
+    const lp = new Biquad("bandpass", f * 2, 1.2, this.rate);
+    let p = 0;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      const depth = dur > 0.4 ? 14 * Math.min(1, Math.max(0, tt - 0.15) / 0.3) : 0;
+      const dt = (f * 2 ** ((depth * Math.sin(TAU * 5 * tt)) / 1200)) / this.rate;
+      p = (p + dt) % 1;
+      const breath = lp.run(this.noise()) * 0.5 * Math.exp(-tt / 0.05);
+      const v = (look(FLUTE, p) + breath) * peak * env(tt, 0.045, Math.max(0, dur - 0.06), 0.1);
+      this.dry[i]! += v;
+      this.send[i]! += v * 0.35;
+    }
+  }
+
+  /** A brass voice: two saws, the filter opening as the note speaks. */
+  brass(t: number, midi: number, dur: number, peak = 0.1, send = 0.18): void {
+    const [a, b] = this.span(t, dur + 0.1);
+    const f = midiHz(midi);
+    const lp = new Biquad("lowpass", f * 2, 0.9, this.rate);
+    let p1 = 0;
+    let p2 = 0.4;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      if ((i - a) % 32 === 0) {
+        const open = tt < 0.05 ? tt / 0.05 : 0.6 + 0.4 * Math.exp(-(tt - 0.05) / 0.15);
+        lp.set("lowpass", f * (1.4 + 5 * open), 0.9, this.rate);
+      }
+      const depth = dur > 0.35 ? 9 * Math.min(1, Math.max(0, tt - 0.2) / 0.25) : 0;
+      const bend = 2 ** ((depth * Math.sin(TAU * 5.5 * tt)) / 1200);
+      const dt1 = (f * bend * 2 ** (-5 / 1200)) / this.rate;
+      const dt2 = (f * bend * 2 ** (5 / 1200)) / this.rate;
+      p1 = (p1 + dt1) % 1;
+      p2 = (p2 + dt2) % 1;
+      const v = lp.run(saw(p1, dt1) + saw(p2, dt2)) * peak * env(tt, 0.025, Math.max(0, dur - 0.05), 0.07);
+      this.dry[i]! += v;
+      this.send[i]! += v * send;
+    }
+  }
+
+  /** A tuba: round and low, for the oom of an oom-pah. */
+  tuba(t: number, midi: number, dur: number, peak = 0.3): void {
+    const [a, b] = this.span(t, dur + 0.08);
+    const dt = midiHz(midi) / this.rate;
+    const lp = new Biquad("lowpass", 650, 0.8, this.rate);
+    let p = 0;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      p = (p + dt) % 1;
+      const swell = tt < 0.02 ? tt / 0.02 : 0.75 + 0.25 * Math.exp(-(tt - 0.02) / 0.08);
+      this.dry[i]! += lp.run(look(TUBA, p)) * peak * swell * env(tt, 0.001, Math.max(0, dur - 0.04), 0.06);
+    }
+  }
+
+  /** A soft round bass for the ballad: almost a sine. */
+  softBass(t: number, midi: number, dur: number, peak = 0.32): void {
+    const [a, b] = this.span(t, dur + 0.1);
+    const dt = midiHz(midi) / this.rate;
+    let p = 0;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      p = (p + dt) % 1;
+      this.dry[i]! += look(FLUTE, p) * peak * env(tt, 0.01, Math.max(0, dur - 0.08), 0.1);
+    }
+  }
+
+  /** A timpani stroke: a drum that has a note. */
+  timpani(t: number, midi: number, peak = 0.35): void {
+    const [a, b] = this.span(t, 1.1);
+    const f = midiHz(midi);
+    const lp = new Biquad("lowpass", 900, 0.7, this.rate);
+    let p = 0;
+    for (let i = a; i < b; i++) {
+      const tt = (i - a) / this.rate;
+      p = (p + (f * (1 + 0.06 * Math.exp(-tt / 0.04))) / this.rate) % 1;
+      const thud = lp.run(this.noise()) * Math.exp(-tt / 0.03) * 0.8;
+      this.dry[i]! += (look(SINE, p) + 0.3 * look(SINE, (p * 1.5) % 1) + thud) * peak * env(tt, 0.002, 0, 0.9);
+    }
+  }
+
+  /** A brush swept across a snare: the shuffle under a ballad or a rag. */
+  brush(t: number, amount = 1): void {
+    this.noiseHit(t, new Biquad("bandpass", 3800, 0.6, this.rate), 0.16 * amount, 0.09);
+  }
+
+  /** The echo, darkening each time round, then a soft limiter. */
+  finish(delayMs = EIGHTH_MS * 1.5, feedback = 0.28): Float32Array {
     const out = this.dry;
-    const d = Math.round(((EIGHTH_MS * 1.5) / 1000) * this.rate);
+    const d = Math.round((delayMs / 1000) * this.rate);
     const wet = new Float32Array(out.length);
     const k = 1 - Math.exp((-TAU * 2400) / this.rate);
     let lp = 0;
     for (let i = 0; i < out.length; i++) {
-      const v = i >= d ? this.send[i - d]! + 0.28 * wet[i - d]! : 0;
+      const v = i >= d ? this.send[i - d]! + feedback * wet[i - d]! : 0;
       lp += k * (v - lp);
       wet[i] = lp;
       out[i]! += lp;
@@ -305,8 +476,19 @@ class Band {
   }
 }
 
-/** The song as a list of jobs, one or more per bar, in time order. */
-function arrange(band: Band): (() => void)[] {
+/**
+ * How a song is played: a list of jobs, one or more per bar, in time order,
+ * each writing its bar into the band. Rendering runs them a few at a time so
+ * the page keeps drawing.
+ */
+export interface Arrangement {
+  jobs(band: Band, score: SongScore): (() => void)[];
+  /** The echo's delay and feedback; ROOFTOP RUSH's dotted eighth by default. */
+  echo?: (score: SongScore) => { delayMs: number; feedback: number };
+}
+
+/** ROOFTOP RUSH's arrangement. */
+function arrangeRooftop(band: Band): (() => void)[] {
   const jobs: (() => void)[] = [];
   const eighth = EIGHTH_MS / 1000;
   for (let bar = 0; bar < BARS; bar++) {
@@ -371,25 +553,32 @@ function arrange(band: Band): (() => void)[] {
   return jobs;
 }
 
+export const ROOFTOP_ARRANGEMENT: Arrangement = { jobs: (band) => arrangeRooftop(band) };
+
+function finishBand(band: Band, score: SongScore, arrangement: Arrangement): Float32Array {
+  const echo = arrangement.echo?.(score);
+  return echo ? band.finish(echo.delayMs, echo.feedback) : band.finish();
+}
+
 /** The whole song as samples, in one go. For the tests. */
-export function renderSamples(rate = RATE): Float32Array {
-  const band = new Band(Math.ceil((SONG_MS / 1000) * rate), rate);
-  for (const job of arrange(band)) job();
-  return band.finish();
+export function renderSamples(score: SongScore, arrangement: Arrangement, rate = RATE): Float32Array {
+  const band = new Band(Math.ceil((timing(score).songMs / 1000) * rate), rate);
+  for (const job of arrangement.jobs(band, score)) job();
+  return finishBand(band, score, arrangement);
 }
 
 /** The same, a few bars at a time, so the page keeps drawing while it works. */
-async function renderSamplesGently(rate: number): Promise<Float32Array> {
-  const band = new Band(Math.ceil((SONG_MS / 1000) * rate), rate);
+async function renderSamplesGently(score: SongScore, arrangement: Arrangement, rate: number): Promise<Float32Array> {
+  const band = new Band(Math.ceil((timing(score).songMs / 1000) * rate), rate);
   let since = performance.now();
-  for (const job of arrange(band)) {
+  for (const job of arrangement.jobs(band, score)) {
     job();
     if (performance.now() - since > 24) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       since = performance.now();
     }
   }
-  return band.finish();
+  return finishBand(band, score, arrangement);
 }
 
 type OfflineCtor = new (channels: number, length: number, rate: number) => OfflineAudioContext;
@@ -410,19 +599,23 @@ function toBuffer(data: Float32Array, rate: number): AudioBuffer {
   }
 }
 
-let cached: Promise<AudioBuffer> | null = null;
+const rendered = new Map<string, Promise<AudioBuffer>>();
+/** Renders run one at a time, so picking a song doesn't double the work. */
+let queue: Promise<unknown> = Promise.resolve();
 
-/** ROOFTOP RUSH as a buffer. Made on first call and kept; a failure can be retried. */
-export function rooftopRush(): Promise<AudioBuffer> {
-  if (!cached) {
-    cached = renderSamplesGently(RATE)
-      .then((data) => toBuffer(data, RATE))
-      .catch((err: unknown) => {
-        cached = null;
-        throw err;
-      });
+/** A song as a buffer. Made on first call and kept; a failure can be retried. */
+export function renderSong(score: SongScore, arrangement: Arrangement): Promise<AudioBuffer> {
+  let p = rendered.get(score.id);
+  if (!p) {
+    p = queue
+      .catch(() => undefined)
+      .then(() => renderSamplesGently(score, arrangement, RATE))
+      .then((data) => toBuffer(data, RATE));
+    queue = p;
+    p.catch(() => rendered.delete(score.id));
+    rendered.set(score.id, p);
   }
-  return cached;
+  return p;
 }
 
 // ----- Live sounds, on the real context -----

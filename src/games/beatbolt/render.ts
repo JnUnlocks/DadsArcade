@@ -119,10 +119,20 @@ function rng(seed: number): () => number {
 let backdrop: { key: string; canvas: HTMLCanvasElement } | null = null;
 
 /** Sky, sun, skyline, railing and floor: painted once per screen size. */
-export function drawBackdrop(ctx: CanvasRenderingContext2D, L: Layout, hc: boolean): void {
+/** A song's sky: four stops from the top down to the horizon, and the sun's two. */
+export interface Sky {
+  sky: readonly [string, string, string, string];
+  sun: readonly [string, string];
+}
+
+const DEFAULT_SKY: Sky = { sky: ["#0d0626", "#2a0c55", "#7a1d78", "#e2477e"], sun: ["#ffd36b", "#ff4f8b"] };
+
+export function drawBackdrop(ctx: CanvasRenderingContext2D, L: Layout, hc: boolean, theme: Sky = DEFAULT_SKY): void {
   const m = ctx.getTransform();
   const px = Math.min(2, Math.max(1, Math.hypot(m.a, m.b)));
-  const key = [L.left, L.top, L.right, L.bottom, L.horizon, px, hc].map((v) => (typeof v === "number" ? v.toFixed(1) : v)).join(",");
+  const key = [L.left, L.top, L.right, L.bottom, L.horizon, px, hc, theme.sky.join(""), theme.sun.join("")]
+    .map((v) => (typeof v === "number" ? v.toFixed(1) : v))
+    .join(",");
   if (!backdrop || backdrop.key !== key) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil((L.right - L.left) * px);
@@ -130,21 +140,21 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, L: Layout, hc: boole
     const c = canvas.getContext("2d");
     if (c) {
       c.setTransform(px, 0, 0, px, -L.left * px, -L.top * px);
-      paintRooftop(c, L, hc);
+      paintRooftop(c, L, hc, theme);
     }
     backdrop = { key, canvas };
   }
   ctx.drawImage(backdrop.canvas, L.left, L.top, L.right - L.left, L.bottom - L.top);
 }
 
-function paintRooftop(c: CanvasRenderingContext2D, L: Layout, hc: boolean): void {
+function paintRooftop(c: CanvasRenderingContext2D, L: Layout, hc: boolean, theme: Sky): void {
   const H = L.horizon;
   const W = L.right - L.left;
   const sky = c.createLinearGradient(0, L.top, 0, H);
-  sky.addColorStop(0, "#0d0626");
-  sky.addColorStop(0.45, "#2a0c55");
-  sky.addColorStop(0.78, "#7a1d78");
-  sky.addColorStop(1, "#e2477e");
+  sky.addColorStop(0, theme.sky[0]);
+  sky.addColorStop(0.45, theme.sky[1]);
+  sky.addColorStop(0.78, theme.sky[2]);
+  sky.addColorStop(1, theme.sky[3]);
   c.fillStyle = sky;
   c.fillRect(L.left, L.top, W, H - L.top);
 
@@ -162,15 +172,15 @@ function paintRooftop(c: CanvasRenderingContext2D, L: Layout, hc: boolean): void
   const sunX = L.w * 0.5;
   const sunR = 34;
   const sun = c.createLinearGradient(0, H - sunR, 0, H);
-  sun.addColorStop(0, "#ffd36b");
-  sun.addColorStop(1, "#ff4f8b");
+  sun.addColorStop(0, theme.sun[0]);
+  sun.addColorStop(1, theme.sun[1]);
   c.save();
   c.beginPath();
   c.arc(sunX, H - 6, sunR, Math.PI, 0);
   c.clip();
   c.fillStyle = sun;
   c.fillRect(sunX - sunR, H - sunR - 6, sunR * 2, sunR);
-  c.fillStyle = "#7a1d78";
+  c.fillStyle = theme.sky[2];
   for (let k = 0; k < 4; k++) c.fillRect(sunX - sunR, H - 18 + k * 4, sunR * 2, 1 + k * 0.6);
   c.restore();
 

@@ -110,6 +110,110 @@
   color: #5ef3ff;
 }
 
+/* The song picker: arrows either side of the song's name. */
+.bb-picker {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 4px;
+}
+
+.bb-picker__arrow {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid rgba(94, 243, 255, 0.45);
+  background: rgba(94, 243, 255, 0.08);
+  color: #5ef3ff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.bb-picker__arrow:active {
+  transform: scale(0.94);
+}
+
+.bb-picker__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bb-picker__about {
+  margin: 0;
+  text-align: center;
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--dim);
+}
+
+.bb-picker__credit {
+  margin: 0;
+  text-align: center;
+  font-size: calc(10px * var(--ui-scale));
+  font-style: italic;
+  color: rgba(142, 163, 200, 0.75);
+}
+
+.bb-picker__dots {
+  margin: 0;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: #ffc93a;
+}
+
+/* Today's challenge: a ticket of its own above the song picker. */
+.bb-daily {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px dashed #ffc93a;
+  background: linear-gradient(90deg, rgba(255, 201, 58, 0.16), rgba(255, 79, 200, 0.16));
+  color: var(--ink);
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+}
+
+.bb-daily:active {
+  transform: scale(0.98);
+}
+
+.bb-daily__kicker {
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffc93a;
+}
+
+.bb-daily__song {
+  font-size: calc(14px * var(--ui-scale));
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+}
+
+.bb-daily__what,
+.bb-daily__best {
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--dim);
+}
+
+.bb-daily__best {
+  color: #ffd6f2;
+}
+
+.screen p.bb-daily-line {
+  color: #ffc93a;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
 .bb-pills {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -427,6 +531,29 @@
 @media (prefers-reduced-motion: reduce) {
   .bb-tie .bb-badge {
     animation: none;
+  }
+}
+
+/* Shorter phones: a smaller logo leaves the panel room for the daily card. */
+@media (max-height: 760px) {
+  .bb-title__logo {
+    width: min(60vw, 240px);
+  }
+}
+
+/* Small phones: a small logo and no tagline, so PLAY stays in reach. */
+@media (max-height: 640px) {
+  .bb-title {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 56px);
+  }
+  .bb-title__logo {
+    width: min(44vw, 170px);
+  }
+  .bb-title__tag {
+    display: none;
+  }
+  .bb-daily__what {
+    display: none;
   }
 }
 

@@ -19,6 +19,10 @@ export interface StorageLike {
 
 export interface BeatBoltSave {
   difficulty: Difficulty;
+  /** The song last picked on the title card. */
+  songId: string;
+  /** Today's Daily Challenge best, on this phone. A new day starts it over. */
+  daily: { key: string; best: number } | null;
   /** Personal bests by bestKey(). */
   bests: Record<string, number>;
   /** Calibrated tap offset in ms: positive means taps land late. */
@@ -38,6 +42,8 @@ export const OFFSET_LIMIT_MS = 250;
 export function defaultSave(): BeatBoltSave {
   return {
     difficulty: "easy",
+    songId: "rooftop-rush",
+    daily: null,
     bests: {},
     offsetMs: 0,
     songVolume: 0.9,
@@ -79,8 +85,14 @@ export function loadSave(store: StorageLike | null = storage()): BeatBoltSave {
     }
   }
   const taught = (r.taught ?? {}) as Partial<BeatBoltSave["taught"]>;
+  const daily = r.daily as Partial<NonNullable<BeatBoltSave["daily"]>> | null | undefined;
   return {
     difficulty: DIFFICULTIES.includes(r.difficulty as Difficulty) ? (r.difficulty as Difficulty) : base.difficulty,
+    songId: typeof r.songId === "string" && /^[a-z0-9-]{1,40}$/.test(r.songId) ? r.songId : base.songId,
+    daily:
+      daily && typeof daily.key === "string" && typeof daily.best === "number" && Number.isFinite(daily.best)
+        ? { key: daily.key, best: Math.max(0, Math.round(daily.best)) }
+        : null,
     bests,
     offsetMs: Math.round(clamp(r.offsetMs, -OFFSET_LIMIT_MS, OFFSET_LIMIT_MS, 0)),
     songVolume: clamp(r.songVolume, 0, 1, base.songVolume),
@@ -136,6 +148,19 @@ export function adoptGuestBests(save: BeatBoltSave, profile: string): boolean {
     save.bests[mine + k.slice("guest|".length)] = save.bests[k]!;
     delete save.bests[k];
   }
+  return true;
+}
+
+/** Today's daily best so far, or undefined: yesterday's doesn't count today. */
+export function dailyBest(save: BeatBoltSave, key: string): number | undefined {
+  return save.daily && save.daily.key === key ? save.daily.best : undefined;
+}
+
+/** Record a daily run. True when it beats today's best (or is today's first). */
+export function recordDaily(save: BeatBoltSave, key: string, score: number): boolean {
+  const before = dailyBest(save, key);
+  if (before !== undefined && score <= before) return false;
+  save.daily = { key, best: score };
   return true;
 }
 

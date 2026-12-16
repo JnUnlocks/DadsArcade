@@ -1,11 +1,6 @@
 /**
- * ROOFTOP RUSH -- Beat Bolt's first song, written as data.
- *
- * The arcade has no audio files (see README), so the song is a score rather
- * than a recording: synth.ts plays it into an OfflineAudioContext once, and
- * the result is an ordinary AudioBuffer that is then played back like a
- * recording. The charts in chart.ts are cut from this same score, which is
- * what keeps every note on the screen on a note you can hear.
+ * ROOFTOP RUSH -- Beat Bolt's first song, written as data (see score.ts for
+ * how a song is written down, and tracks/ for the others).
  *
  * 120 BPM, so a beat is 500 ms and a bar 2000 ms. The file opens with two
  * seconds of silence for the count-in clicks, the music starts at 2.000 s,
@@ -13,6 +8,10 @@
  *
  * Nothing in here touches Web Audio, so the tests can read it.
  */
+
+import type { DrumBar, EchoWindow, GridNote, MelodyNote, Section, SongScore } from "./score.ts";
+
+export type { DrumBar, EchoWindow, GridNote, MelodyNote, Section };
 
 export const BPM = 120;
 export const BEAT_MS = 60_000 / BPM;
@@ -24,21 +23,6 @@ export const BARS = 32;
 /** The last chord's downbeat. */
 export const FINAL_CHORD_MS = MUSIC_START_MS + BARS * BAR_MS;
 export const SONG_MS = FINAL_CHORD_MS + 2000;
-
-/** A note on the bar's eighth-note grid: [eighth 0-7, MIDI pitch, length in eighths]. */
-export type GridNote = readonly [number, number, number];
-
-/** A melody note in absolute time. */
-export interface MelodyNote {
-  ms: number;
-  midi: number;
-  lenMs: number;
-  bar: number;
-  /** Position in the bar, 0-7. */
-  eighth: number;
-}
-
-export type Section = "intro" | "verse" | "call" | "response" | "chorus" | "breakdown" | "build";
 
 /** The four chords, one a bar, round and round: Am F C G. */
 export const CHORDS: readonly (readonly number[])[] = [
@@ -141,17 +125,6 @@ export function melody(): MelodyNote[] {
   return out;
 }
 
-/** Drum hits in a bar, as eighth positions. */
-export interface DrumBar {
-  kick: readonly number[];
-  snare: readonly number[];
-  clap: readonly number[];
-  hat: readonly number[];
-  openHat: readonly number[];
-  /** Sixteenth-note snare roll positions (0-15), for the bar before a drop. */
-  roll: readonly number[];
-}
-
 export function drumBar(bar: number): DrumBar {
   const none: number[] = [];
   const eighths = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -180,14 +153,23 @@ export function drumBar(bar: number): DrumBar {
   }
 }
 
-/** The Crowd Echo moments: a bar to watch, then the bar to play back. */
-export interface EchoWindow {
-  previewMs: number;
-  responseMs: number;
-  lengthMs: number;
-}
-
 export const ECHOES: readonly EchoWindow[] = [
   { previewMs: barStart(8), responseMs: barStart(9), lengthMs: BAR_MS },
   { previewMs: barStart(24), responseMs: barStart(25), lengthMs: BAR_MS },
 ];
+
+export const ROOFTOP_RUSH: SongScore = {
+  id: "rooftop-rush",
+  title: "Rooftop Rush",
+  style: "Synth-pop",
+  credit: "Beat Bolt original",
+  bpm: BPM,
+  bars: BARS,
+  melody: barMelody,
+  section: sectionOf,
+  drums: drumBar,
+  chord: (bar) => ({ notes: CHORDS[chordOf(bar)]!, root: CHORD_ROOTS[chordOf(bar)]! }),
+  echoBars: [8, 24],
+  finalMidi: 84,
+  heads: { easy: 64, normal: 120, expert: 170 },
+};

@@ -34,6 +34,20 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.59.0",
+    date: "2026-12-15",
+    title: "BEAT BOLT: three new songs and a Daily Challenge",
+    notes: [
+      "Beat Bolt has four songs now. Pick one with the arrows on the start screen: each has its own sky over the rooftop.",
+      "WISHING STAR is a brand-new storybook song: a music box, a flute, a big chorus, and a key change for the finale.",
+      "WHEN THE SAINTS is the New Orleans brass-band classic, with trumpet, trombone and tuba. It's full of long notes to hold.",
+      "THE ENTERTAINER is Scott Joplin's famous 1902 ragtime tune on an old piano, quick and bouncy.",
+      "DAILY CHALLENGE: one song and one twist each day, the same for everyone, on Normal. MIRROR flips the lanes, TURBO makes the notes fall faster, and LANE SWAP mixes them up. Play as often as you like: your best counts on TODAY's high scores.",
+      "On the Daily Challenge, PASS & PLAY gives Player 2 the same song with the same twist.",
+      "Your Rooftop Rush scores are all still there.",
+    ],
+  },
+  {
     version: "0.58.0",
     date: "2026-12-15",
     title: "BEAT BOLT: the arcade's first rhythm game",

@@ -98,6 +98,14 @@ const FIXED_MAX: Readonly<Record<string, { max: number; minMs: number }>> = {
   "beat-bolt": { max: 1_000_000, minMs: 30_000 },
 };
 
+/**
+ * Games whose daily runs stay on the day's own board and are not folded into
+ * the main one. Beat Bolt's main board is its Easy board; its daily is
+ * played on Normal with a twist, so folding it in would put Normal runs on
+ * the Easy board.
+ */
+const DAILY_APART: ReadonlySet<string> = new Set(["beat-bolt"]);
+
 /** Submissions allowed per device in the rate-limit window. */
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -311,7 +319,9 @@ async function mainBoard(
 ): Promise<unknown[]> {
   // 'daily.' is the first string after every 'daily-…', so the pair is a
   // range an index can walk, where LIKE 'daily-%' would not be.
-  const boards = `(board_id = 'global' OR (board_id >= 'daily-' AND board_id < 'daily.'))`;
+  const boards = DAILY_APART.has(gameId)
+    ? `(board_id = 'global')`
+    : `(board_id = 'global' OR (board_id >= 'daily-' AND board_id < 'daily.'))`;
   const { results } =
     since === 0
       ? await env.DB.prepare(

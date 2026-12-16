@@ -12,19 +12,8 @@
  * keeps the most musical ones that fit its rules, to an exact count.
  */
 
-import {
-  barMelody,
-  barStart,
-  BARS,
-  drumBar,
-  ECHOES,
-  EIGHTH_MS,
-  FINAL_CHORD_MS,
-  melody,
-  sectionOf,
-  SONG_MS,
-  type EchoWindow,
-} from "./song.ts";
+import { barStart, melodyOf, timing, type EchoWindow, type SongScore } from "./score.ts";
+import { ROOFTOP_RUSH } from "./song.ts";
 
 export type Difficulty = "easy" | "normal" | "expert";
 export const DIFFICULTIES: readonly Difficulty[] = ["easy", "normal", "expert"];
@@ -32,8 +21,8 @@ export const DIFFICULTIES: readonly Difficulty[] = ["easy", "normal", "expert"];
 /** [ms from the start of the audio, lane 0-3, hold length in ms (0 for a tap)]. */
 export type ChartNote = readonly [number, number, number];
 
-/** How many note heads each chart has. A pair is two heads. */
-export const HEAD_COUNTS: Readonly<Record<Difficulty, number>> = { easy: 64, normal: 120, expert: 170 };
+/** How many note heads ROOFTOP RUSH's charts have. A pair is two heads. Every song sets its own. */
+export const HEAD_COUNTS: Readonly<Record<Difficulty, number>> = ROOFTOP_RUSH.heads;
 
 /** How long a note takes to fall from the top of the stage to the line. */
 export const TRAVEL_MS: Readonly<Record<Difficulty, number>> = { easy: 1800, normal: 1450, expert: 1150 };
@@ -67,11 +56,13 @@ interface Candidate {
   prio: number;
   /** A deterministic shuffle among equals, so picks spread over the song. */
   spread: number;
+  /** In a Crowd Echo bar, where every beat of the phrase is wanted. */
+  echo?: boolean;
 }
 
 /** The melody's lane in its bar: higher pitches further right. */
-function laneInBar(bar: number, midi: number): number {
-  const notes = bar >= BARS ? [] : barMelody(bar);
+function laneInBar(score: SongScore, bar: number, midi: number): number {
+  const notes = bar >= score.bars || bar < 0 ? [] : score.melody(bar);
   const pitches = [...new Set(notes.map((n) => n[1]))].sort((a, b) => a - b);
   const i = pitches.indexOf(midi);
   const n = pitches.length;
@@ -90,26 +81,28 @@ function basePriority(eighth: number): number {
   return 3;
 }
 
-function candidates(difficulty: Difficulty): Candidate[] {
+function candidates(score: SongScore, difficulty: Difficulty): Candidate[] {
   const rules = RULES[difficulty];
+  const { eighthMs, finalChordMs } = timing(score);
   const out: Candidate[] = [];
   const melodyAt = new Set<number>();
 
-  for (const note of melody()) {
+  for (const note of melodyOf(score)) {
     melodyAt.add(note.ms);
-    const isFinal = note.ms === FINAL_CHORD_MS;
+    const isFinal = note.ms === finalChordMs;
     if (difficulty === "easy" && note.eighth % 2 === 1) continue;
-    const lane = isFinal ? (difficulty === "expert" ? 0 : 1) : laneInBar(note.bar, note.midi);
-    const section = isFinal ? "chorus" : sectionOf(note.bar);
+    const lane = isFinal ? (difficulty === "expert" ? 0 : 1) : laneInBar(score, note.bar, note.midi);
+    const section = isFinal ? "chorus" : score.section(note.bar);
     let prio = isFinal ? 100 : basePriority(note.eighth);
     if (section === "call" || section === "response") prio += 5;
     if (section === "chorus") prio += 1;
-    const long = note.lenMs >= rules.holdFrom * EIGHTH_MS;
-    const hold = rules.holds && long ? (isFinal ? 1500 : note.lenMs - EIGHTH_MS) : 0;
+    const long = note.lenMs >= rules.holdFrom * eighthMs;
+    const hold = rules.holds && long ? (isFinal ? 1500 : note.lenMs - eighthMs) : 0;
     // Long notes are the fun part: rank them up so they make the cut.
     if (hold > 0 && !isFinal) prio += 2;
     const spread = (note.bar * 37 + note.eighth * 11) % 17;
-    out.push({ ms: note.ms, lane, hold, prio, spread });
+    const echo = section === "call" || section === "response";
+    out.push({ ms: note.ms, lane, hold, prio, spread, echo });
 
     // Expert's chords: a second note on the strong beats of the big sections,
     // opposite the melody's lane.
@@ -127,16 +120,17 @@ function candidates(difficulty: Difficulty): Candidate[] {
   // HOLD & TAP: through the breakdown, one thumb holds the chord underneath
   // for most of the bar while the other plays the tune on the other side.
   if (rules.fingers >= 2) {
-    for (let bar = 0; bar < BARS; bar++) {
-      if (sectionOf(bar) !== "breakdown") continue;
-      const lanesAt4 = (b: number) => barMelody(b).filter(([e]) => e === 4).map(([, midi]) => laneInBar(b, midi));
+    for (let bar = 0; bar < score.bars; bar++) {
+      if (score.section(bar) !== "breakdown") continue;
+      const lanesAt4 = (b: number) =>
+        b < 0 ? [] : score.melody(b).filter(([e]) => e === 4).map(([, midi]) => laneInBar(score, b, midi));
       // Clear of this bar's tune, and of the last bar's, which may still be ringing.
       const busy = new Set([...lanesAt4(bar), ...lanesAt4(bar - 1)]);
       const lane = [3, 0, 2, 1].find((l) => !busy.has(l)) ?? 3;
       out.push({
-        ms: barStart(bar),
+        ms: barStart(score, bar),
         lane,
-        hold: 6 * EIGHTH_MS,
+        hold: 6 * eighthMs,
         prio: 13,
         spread: bar % 17,
       });
@@ -145,9 +139,9 @@ function candidates(difficulty: Difficulty): Candidate[] {
 
   // Expert also plays the kick where the tune rests.
   if (difficulty === "expert") {
-    for (let bar = 0; bar < BARS; bar++) {
-      for (const eighth of drumBar(bar).kick) {
-        const ms = barStart(bar) + eighth * EIGHTH_MS;
+    for (let bar = 0; bar < score.bars; bar++) {
+      for (const eighth of score.drums(bar).kick) {
+        const ms = barStart(score, bar) + eighth * eighthMs;
         if (melodyAt.has(ms)) continue;
         out.push({ ms, lane: bar % 2 === 0 ? 0 : 3, hold: 0, prio: 2, spread: (bar * 13 + eighth) % 17 });
       }
@@ -156,12 +150,18 @@ function candidates(difficulty: Difficulty): Candidate[] {
   return out;
 }
 
-/** True when `c` can join the chart without breaking a rule. */
-function fits(chosen: readonly Candidate[], c: Candidate, rules: Rules): boolean {
+/**
+ * True when `c` can join the chart without breaking a rule. `beatMs` is the
+ * song's beat: an echo's four notes are a beat apart, and on a quick song
+ * that's closer than Easy's usual spacing, so inside an echo the spacing
+ * gives way to the beat -- the phrase is four lights, and all four play.
+ */
+function fits(chosen: readonly Candidate[], c: Candidate, rules: Rules, beatMs: number): boolean {
   for (const o of chosen) {
     const dt = Math.abs(o.ms - c.ms);
     if (dt === 0 && (o.lane === c.lane || !rules.pairs)) return false;
-    if (dt !== 0 && dt < rules.minGap) return false;
+    const minGap = c.echo || o.echo ? Math.min(rules.minGap, beatMs) : rules.minGap;
+    if (dt !== 0 && dt < minGap) return false;
     if (o.lane === c.lane) {
       const clear = o.ms < c.ms ? c.ms > o.ms + o.hold + rules.laneGap : o.ms > c.ms + c.hold + rules.laneGap;
       if (!clear) return false;
@@ -188,39 +188,49 @@ function fingersAt(notes: readonly { ms: number; hold: number }[], t: number): n
   return n;
 }
 
-function build(difficulty: Difficulty): ChartNote[] {
+/** As many notes as the rules allow, up to `target`, most musical first. */
+function build(score: SongScore, difficulty: Difficulty, target: number): ChartNote[] {
   const rules = RULES[difficulty];
-  const target = HEAD_COUNTS[difficulty];
-  const ranked = candidates(difficulty).sort(
+  const ranked = candidates(score, difficulty).sort(
     (a, b) => b.prio - a.prio || a.spread - b.spread || a.ms - b.ms || a.lane - b.lane,
   );
   const chosen: Candidate[] = [];
   for (const c of ranked) {
     if (chosen.length === target) break;
-    if (fits(chosen, c, rules)) chosen.push(c);
+    if (fits(chosen, c, rules, timing(score).beatMs)) chosen.push(c);
   }
   return chosen
     .sort((a, b) => a.ms - b.ms || a.lane - b.lane)
     .map((c) => [c.ms, c.lane, c.hold] as const);
 }
 
-const cache = new Map<Difficulty, ChartNote[]>();
+const cache = new Map<string, ChartNote[]>();
 
-/** The chart for a difficulty. Built once; the same every time. */
-export function chartFor(difficulty: Difficulty): readonly ChartNote[] {
-  let chart = cache.get(difficulty);
+/** A song's chart for a difficulty. Built once; the same every time. */
+export function chartFor(score: SongScore, difficulty: Difficulty): readonly ChartNote[] {
+  const key = `${score.id}/${difficulty}`;
+  let chart = cache.get(key);
   if (!chart) {
-    chart = build(difficulty);
-    cache.set(difficulty, chart);
+    chart = build(score, difficulty, score.heads[difficulty]);
+    cache.set(key, chart);
   }
   return chart;
+}
+
+/** The most notes a song could carry at each difficulty: for choosing its counts. */
+export function headroom(score: SongScore): Record<Difficulty, number> {
+  return {
+    easy: build(score, "easy", Infinity).length,
+    normal: build(score, "normal", Infinity).length,
+    expert: build(score, "expert", Infinity).length,
+  };
 }
 
 /**
  * Everything wrong with a chart, or an empty list. Used by the tests on the
  * built charts and by the loader on any chart read from a file.
  */
-export function validateChart(chart: readonly ChartNote[], songMs: number = SONG_MS): string[] {
+export function validateChart(chart: readonly ChartNote[], songMs: number): string[] {
   const errors: string[] = [];
   let prev: ChartNote | null = null;
   const lastInLane: (ChartNote | null)[] = [null, null, null, null];
@@ -270,8 +280,6 @@ export function echoPreview(chart: readonly ChartNote[], echo: EchoWindow): numb
   }
   return beats;
 }
-
-export { ECHOES };
 
 /**
  * The practice run: eight beats of taps (two shown, two guided, four on your

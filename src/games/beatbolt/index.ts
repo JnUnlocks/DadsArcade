@@ -6,7 +6,10 @@
  * thumbs. A miss never ends the song: Riley can finish every one, and the
  * score is there for whoever wants to chase 1,000,000.
  *
- * The clock is the song. ROOFTOP RUSH is rendered once into an AudioBuffer
+ * Four songs (songs.ts), and a Daily Challenge (daily.ts): one song with one
+ * twist, the same for everyone today, on its own board.
+ *
+ * The clock is the song. Each is rendered once into an AudioBuffer
  * (synth.ts) and started on the AudioContext a moment ahead; from then on
  * every note's position, every tap's grade and every overdue miss is worked
  * out from the context's time, never from counting frames. A slow frame can
@@ -17,34 +20,37 @@
 
 import type { GameHost, GameInstance, GameModule, HudState, RunSummary, StartOptions } from "../../core/game.ts";
 import type { InputSnapshot } from "../../core/input.ts";
+import { markDailyDone, markDailySeen } from "../../core/storage.ts";
 import {
   DIFFICULTIES,
   echoPreview,
   echoResponseNotes,
-  HEAD_COUNTS,
   practiceChart,
   TRAVEL_MS,
   type ChartNote,
   type Difficulty,
   type PracticeChart,
 } from "./chart.ts";
+import { dailyFor, moveLanes, TURBO_TRAVEL, TWISTS, type DailyChallenge } from "./daily.ts";
 import { echoPassed, Judge, starsFor, WINDOWS, type Grade, type RunResult } from "./judge.ts";
 import {
   adoptGuestBests,
   bestKey,
   calibrate,
   CALIBRATION_CLICKS,
+  dailyBest,
   lessonsFor,
   loadSave,
   needsPractice,
   OFFSET_LIMIT_MS,
   recordBest,
+  recordDaily,
   tendency,
   writeSave,
   type BeatBoltSave,
 } from "./progress.ts";
-import { BAR_MS, BEAT_MS, MUSIC_START_MS, type EchoWindow } from "./song.ts";
-import { loadAudio, loadChart, SONGS, type SongEntry } from "./songs.ts";
+import type { EchoWindow } from "./score.ts";
+import { loadAudio, loadChart, songById, SONGS, type SongEntry } from "./songs.ts";
 import { cheer, click, tick } from "./synth.ts";
 import {
   computeLayout,
@@ -78,6 +84,11 @@ const BOARDS: Readonly<Record<Difficulty, string | undefined>> = {
   expert: EXPERT_BOARD,
 };
 
+/** The beat of practice and calibration, which have no song of their own. */
+const CLICK_MS = 500;
+/** Practice's clock: a bar of four clicks, starting from the top. */
+const CLICK_CLOCK: SongClock = { beatMs: CLICK_MS, barMs: CLICK_MS * 4, musicStartMs: 0 };
+
 /** How far ahead of "now" a source is started, so its first sample is on time. */
 const LEAD_S = 0.12;
 /** The count-in, on resume as at the start: four clicks, one a beat. */
@@ -100,13 +111,29 @@ const GRADE_STYLE: Readonly<Record<Grade, { text: string; color: string }>> = {
   miss: { text: "MISS", color: "#9aa3c7" },
 };
 
+/** What a run plays: a song, and the day's challenge if it's the daily. */
+interface RunMode {
+  songId: string;
+  daily: DailyChallenge | null;
+}
+
+/** The last run, so RETRY plays it again: the same song, the same daily. */
+let lastRun: RunMode | null = null;
+
 /** Player 1's run, waiting for Player 2 to play the same chart. */
-interface PassPlay {
+interface PassPlay extends RunMode {
   difficulty: Difficulty;
   p1Name: string;
   p1: RunResult;
 }
 let passPlay: PassPlay | null = null;
+
+/** A song's beat and bars, which the count-in, the lights and the cheer follow. */
+interface SongClock {
+  beatMs: number;
+  barMs: number;
+  musicStartMs: number;
+}
 
 interface Bus {
   ctx: AudioContext;
@@ -185,6 +212,8 @@ class Session {
   readonly judge: Judge;
   readonly travel: number;
   readonly endMs: number;
+  /** The song's beat: count-in clicks, the lights, the cheer's downbeat. */
+  readonly beat: SongClock;
   private readonly bus: Bus;
   private readonly clock: AudioClock;
   private readonly buffer: AudioBuffer | null;
@@ -216,12 +245,15 @@ class Session {
     clock: AudioClock,
     buffer: AudioBuffer | null,
     offsetMs: number,
+    beat: SongClock,
+    travelScale = 1,
   ) {
     this.kind = kind;
     this.difficulty = difficulty;
     this.chart = chart;
     this.judge = new Judge(chart, WINDOWS[difficulty]);
-    this.travel = TRAVEL_MS[difficulty];
+    this.travel = TRAVEL_MS[difficulty] * travelScale;
+    this.beat = beat;
     this.endMs = endMs;
     this.bus = bus;
     this.clock = clock;
@@ -264,23 +296,24 @@ class Session {
     this.fromMs = fromMs;
     this.frozen = resume;
     const countFrom = now + LEAD_S;
-    this.startAt = resume ? countFrom + (COUNT_IN_BEATS * BEAT_MS) / 1000 : countFrom;
+    const { beatMs, barMs } = this.beat;
+    this.startAt = resume ? countFrom + (COUNT_IN_BEATS * beatMs) / 1000 : countFrom;
 
     if (resume) {
       for (let k = 0; k < COUNT_IN_BEATS; k++) {
-        this.scheduled.push(click(ctx, this.bus.fx, countFrom + (k * BEAT_MS) / 1000, k === 0));
+        this.scheduled.push(click(ctx, this.bus.fx, countFrom + (k * beatMs) / 1000, k === 0));
       }
     } else if (this.kind === "song") {
-      // The song's two silent seconds carry the count-in.
+      // The song's four silent beats carry the count-in.
       for (let k = 0; k < COUNT_IN_BEATS; k++) {
-        this.scheduled.push(click(ctx, this.bus.fx, this.ctxTimeOf(k * BEAT_MS), k === 0));
+        this.scheduled.push(click(ctx, this.bus.fx, this.ctxTimeOf(k * beatMs), k === 0));
       }
     }
     if (this.kind === "practice") {
       // Practice has no song: a click on every beat is the music.
-      const first = Math.ceil(fromMs / BEAT_MS) * BEAT_MS;
-      for (let b = first; b < this.endMs; b += BEAT_MS) {
-        this.scheduled.push(click(ctx, this.bus.fx, this.ctxTimeOf(b), b % BAR_MS === 0));
+      const first = Math.ceil(fromMs / beatMs) * beatMs;
+      for (let b = first; b < this.endMs; b += beatMs) {
+        this.scheduled.push(click(ctx, this.bus.fx, this.ctxTimeOf(b), b % barMs === 0));
       }
     }
     if (this.buffer && fromMs / 1000 < this.buffer.duration) {
@@ -318,7 +351,8 @@ class Session {
 
   /** A cheer on the next downbeat after `songMs`. */
   cheerAfter(songMs: number): void {
-    const bar = MUSIC_START_MS + Math.ceil((songMs - MUSIC_START_MS) / BAR_MS) * BAR_MS;
+    const { musicStartMs, barMs } = this.beat;
+    const bar = musicStartMs + Math.ceil((songMs - musicStartMs) / barMs) * barMs;
     const when = Math.max(this.bus.ctx.currentTime + 0.02, this.ctxTimeOf(bar));
     this.scheduled.push(...cheer(this.bus.ctx, this.bus.fx, when));
   }
@@ -380,7 +414,10 @@ function holdsHeld(s: Session): { held: number; total: number } {
 class BeatBolt implements GameInstance {
   private readonly host: GameHost;
   private readonly root: HTMLDivElement;
-  private readonly song: SongEntry;
+  /** The song picked, or the one being played. */
+  private song: SongEntry;
+  /** Today's challenge, while the run being set up or played is the daily. */
+  private daily: DailyChallenge | null = null;
   private readonly save: BeatBoltSave;
   private difficulty: Difficulty;
   private phase: Phase = "title";
@@ -388,6 +425,7 @@ class BeatBolt implements GameInstance {
 
   private bus: Bus | null = null;
   private clock: AudioClock | null = null;
+  /** The picked song's audio, once ready; null while the band is tuning up. */
   private buffer: AudioBuffer | null = null;
   private audioFailed = false;
   private session: Session | null = null;
@@ -410,23 +448,14 @@ class BeatBolt implements GameInstance {
 
   constructor(host: GameHost, start?: StartOptions) {
     this.host = host;
-    this.song = SONGS[0]!;
     this.save = loadSave();
-    this.difficulty = passPlay?.difficulty ?? this.save.difficulty;
+    const again = start?.again ? (passPlay ?? lastRun) : null;
+    this.song = songById(again?.songId ?? this.save.songId);
+    this.daily = again?.daily ?? null;
+    this.difficulty = passPlay?.difficulty ?? this.daily?.difficulty ?? this.save.difficulty;
     this.layout = computeLayout(host.view);
     this.root = el("div", "bb-root");
-
-    void loadAudio(this.song, null).then(
-      (buffer) => {
-        this.buffer = buffer;
-        this.audioFailed = false;
-        this.onAudioReady();
-      },
-      () => {
-        this.audioFailed = true;
-        this.onAudioReady();
-      },
-    );
+    this.loadSong(this.song);
 
     const canvas = host.view.canvas;
     canvas.addEventListener("pointerdown", this.onPointerDown);
@@ -470,7 +499,8 @@ class BeatBolt implements GameInstance {
   feedbackContext(): string {
     const s = this.session;
     const where = s ? `, ${(s.songMs() / 1000).toFixed(1)}s in` : "";
-    return `${this.song.title}, ${DIFF_INFO[this.difficulty].label}, ${this.phase}${where}, offset ${this.save.offsetMs}ms`;
+    const daily = this.daily ? `, daily ${this.daily.key} ${this.daily.twist}` : "";
+    return `${this.song.title}, ${DIFF_INFO[this.difficulty].label}${daily}, ${this.phase}${where}, offset ${this.save.offsetMs}ms`;
   }
 
   destroy(): void {
@@ -520,8 +550,9 @@ class BeatBolt implements GameInstance {
     const songMs = s ? s.songMs() : 0;
     const t = s ? s.chartMs() : 0;
 
-    drawBackdrop(ctx, L, hc);
-    const beat = showStage ? (songMs - MUSIC_START_MS) / BEAT_MS : reduced ? 0 : now / BEAT_MS;
+    drawBackdrop(ctx, L, hc, this.song.theme);
+    const beatClock = s ? s.beat : this.song;
+    const beat = showStage ? (songMs - beatClock.musicStartMs) / beatClock.beatMs : reduced ? 0 : now / beatClock.beatMs;
     drawLive(ctx, L, { beat, energy: this.energy, signs: this.signs, reduced, hc });
 
     const flash = this.flash.map((at, lane) => {
@@ -549,7 +580,7 @@ class BeatBolt implements GameInstance {
         progress: s.kind === "song" ? songMs / this.song.durationMs : t / s.endMs,
         label:
           s.kind === "song"
-            ? `${this.song.title.toUpperCase()} · ${DIFF_INFO[s.difficulty].label}${this.role === "p2" ? " · PLAYER 2" : ""}`
+            ? `${this.song.title.toUpperCase()} · ${this.daily ? `DAILY · ${TWISTS[this.daily.twist].label}` : DIFF_INFO[s.difficulty].label}${this.role === "p2" ? " · PLAYER 2" : ""}`
             : `PRACTICE · ${DIFF_INFO[s.difficulty].label}`,
         hc,
       });
@@ -595,6 +626,29 @@ class BeatBolt implements GameInstance {
     }
   };
 
+  /**
+   * Make `song` the one on the stage and get its audio ready: at once if it
+   * has been made before, else in the background while the title card
+   * shows TUNING UP. A slower answer for a song since passed over is dropped.
+   */
+  private loadSong(song: SongEntry): void {
+    if (this.song.id !== song.id || !this.buffer) this.buffer = null;
+    this.song = song;
+    this.audioFailed = false;
+    void loadAudio(song, null).then(
+      (buffer) => {
+        if (this.song.id !== song.id) return;
+        this.buffer = buffer;
+        this.onAudioReady();
+      },
+      () => {
+        if (this.song.id !== song.id) return;
+        this.audioFailed = true;
+        this.onAudioReady();
+      },
+    );
+  }
+
   private onAudioReady(): void {
     if (this.destroyed) return;
     if (this.phase === "title") this.showTitle();
@@ -626,6 +680,8 @@ class BeatBolt implements GameInstance {
     const bus = this.bus;
     const clock = this.clock;
     if (!bus || !clock || !this.buffer) return;
+    const daily = this.daily;
+    if (daily) this.difficulty = daily.difficulty;
     let chart: readonly ChartNote[];
     try {
       chart = await loadChart(this.song, this.difficulty);
@@ -634,9 +690,25 @@ class BeatBolt implements GameInstance {
       return;
     }
     if (this.destroyed) return;
+    if (daily) {
+      chart = moveLanes(chart, daily.lanes);
+      if (this.role === "p1") markDailySeen(GAME_ID, daily.key);
+    }
+    lastRun = { songId: this.song.id, daily };
     this.session?.dispose();
     this.resetEffects();
-    const s = new Session("song", this.difficulty, chart, this.song.durationMs, bus, clock, this.buffer, this.save.offsetMs);
+    const s = new Session(
+      "song",
+      this.difficulty,
+      chart,
+      this.song.durationMs,
+      bus,
+      clock,
+      this.buffer,
+      this.save.offsetMs,
+      this.song,
+      daily?.twist === "turbo" ? TURBO_TRAVEL : 1,
+    );
     this.echoes = (this.song.echoes ?? []).map((win) => ({
       win,
       notes: echoResponseNotes(chart, win),
@@ -659,7 +731,17 @@ class BeatBolt implements GameInstance {
     this.session?.dispose();
     this.resetEffects();
     this.practice = practiceChart(this.difficulty);
-    const s = new Session("practice", this.difficulty, this.practice.notes, this.practice.endMs, bus, this.clock, null, this.save.offsetMs);
+    const s = new Session(
+      "practice",
+      this.difficulty,
+      this.practice.notes,
+      this.practice.endMs,
+      bus,
+      this.clock,
+      null,
+      this.save.offsetMs,
+      CLICK_CLOCK,
+    );
     this.echoes = [];
     this.sparksThisRun = this.save.sparksUnlocked && this.save.sparksOn;
     this.session = s;
@@ -693,10 +775,19 @@ class BeatBolt implements GameInstance {
       return;
     }
 
-    const profile = this.profile();
-    const key = bestKey(profile, this.song.id, s.difficulty, this.song.version);
-    const before = this.save.bests[key];
-    const isRecord = recordBest(this.save, key, result.score);
+    const daily = this.daily;
+    let before: number | undefined;
+    let isRecord: boolean;
+    if (daily) {
+      // The daily is its own contest: it doesn't touch the song's own best.
+      before = dailyBest(this.save, daily.key);
+      isRecord = recordDaily(this.save, daily.key, result.score);
+      markDailyDone(GAME_ID, daily.key);
+    } else {
+      const key = bestKey(this.profile(), this.song.id, s.difficulty, this.song.version);
+      before = this.save.bests[key];
+      isRecord = recordBest(this.save, key, result.score);
+    }
     const saved = writeSave(this.save);
     this.host.addScore(result.score - this.host.score);
 
@@ -711,16 +802,22 @@ class BeatBolt implements GameInstance {
           : result.stars > 0
             ? "SONG CLEARED!"
             : "SONG COMPLETE",
-      againLabel: "RETRY",
-      changeLabel: "CHANGE DIFFICULTY",
+      againLabel: daily ? "RETRY TODAY'S" : "RETRY",
+      changeLabel: daily ? "PICK A SONG" : "CHANGE SONG",
       extra: () => this.resultsPanel(result, before, isRecord, saved, holdsHeld(s)),
       extraButton: () =>
         button("PASS & PLAY", "btn bb-passplay", () => {
-          passPlay = { difficulty: s.difficulty, p1Name: this.host.initials ?? "PLAYER 1", p1: result };
+          passPlay = {
+            songId: this.song.id,
+            daily,
+            difficulty: s.difficulty,
+            p1Name: this.host.initials ?? "PLAYER 1",
+            p1: result,
+          };
           this.host.restart?.();
         }),
     };
-    const board = BOARDS[s.difficulty];
+    const board = daily ? daily.boardId : BOARDS[s.difficulty];
     if (board) summary.boardId = board;
     this.host.gameOver(summary);
   }
@@ -745,7 +842,9 @@ class BeatBolt implements GameInstance {
       this.sheet("bb-practice-done", [
         el("h2", "bb-sheet__title", hit >= played - 1 ? "NICE ONE!" : "GOOD START!"),
         el("p", "bb-sheet__text", `You hit ${hit} of ${played}. Ready for the real song?`),
-        button(`PLAY ${this.song.title.toUpperCase()}`, "btn btn--primary", () => this.playSong("p1")),
+        button(this.daily ? "PLAY TODAY'S CHALLENGE" : `PLAY ${this.song.title.toUpperCase()}`, "btn btn--primary", () =>
+          this.playSong("p1"),
+        ),
         button("PRACTICE AGAIN", "btn", () => this.startPractice()),
         button("BACK", "btn btn--ghost", () => this.showTitle()),
       ]),
@@ -1063,11 +1162,11 @@ class BeatBolt implements GameInstance {
     let n = 0;
     let label = "";
     if (s.frozen && this.clock) {
-      const sinceCount = this.clock.now() - (s.startAt - (COUNT_IN_BEATS * BEAT_MS) / 1000);
-      n = Math.floor(sinceCount / (BEAT_MS / 1000)) + 1;
+      const sinceCount = this.clock.now() - (s.startAt - (COUNT_IN_BEATS * s.beat.beatMs) / 1000);
+      n = Math.floor(sinceCount / (s.beat.beatMs / 1000)) + 1;
       label = "GET READY";
-    } else if (!s.paused && s.fromMs === 0 && songMs < COUNT_IN_BEATS * BEAT_MS) {
-      n = Math.floor(Math.max(0, songMs) / BEAT_MS) + 1;
+    } else if (!s.paused && s.fromMs === 0 && songMs < COUNT_IN_BEATS * s.beat.beatMs) {
+      n = Math.floor(Math.max(0, songMs) / s.beat.beatMs) + 1;
     }
     if (n < 1 || n > COUNT_IN_BEATS) return;
     const y = (L.stageTop + L.hitY) / 2;
@@ -1104,10 +1203,22 @@ class BeatBolt implements GameInstance {
     return profile;
   }
 
+  /** Today's challenge. Worked out fresh, so a title card left open past midnight moves on. */
+  private today(): DailyChallenge {
+    return dailyFor(
+      new Date(),
+      SONGS.map((song) => song.id),
+    );
+  }
+
   private showTitle(): void {
     this.session?.dispose();
     this.session = null;
     this.phase = "title";
+    this.daily = null;
+    this.difficulty = this.save.difficulty;
+    const picked = songById(this.save.songId);
+    if (this.song !== picked) this.loadSong(picked);
     this.clearRoot();
     const title = el("div", "bb-title");
     const logo = el("div", "bb-title__logo");
@@ -1115,7 +1226,34 @@ class BeatBolt implements GameInstance {
     title.append(logo, el("p", "bb-title__tag", "Feel the beat. Light up the city."));
 
     const panel = el("div", "bb-panel");
-    panel.append(el("p", "bb-track", `♪ ${this.song.title.toUpperCase()} · ${this.song.bpm} BPM · 1:08`));
+    panel.append(this.dailyCard());
+
+    // The song picker: arrows either side, and dots for where you are.
+    const index = SONGS.indexOf(this.song);
+    const picker = el("div", "bb-picker");
+    const step = (by: number) => () => {
+      const next = SONGS[(index + by + SONGS.length) % SONGS.length]!;
+      this.save.songId = next.id;
+      writeSave(this.save);
+      this.host.sfx("uiMove");
+      this.loadSong(next);
+      this.showTitle();
+    };
+    const prev = button("◀", "bb-picker__arrow", step(-1));
+    prev.setAttribute("aria-label", "Previous song");
+    const next = button("▶", "bb-picker__arrow", step(1));
+    next.setAttribute("aria-label", "Next song");
+    const name = el("div", "bb-picker__name");
+    name.append(
+      el("p", "bb-track", `♪ ${this.song.title.toUpperCase()}`),
+      el("p", "bb-picker__about", `${this.song.style} · ${this.song.length}`),
+      el("p", "bb-picker__credit", this.song.credit),
+    );
+    const dots = el("p", "bb-picker__dots", SONGS.map((song) => (song === this.song ? "●" : "○")).join(" "));
+    dots.setAttribute("aria-label", `Song ${index + 1} of ${SONGS.length}`);
+    name.append(dots);
+    picker.append(prev, name, next);
+    panel.append(picker);
 
     const pills = el("div", "bb-pills");
     pills.setAttribute("role", "radiogroup");
@@ -1133,7 +1271,7 @@ class BeatBolt implements GameInstance {
       pill.setAttribute("aria-checked", String(d === this.difficulty));
       pill.append(
         el("span", "bb-pill__name", DIFF_INFO[d].label),
-        el("span", "bb-pill__what", `${HEAD_COUNTS[d]} notes · ${DIFF_INFO[d].what}`),
+        el("span", "bb-pill__what", `${this.song.heads[d]} notes · ${DIFF_INFO[d].what}`),
         el("span", "bb-pill__best", best === undefined ? "Not played yet" : `${starText(starsFor(best / 10_000))} ${fmt(best)}`),
       );
       pills.append(pill);
@@ -1173,6 +1311,43 @@ class BeatBolt implements GameInstance {
     this.root.append(title);
   }
 
+  /** The Daily Challenge's card: today's song and twist, and your best today. */
+  private dailyCard(): HTMLElement {
+    const today = this.today();
+    const song = songById(today.songId);
+    const twist = TWISTS[today.twist];
+    const best = dailyBest(this.save, today.key);
+    const card = button("", "bb-daily", () => this.onPlayDaily());
+    card.append(
+      el("span", "bb-daily__kicker", "★ DAILY CHALLENGE"),
+      el("span", "bb-daily__song", `${song.title.toUpperCase()} · ${twist.label}`),
+      el("span", "bb-daily__what", `${twist.what} Normal, same for everyone today.`),
+      el(
+        "span",
+        "bb-daily__best",
+        best === undefined
+          ? "Not played today · tap to play"
+          : best >= 1_000_000
+            ? `Perfect today: ${fmt(best)}! · tap to play again`
+            : `Your best today: ${fmt(best)} · tap to beat it`,
+      ),
+    );
+    card.setAttribute("aria-label", `Daily challenge: ${song.title}, ${twist.label}. ${twist.what}`);
+    return card;
+  }
+
+  private onPlayDaily(): void {
+    const today = this.today();
+    this.daily = today;
+    this.difficulty = today.difficulty;
+    this.loadSong(songById(today.songId));
+    if (needsPractice(this.save, today.difficulty)) {
+      this.offerPractice();
+      return;
+    }
+    this.playSong("p1");
+  }
+
   private retryAudio(): void {
     this.audioFailed = false;
     this.showTitle();
@@ -1205,31 +1380,36 @@ class BeatBolt implements GameInstance {
 
   private onPlay(): void {
     if (needsPractice(this.save, this.difficulty)) {
-      this.ensureBus(); // inside the tap
-      this.clearRoot();
-      this.root.append(
-        this.sheet("bb-offer", [
-          el("h2", "bb-sheet__title", "FIRST TIME?"),
-          el(
-            "p",
-            "bb-sheet__text",
-            this.difficulty === "easy"
-              ? "A quick practice: eight beats of taps, then a long note to hold."
-              : this.difficulty === "normal"
-                ? "A quick practice: eight beats of taps, then a long note to hold."
-                : "A quick practice: taps, a long note to hold, and pairs for two thumbs.",
-          ),
-          button("SHOW ME", "btn btn--primary", () => this.startPractice()),
-          button("SKIP, PLAY THE SONG", "btn", () => {
-            for (const lesson of lessonsFor(this.difficulty)) this.save.taught[lesson] = true;
-            writeSave(this.save);
-            this.playSong("p1");
-          }),
-        ]),
-      );
+      this.offerPractice();
       return;
     }
     this.playSong("p1");
+  }
+
+  /** A first-timer's offer of the practice, before the song. */
+  private offerPractice(): void {
+    this.ensureBus(); // inside the tap
+    this.clearRoot();
+    this.root.append(
+      this.sheet("bb-offer", [
+        el("h2", "bb-sheet__title", "FIRST TIME?"),
+        el(
+          "p",
+          "bb-sheet__text",
+          this.difficulty === "easy"
+            ? "A quick practice: eight beats of taps, then a long note to hold."
+            : this.difficulty === "normal"
+              ? "A quick practice: eight beats of taps, then a long note to hold."
+              : "A quick practice: taps, a long note to hold, and pairs for two thumbs.",
+        ),
+        button("SHOW ME", "btn btn--primary", () => this.startPractice()),
+        button("SKIP, PLAY THE SONG", "btn", () => {
+          for (const lesson of lessonsFor(this.difficulty)) this.save.taught[lesson] = true;
+          writeSave(this.save);
+          this.playSong("p1");
+        }),
+      ]),
+    );
   }
 
   private showHandoff(): void {
@@ -1240,12 +1420,17 @@ class BeatBolt implements GameInstance {
     }
     this.phase = "handoff";
     this.difficulty = pp.difficulty;
+    this.daily = pp.daily;
     this.clearRoot();
     this.root.append(
       this.sheet("bb-handoff", [
         el("h2", "bb-sheet__title", "PASS & PLAY"),
         el("p", "bb-sheet__text", `${pp.p1Name} scored ${fmt(pp.p1.score)}. Pass the phone to Player 2!`),
-        el("p", "bb-sheet__text bb-dim", `Same song, same notes: ${this.song.title}, ${DIFF_INFO[pp.difficulty].label}.`),
+        el(
+          "p",
+          "bb-sheet__text bb-dim",
+          `Same song, same notes: ${this.song.title}, ${pp.daily ? `today's ${TWISTS[pp.daily.twist].label}` : DIFF_INFO[pp.difficulty].label}.`,
+        ),
         button("PLAYER 2: PLAY", "btn btn--primary", () => this.playSong("p2")),
         button("CANCEL", "btn btn--ghost", () => {
           passPlay = null;
@@ -1358,7 +1543,7 @@ class BeatBolt implements GameInstance {
     const clicks: number[] = [];
     const nodes: AudioScheduledSourceNode[] = [];
     for (let k = 0; k < CALIBRATION_CLICKS; k++) {
-      const when = first + (k * BEAT_MS) / 1000;
+      const when = first + (k * CLICK_MS) / 1000;
       clicks.push(when * 1000);
       nodes.push(click(ctx, bus.song, when, k % 4 === 0));
     }
@@ -1374,7 +1559,7 @@ class BeatBolt implements GameInstance {
       tick(ctx, bus.fx, 1);
     });
     this.root.append(this.sheet("bb-calibrate", [el("h2", "bb-sheet__title", "LISTEN AND TAP"), pad, count]));
-    const end = first + (CALIBRATION_CLICKS * BEAT_MS) / 1000 + 0.6;
+    const end = first + (CALIBRATION_CLICKS * CLICK_MS) / 1000 + 0.6;
     const finish = () => {
       if (this.destroyed || !pad.isConnected) {
         for (const n of nodes) {
@@ -1430,8 +1615,17 @@ class BeatBolt implements GameInstance {
     if (holds.total > 0) box.append(el("p", "bb-results__line", `Long notes held: ${holds.held} of ${holds.total}`));
     const lean = tendency(result.meanOffset);
     if (lean) box.append(el("p", "bb-results__line bb-dim", lean));
+    const daily = this.daily;
+    if (daily) {
+      box.prepend(el("p", "bb-results__line bb-daily-line", `DAILY CHALLENGE · ${this.song.title.toUpperCase()} · ${TWISTS[daily.twist].label}`));
+    }
     let pb: string;
-    if (before === undefined) pb = "First clear! That's your score to beat.";
+    if (daily) {
+      if (before === undefined) pb = "Today's first run! It's on TODAY's high scores.";
+      else if (isRecord) pb = `NEW BEST TODAY! +${fmt(result.score - before)} over your best today.`;
+      else if (result.score === before) pb = "Matched your best today exactly!";
+      else pb = `${fmt(before - result.score)} short of your best today (${fmt(before)}).`;
+    } else if (before === undefined) pb = "First clear! That's your score to beat.";
     else if (isRecord) pb = `NEW RECORD! +${fmt(result.score - before)} over your best.`;
     else if (result.score === before) pb = "Matched your best exactly!";
     else pb = `${fmt(before - result.score)} short of your best (${fmt(before)}).`;
@@ -1490,14 +1684,15 @@ export const beatBoltModule: GameModule = {
   blurb: "Light up the skyline with two thumbs. Can you get the whole rooftop singing?",
   howToPlay: [
     "Tap anywhere in a lane as its shape reaches the line near the bottom.",
-    "Long notes have a tail: keep your thumb down until the tail ends.",
-    "On Expert, two notes land side by side together: one thumb each.",
+    "Long notes have a tail: keep your thumb down until the tail ends. On Expert, notes side by side need one thumb each.",
     "Perfect, Good and Close keep your combo going. A miss or a stray tap breaks it, but the song never stops.",
     "When the rooftop lights count four beats, watch, then play them back to the crowd.",
+    "Pick a song with the arrows. The DAILY CHALLENGE is one song and one twist, the same for everyone today.",
     "Notes feel early or late? TIMING on the start screen lines Beat Bolt up with your thumbs.",
   ],
   accent: "#ffc93a",
   beta: true,
+  hasDailyChallenge: true,
   modeBoards: {
     main: { title: "BEAT BOLT · EASY", shortTitle: "BOLT EASY", accent: "#36e6ff", progressShort: "ST" },
     others: [
