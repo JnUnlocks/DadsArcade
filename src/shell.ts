@@ -19,7 +19,7 @@ import {
   initFirstSeen,
   loadDailySeen,
   loadDayLog,
-  loadInstallDeclined,
+  loadInstallNudge,
   loadPlayCounts,
   loadPlayer,
   loadSeenVersion,
@@ -27,7 +27,7 @@ import {
   loadReminderOffer,
   loadStreakCheered,
   recordBest,
-  saveInstallDeclined,
+  saveInstallNudge,
   savePlayer,
   saveSeenVersion,
   saveSettings,
@@ -54,8 +54,17 @@ import { buildHowToScreen, buildSettingsScreen } from "./ui/settings";
 import { MENU_SORT_LABELS, nextMenuSort, sortGames } from "./ui/menuSort";
 import { buildStreakScreen, buildStreakStrip } from "./ui/streak";
 import { installKind, isNewcomer, suggestGames, triedCount } from "./core/welcome";
-import { canPromptInstall, isIos, isStandalone, promptInstall } from "./core/install";
-import { buildInstallCard, buildTryAnother } from "./ui/welcome";
+import {
+  canPromptInstall,
+  isIos,
+  isIpad,
+  isStandalone,
+  onInstallChange,
+  promptInstall,
+} from "./core/install";
+import { closeNudge, shouldShowCard, shouldShowMenuLine } from "./core/installNudge";
+import { buildTryAnother } from "./ui/welcome";
+import { buildInstallCard, buildInstallScreen } from "./ui/install";
 import { buildReminderSection } from "./ui/reminders";
 
 type ScreenName = "menu" | "playing" | "paused" | "resuming" | "gameover";
@@ -98,6 +107,7 @@ export class Shell implements GameHost {
     // First, before anything writes to storage, or a new phone would look
     // like one that had the arcade already.
     this.firstSeen = initFirstSeen(dailyKey());
+    onInstallChange((change) => this.refreshInstallPieces(change));
     this._settings = loadSettings();
 
     this.input = new Input(canvas, this.view);
@@ -412,7 +422,8 @@ export class Shell implements GameHost {
     // reminder, once (core/reminderOffer.ts). Most players never open the
     // streak screen, where the switch lives.
     const offer = loadReminderOffer();
-    if (shouldOfferReminder(loadDayLog(), today, offer, remindersOnHere())) {
+    const offeringReminder = shouldOfferReminder(loadDayLog(), today, offer, remindersOnHere());
+    if (offeringReminder) {
       screen.append(
         buildReminderOffer(
           () => {
@@ -434,6 +445,14 @@ export class Shell implements GameHost {
     // arcade before (core/welcome.ts).
     const welcome = this.buildMenuWelcome();
     if (welcome) screen.append(welcome);
+
+    // Anyone playing in a browser, once they've played a game: the offer to
+    // keep the arcade as an app. Never beside the reminder offer, so the menu
+    // asks one thing at a time (core/installNudge.ts).
+    if (!offeringReminder) {
+      const card = this.buildMenuInstallCard();
+      if (card) screen.append(card);
+    }
 
     // A grid of cabinets rather than a column of full-width buttons. Each
     // game already draws its own marquee art through GameModule.drawIcon --
@@ -520,8 +539,19 @@ export class Shell implements GameHost {
       this.showReleaseNotes(() => this.showMenu());
     });
 
+    // GET THE APP stays here for anyone who closed the card and changed their
+    // mind. Hidden, not left out, so Android's late install offer can show it.
+    const getApp = el("button", "btn btn--quiet", "GET THE APP");
+    getApp.dataset.install = "line";
+    getApp.hidden = !shouldShowMenuLine(loadInstallNudge(today), this.homeScreenKind());
+    getApp.addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.play("uiMove");
+      this.showInstallHelp();
+    });
+
     const footer = el("div", "menu-footer");
-    footer.append(about, whatsNew);
+    footer.append(about, whatsNew, getApp);
 
     screen.append(board, actions, footer);
     this.ui.append(screen);
@@ -915,30 +945,111 @@ export class Shell implements GameHost {
     const box = el("div", "welcome");
     const row = this.buildTryAnotherRow("NEW HERE? TRY THESE NEXT", null);
     if (row) box.append(row);
-    const kind = loadInstallDeclined()
-      ? null
-      : installKind({
-          userAgent: navigator.userAgent,
-          standalone: isStandalone(),
-          canPrompt: canPromptInstall(),
-          ios: isIos(),
-        });
-    if (kind) {
-      box.append(
-        buildInstallCard(
-          kind,
-          () => {
-            this.audio.play("uiSelect");
-            void promptInstall().then(() => this.showMenu());
-          },
-          () => {
-            this.audio.play("uiMove");
-            saveInstallDeclined();
-          },
-        ),
-      );
-    }
     return box.childElementCount > 0 ? box : null;
+  }
+
+  // ----- The home-screen offer (core/installNudge.ts, ui/install.ts) -----
+
+  /** How this phone adds the arcade to its home screen, or null. */
+  private homeScreenKind() {
+    return installKind({
+      userAgent: navigator.userAgent,
+      standalone: isStandalone(),
+      canPrompt: canPromptInstall(),
+      ios: isIos(),
+    });
+  }
+
+  /** The menu card, or null when it isn't this phone's day for it. */
+  private buildMenuInstallCard(): HTMLElement | null {
+    const today = dailyKey();
+    const kind = this.homeScreenKind();
+    const playedAny = triedCount(loadPlayCounts()) > 0;
+    if (!kind || kind === "desktop" || !shouldShowCard(loadInstallNudge(today), kind, today, playedAny)) {
+      return null;
+    }
+    return buildInstallCard(kind, {
+      onAdd: () => {
+        this.audio.unlock();
+        this.audio.play("uiSelect");
+        this.addToHomeScreen(() => this.showMenu());
+      },
+      onHow: () => {
+        this.audio.unlock();
+        this.audio.play("uiSelect");
+        this.showInstallHelp();
+      },
+      onClose: () => {
+        this.audio.unlock();
+        this.audio.play("uiMove");
+        saveInstallNudge(closeNudge(loadInstallNudge(dailyKey()), dailyKey()));
+      },
+    });
+  }
+
+  /** Android's own install dialog; `then` redraws whatever screen asked. */
+  private addToHomeScreen(then: () => void): void {
+    void promptInstall().then((accepted) => {
+      if (accepted) this.markInstalled();
+      then();
+    });
+  }
+
+  private markInstalled(): void {
+    saveInstallNudge({ ...loadInstallNudge(dailyKey()), added: true });
+  }
+
+  /** GET THE APP: why, and what to tap on this phone. */
+  showInstallHelp(): void {
+    const kind = this.homeScreenKind();
+    if (!kind) {
+      // Added since the menu was drawn: nothing left to explain.
+      this.showMenu();
+      return;
+    }
+    this.clearUi();
+    const screen = buildInstallScreen(kind, isIpad(), {
+        onAdd: () => {
+          this.audio.unlock();
+          this.audio.play("uiSelect");
+          this.addToHomeScreen(() => this.showMenu());
+        },
+        onAdded: () => {
+          this.audio.unlock();
+          this.audio.play("uiSelect");
+          this.markInstalled();
+          this.showMenu();
+        },
+        onBack: () => {
+          this.audio.unlock();
+          this.audio.play("uiMove");
+          this.showMenu();
+        },
+      });
+    // The Settings switch as well as the phone's own (style.css).
+    if (this._settings.reducedMotion) screen.classList.add("screen--still");
+    this.ui.append(screen);
+  }
+
+  /**
+   * Android offers its install dialog a moment after the page loads, often
+   * after the menu is drawn, and says when the arcade has been installed.
+   * Bring whatever install pieces are on screen up to date, in place, so the
+   * menu doesn't replay its entrance.
+   */
+  private refreshInstallPieces(change: "ready" | "installed"): void {
+    if (change === "installed") this.markInstalled();
+    const kind = this.homeScreenKind();
+    const nudge = loadInstallNudge(dailyKey());
+    const line = this.ui.querySelector<HTMLElement>('[data-install="line"]');
+    if (line) line.hidden = !shouldShowMenuLine(nudge, kind);
+    const card = this.ui.querySelector('[data-install="card"]');
+    if (card) {
+      const fresh = this.buildMenuInstallCard();
+      if (fresh) card.replaceWith(fresh);
+      else card.remove();
+    }
+    if (this.ui.querySelector('[data-install="help"]')) this.showInstallHelp();
   }
 
   private renderGameOver(summary: RunSummary, isBest: boolean): void {

@@ -15,15 +15,30 @@ interface InstallPromptEvent extends Event {
 
 let deferred: InstallPromptEvent | null = null;
 
+type InstallChange = "ready" | "installed";
+const listeners = new Set<(change: InstallChange) => void>();
+
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (event) => {
     // Without this Chrome shows its own mini bar at a moment of its choosing.
     event.preventDefault();
     deferred = event as InstallPromptEvent;
+    for (const listener of listeners) listener("ready");
   });
   window.addEventListener("appinstalled", () => {
     deferred = null;
+    for (const listener of listeners) listener("installed");
   });
+}
+
+/**
+ * Hear when Android offers its install dialog (it often arrives a moment
+ * after the menu is drawn) or reports the arcade installed. Returns the
+ * function that stops listening.
+ */
+export function onInstallChange(listener: (change: InstallChange) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** True when Android has offered an install dialog this visit. */
@@ -53,4 +68,10 @@ export function isStandalone(): boolean {
 export function isIos(): boolean {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** An iPad, whose Safari keeps the Share button at the top rather than below. */
+export function isIpad(): boolean {
+  const ua = navigator.userAgent;
+  return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }

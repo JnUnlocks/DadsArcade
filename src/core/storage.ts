@@ -9,6 +9,7 @@
 import { addFinish, type DayLog, parseDayLog } from "./streak.ts";
 import type { OfferMemory } from "./reminderOffer.ts";
 import { EXISTING } from "./welcome.ts";
+import { type InstallNudge, MAX_CLOSES, parseNudge } from "./installNudge.ts";
 
 const KEY_PLAYER = "hyperdrive.player";
 const KEY_SETTINGS = "hyperdrive.settings";
@@ -24,8 +25,10 @@ const KEY_STREAK_CHEERED = "hyperdrive.streak.cheered";
 const KEY_VISITOR = "hyperdrive.visitor";
 /** The day this phone first opened the arcade, or "existing" (see core/welcome.ts). */
 const KEY_FIRST_SEEN = "hyperdrive.firstSeen";
-/** Set once a newcomer has turned down the home-screen offer. */
+/** v0.36 to v0.59: set when a newcomer turned down the home-screen offer. */
 const KEY_INSTALL_DECLINED = "hyperdrive.installDeclined";
+/** The home-screen offer's closes and snooze (core/installNudge.ts). */
+const KEY_INSTALL_NUDGE = "hyperdrive.installNudge";
 
 export interface Player {
   /** Three-character arcade initials, the way the machine asked for them. */
@@ -357,18 +360,33 @@ export function initFirstSeen(today: string): string {
   }
 }
 
-export function loadInstallDeclined(): boolean {
+/**
+ * The home-screen offer's record. A phone that said NOT NOW to the old card
+ * is carried over once, and the result saved, so its snooze runs from the
+ * day it updated rather than from every day it opens the arcade.
+ */
+export function loadInstallNudge(today: string): InstallNudge {
+  let stored: string | null;
+  let oldDecline: boolean;
   try {
-    return localStorage.getItem(KEY_INSTALL_DECLINED) !== null;
+    stored = localStorage.getItem(KEY_INSTALL_NUDGE);
+    oldDecline = localStorage.getItem(KEY_INSTALL_DECLINED) !== null;
   } catch {
-    return true;
+    // No storage at all: a close couldn't be remembered, so the card would
+    // be back on every visit. Leave it to the GET THE APP line.
+    return { closes: MAX_CLOSES, until: null, added: false };
   }
+  let raw: unknown = null;
+  try {
+    raw = stored ? (JSON.parse(stored) as unknown) : null;
+  } catch {
+    // A damaged record: start fresh.
+  }
+  const nudge = parseNudge(raw, oldDecline, today);
+  if (raw === null && oldDecline) saveInstallNudge(nudge);
+  return nudge;
 }
 
-export function saveInstallDeclined(): void {
-  try {
-    localStorage.setItem(KEY_INSTALL_DECLINED, "1");
-  } catch {
-    // Not worth interrupting anything for.
-  }
+export function saveInstallNudge(nudge: InstallNudge): void {
+  write(KEY_INSTALL_NUDGE, nudge);
 }

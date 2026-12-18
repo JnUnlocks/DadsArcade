@@ -169,6 +169,9 @@ existing Wrangler login, so there's no admin token to leak.
 
 Emulators can't tell you how the controls feel. Worth doing once:
 
+- [ ] In the browser, play one game and go back to the menu: the PLAY IT AS AN
+      APP card shows, SHOW ME HOW has the right steps for the phone, and ✕
+      hides it (GET THE APP at the bottom still opens the steps).
 - [ ] Add to Home Screen, then launch from the icon — no browser bars.
 - [ ] Dragging feels right. Adjust **Settings → Steering speed** to taste.
 - [ ] Tap pause mid-wave; confirm the 3-2-1 countdown before it resumes.

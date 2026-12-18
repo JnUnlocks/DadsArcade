@@ -2808,7 +2808,11 @@ body {
 }
 
 .install-card {
-  padding: calc(12px * var(--ui-scale)) 14px;
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: calc(12px * var(--ui-scale)) 40px calc(12px * var(--ui-scale)) 14px;
   border: 1px solid rgba(70, 224, 255, 0.35);
   border-radius: 14px;
   background: rgba(70, 224, 255, 0.06);
@@ -2839,6 +2843,193 @@ body {
 .install-actions .btn {
   width: auto;
   margin: 0;
+}
+
+/* The home-screen card asks quietly: a smaller button than the menu's own,
+   still a 44px target. */
+.install-card .install-actions .btn {
+  min-width: 0;
+  min-height: calc(44px * var(--ui-scale));
+  padding: 0 18px;
+  font-size: calc(13px * var(--ui-scale));
+}
+
+/* The card's close: a 44px target in the corner, drawn small. */
+.install-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.install-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+  border-radius: 10px;
+}
+
+/* ---------- GET THE APP (src/ui/install.ts) ---------- */
+
+.screen--install {
+  justify-content: flex-start;
+  gap: calc(12px * var(--ui-scale));
+}
+
+.install-help {
+  width: 100%;
+  max-width: 420px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  text-align: left;
+}
+
+.screen p.install-why-title {
+  margin: calc(14px * var(--ui-scale)) 0 6px;
+  color: var(--accent);
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.install-why {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--ink);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.5;
+}
+
+.install-why li::marker {
+  color: var(--accent);
+}
+
+.screen p.install-lead {
+  max-width: none;
+  margin: 0 0 calc(12px * var(--ui-scale));
+  color: var(--ink);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.5;
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: calc(10px * var(--ui-scale)) 12px;
+  border: 1px solid rgba(70, 224, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(70, 224, 255, 0.06);
+}
+
+.install-step-n {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #05070f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.screen p.install-step-text {
+  max-width: none;
+  margin: 1px 0 0;
+  color: var(--ink);
+  font-size: calc(13px * var(--ui-scale));
+  line-height: 1.45;
+}
+
+/* The Share glyph, in a chip so it reads as a button to look for. */
+.install-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px 3px;
+  border-radius: 6px;
+  background: rgba(70, 224, 255, 0.16);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+.install-glyph {
+  width: 15px;
+  height: 18px;
+}
+
+.screen p.install-note {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin: calc(12px * var(--ui-scale)) 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 193, 77, 0.08);
+  border: 1px solid rgba(255, 193, 77, 0.4);
+  color: var(--ink);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.45;
+}
+
+/* iPhone Safari: its buttons are in the bar under the page. */
+.install-pointer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: auto;
+  color: var(--accent);
+  font-size: calc(11px * var(--ui-scale));
+  letter-spacing: 0.06em;
+}
+
+.install-pointer-arrow {
+  font-size: 22px;
+  line-height: 1;
+  animation: install-bob 1.4s ease-in-out infinite;
+}
+
+@keyframes install-bob {
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+@media (max-height: 640px) {
+  .install-pointer {
+    display: none;
+  }
+}
+
+.screen--still .install-pointer-arrow {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-pointer-arrow {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

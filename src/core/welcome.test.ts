@@ -75,26 +75,44 @@ describe("suggestGames", () => {
 });
 
 describe("installKind", () => {
-  const base = { userAgent: "Mozilla/5.0 (iPhone) Safari", standalone: false, canPrompt: false, ios: true };
+  const IPHONE_SAFARI =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+  const IPHONE_CHROME =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1";
+  const ANDROID_CHROME =
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  const ANDROID_FIREFOX = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const base = { userAgent: IPHONE_SAFARI, standalone: false, canPrompt: false, ios: true };
 
   it("offers nothing once on the home screen", () => {
     assert.equal(installKind({ ...base, standalone: true }), null);
+    assert.equal(installKind({ ...base, userAgent: ANDROID_CHROME, ios: false, canPrompt: true, standalone: true }), null);
   });
 
   it("spots Facebook's and Instagram's own browsers", () => {
     assert.equal(installKind({ ...base, userAgent: "Mozilla/5.0 (iPhone) [FBAN/FBIOS;FBAV/480.0]" }), "in-app");
     assert.equal(installKind({ ...base, userAgent: "Mozilla/5.0 Instagram 300.0" }), "in-app");
+    assert.equal(installKind({ ...base, ios: false, userAgent: `${ANDROID_CHROME} [FB_IAB/FB4A;FBAV/480.0]` }), "in-app");
   });
 
   it("uses Android's own dialog when it has offered one", () => {
-    assert.equal(installKind({ ...base, ios: false, canPrompt: true }), "prompt");
+    assert.equal(installKind({ ...base, userAgent: ANDROID_CHROME, ios: false, canPrompt: true }), "prompt");
   });
 
-  it("explains the Share menu on an iPhone", () => {
-    assert.equal(installKind(base), "ios");
+  it("points to the browser menu on Android without that dialog", () => {
+    assert.equal(installKind({ ...base, userAgent: ANDROID_CHROME, ios: false }), "android-menu");
+    assert.equal(installKind({ ...base, userAgent: ANDROID_FIREFOX, ios: false }), "android-menu");
   });
 
-  it("offers nothing on a desktop browser", () => {
-    assert.equal(installKind({ ...base, ios: false, userAgent: "Mozilla/5.0 (Windows NT 10.0)" }), null);
+  it("explains the Share menu on an iPhone, in Safari or another browser", () => {
+    assert.equal(installKind(base), "ios-safari");
+    assert.equal(installKind({ ...base, userAgent: IPHONE_CHROME }), "ios-other");
+    assert.equal(installKind({ ...base, userAgent: IPHONE_SAFARI.replace("Version/18.1", "EdgiOS/131.0") }), "ios-other");
+  });
+
+  it("offers a computer only what its browser offers", () => {
+    assert.equal(installKind({ ...base, ios: false, userAgent: WINDOWS }), null);
+    assert.equal(installKind({ ...base, ios: false, userAgent: WINDOWS, canPrompt: true }), "desktop");
   });
 });

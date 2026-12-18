@@ -34,6 +34,18 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.60.0",
+    date: "2026-12-17",
+    title: "Play the arcade as an app",
+    notes: [
+      "Playing in a browser? After your first game, the menu offers to put the arcade on your home screen. It opens full screen with no address bar in the way, and plays with no signal.",
+      "SHOW ME HOW gives the steps for your phone: iPhone Safari, iPhone Chrome, Android Chrome, Firefox and Samsung. Android phones that can do it in one tap get an ADD IT button.",
+      "Not now? Tap the ✕. It stays away for a week, then a month, and after the third time it's gone for good.",
+      "GET THE APP at the bottom of the menu has the steps whenever you want them.",
+      "On an iPhone the home-screen app keeps its own save, so the steps say so before you add it: your streak and personal bests start fresh there. Scores on the high-score boards stay where they are.",
+    ],
+  },
+  {
     version: "0.59.0",
     date: "2026-12-15",
     title: "BEAT BOLT: three new songs and a Daily Challenge",
