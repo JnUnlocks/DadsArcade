@@ -110,28 +110,54 @@
   color: #5ef3ff;
 }
 
-/* The song picker: arrows either side of the song's name. */
+.bb-covers {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.bb-cover {
+  position: relative;
+  flex: 0 0 calc((100% - 18px) / 4);
+  aspect-ratio: 1;
+  min-width: 44px;
+  border: 2px solid #52496b;
+  border-radius: 10px;
+  background: #22193d url("./covers.webp") 0 0 / 200% 200%;
+  cursor: pointer;
+  overflow: hidden;
+}
+.bb-cover[data-track="wishing-star"] { background-position: 100% 0; }
+.bb-cover[data-track="saints"] { background-position: 0 100%; }
+.bb-cover[data-track="the-entertainer"] { background-position: 100% 100%; }
+.bb-cover[aria-pressed="true"] { border-color: #ffc93a; box-shadow: 0 0 0 2px #ffc93a; }
+.bb-cover:focus-visible { outline: 3px solid white; }
+.bb-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 1px;
+  background: #090623e6;
+  color: white;
+  font: 700 11px/1.1 system-ui, sans-serif;
+}
 .bb-picker {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 4px;
 }
-
-.bb-picker__arrow {
-  width: 44px;
-  height: 44px;
+.bb-listen {
+  padding: 0 10px;
+  min-height: 44px;
   border-radius: 12px;
-  border: 2px solid rgba(94, 243, 255, 0.45);
-  background: rgba(94, 243, 255, 0.08);
+  border: 1px solid #5ef3ff;
+  background: #112748;
   color: #5ef3ff;
-  font-size: 16px;
+  font: bold 12px system-ui, sans-serif;
   cursor: pointer;
 }
-
-.bb-picker__arrow:active {
-  transform: scale(0.94);
-}
+.bb-listen:disabled { opacity: .65; }
 
 .bb-picker__name {
   display: flex;
@@ -153,14 +179,6 @@
   font-size: calc(10px * var(--ui-scale));
   font-style: italic;
   color: rgba(142, 163, 200, 0.75);
-}
-
-.bb-picker__dots {
-  margin: 0;
-  text-align: center;
-  font-size: 9px;
-  letter-spacing: 0.2em;
-  color: #ffc93a;
 }
 
 /* Today's challenge: a ticket of its own above the song picker. */

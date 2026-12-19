@@ -288,6 +288,7 @@ export interface LiveScene {
   beat: number;
   /** 0-1: how lit up the rooftop is, from the combo. */
   energy: number;
+  fever: boolean;
   signs: readonly boolean[];
   reduced: boolean;
   hc: boolean;
@@ -344,6 +345,19 @@ export function drawLive(ctx: CanvasRenderingContext2D, L: Layout, s: LiveScene)
     ctx.fillStyle = lit ? color : "rgba(140, 120, 190, 0.45)";
     ctx.fillText(label, x, y + 0.5);
   });
+
+  // Confetti stays behind the lanes. Fever is visual only.
+  if (s.fever && !s.hc) {
+    ctx.save();
+    for (let i = 0; i < 36; i++) {
+      const t = (i * 0.618 + (s.reduced ? 0 : s.beat / 8)) % 1;
+      const x = i % 2 ? L.stageX - 5 : L.stageX + L.stageW + 5;
+      const y = L.stageTop + t * (L.hitY - L.stageTop);
+      ctx.fillStyle = ["#ffc93a", "#5ef3ff", "#ff4fc8"][i % 3]!;
+      ctx.fillRect(x - 2, y, 4, 6);
+    }
+    ctx.restore();
+  }
 
   // The crowd along the bottom, bouncing harder as the combo grows.
   const base = L.bottom - Math.max(6, L.insetBottom * 0.4);
@@ -638,7 +652,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, L: Layout, hud: HudInfo):
     ctx.font = `700 9px ${FONT}`;
     ctx.textAlign = "right";
     ctx.fillStyle = "#ffe6a8";
-    ctx.fillText("COMBO", L.w - 108, y0 + 44);
+    ctx.fillText(hud.combo >= 25 ? "FEVER" : "COMBO", L.w - 108, y0 + 44);
   }
   // Song progress.
   const px = 14;

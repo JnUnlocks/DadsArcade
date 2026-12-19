@@ -73,6 +73,7 @@ import {
   SIGN_COUNT,
   type Layout,
 } from "./render.ts";
+import { previewTrack } from "./preview.ts";
 import "./beatbolt.css";
 
 const GAME_ID = "beat-bolt";
@@ -489,6 +490,7 @@ class BeatBolt implements GameInstance {
   }
 
   onPause(): void {
+    this.stopPreview?.();
     this.session?.pause();
   }
 
@@ -504,6 +506,7 @@ class BeatBolt implements GameInstance {
   }
 
   destroy(): void {
+    this.stopPreview?.();
     this.destroyed = true;
     this.session?.dispose();
     this.session = null;
@@ -553,7 +556,7 @@ class BeatBolt implements GameInstance {
     drawBackdrop(ctx, L, hc, this.song.theme);
     const beatClock = s ? s.beat : this.song;
     const beat = showStage ? (songMs - beatClock.musicStartMs) / beatClock.beatMs : reduced ? 0 : now / beatClock.beatMs;
-    drawLive(ctx, L, { beat, energy: this.energy, signs: this.signs, reduced, hc });
+    drawLive(ctx, L, { beat, energy: this.energy, fever: (s?.judge.combo ?? 0) >= 25, signs: this.signs, reduced, hc });
 
     const flash = this.flash.map((at, lane) => {
       const held = s ? [...s.down.values()].some((d) => d.lane === lane) : false;
@@ -1187,7 +1190,38 @@ class BeatBolt implements GameInstance {
 
   // ----- Screens -----
 
+  private stopPreview: (() => void) | null = null;
+
+  private previewButton(): HTMLButtonElement {
+    const label = this.save.muted || !this.save.songVolume ? "MUTED" : "▶ LISTEN";
+    const btn = button(label, "bb-listen", () => {
+      if (this.stopPreview) return this.stopPreview();
+      const bus = this.ensureBus();
+      if (!bus || !this.buffer) {
+        btn.textContent = "NO AUDIO";
+        return;
+      }
+      const hide = () => { if (document.hidden) this.stopPreview?.(); };
+      const done = () => {
+        document.removeEventListener("visibilitychange", hide);
+        this.stopPreview = null;
+        btn.textContent = label;
+      };
+      const start = (this.song.musicStartMs + 16 * this.song.beatMs) / 1000;
+      this.stopPreview = previewTrack(bus.ctx, bus.song, this.buffer, start, done);
+      document.addEventListener("visibilitychange", hide);
+      btn.textContent = "■ STOP";
+      const stop = this.stopPreview;
+      if (bus.ctx.state !== "running") void bus.ctx.resume().catch(() => {
+        if (this.stopPreview === stop) stop();
+      });
+    });
+    btn.disabled = !this.buffer || this.save.muted || !this.save.songVolume;
+    return btn;
+  }
+
   private clearRoot(): void {
+    this.stopPreview?.();
     this.root.replaceChildren();
   }
 
@@ -1228,31 +1262,33 @@ class BeatBolt implements GameInstance {
     const panel = el("div", "bb-panel");
     panel.append(this.dailyCard());
 
-    // The song picker: arrows either side, and dots for where you are.
-    const index = SONGS.indexOf(this.song);
+    const covers = el("div", "bb-covers");
+    covers.setAttribute("role", "group");
+    covers.setAttribute("aria-label", "Choose a song");
+    for (const song of SONGS) {
+      const cover = button("", "bb-cover", () => {
+        if (song === this.song) return;
+        this.save.songId = song.id;
+        writeSave(this.save);
+        this.host.sfx("uiMove");
+        this.loadSong(song);
+        this.showTitle();
+      });
+      cover.dataset.track = song.id;
+      cover.setAttribute("aria-label", song.title);
+      cover.setAttribute("aria-pressed", String(song === this.song));
+      cover.append(el("span", "bb-caption", song.title));
+      covers.append(cover);
+    }
+    panel.append(covers);
     const picker = el("div", "bb-picker");
-    const step = (by: number) => () => {
-      const next = SONGS[(index + by + SONGS.length) % SONGS.length]!;
-      this.save.songId = next.id;
-      writeSave(this.save);
-      this.host.sfx("uiMove");
-      this.loadSong(next);
-      this.showTitle();
-    };
-    const prev = button("◀", "bb-picker__arrow", step(-1));
-    prev.setAttribute("aria-label", "Previous song");
-    const next = button("▶", "bb-picker__arrow", step(1));
-    next.setAttribute("aria-label", "Next song");
     const name = el("div", "bb-picker__name");
     name.append(
       el("p", "bb-track", `♪ ${this.song.title.toUpperCase()}`),
       el("p", "bb-picker__about", `${this.song.style} · ${this.song.length}`),
       el("p", "bb-picker__credit", this.song.credit),
     );
-    const dots = el("p", "bb-picker__dots", SONGS.map((song) => (song === this.song ? "●" : "○")).join(" "));
-    dots.setAttribute("aria-label", `Song ${index + 1} of ${SONGS.length}`);
-    name.append(dots);
-    picker.append(prev, name, next);
+    picker.append(name, this.previewButton());
     panel.append(picker);
 
     const pills = el("div", "bb-pills");
@@ -1685,9 +1721,9 @@ export const beatBoltModule: GameModule = {
   howToPlay: [
     "Tap anywhere in a lane as its shape reaches the line near the bottom.",
     "Long notes have a tail: keep your thumb down until the tail ends. On Expert, notes side by side need one thumb each.",
-    "Perfect, Good and Close keep your combo going. A miss or a stray tap breaks it, but the song never stops.",
+    "Perfect, Good and Close keep your combo going. 25 in a row lights up FEVER. A miss or a stray tap breaks it, but the song never stops.",
     "When the rooftop lights count four beats, watch, then play them back to the crowd.",
-    "Pick a song with the arrows. The DAILY CHALLENGE is one song and one twist, the same for everyone today.",
+    "Tap a cover to pick a song. LISTEN plays ten seconds. The DAILY CHALLENGE is one song and one twist, the same for everyone today.",
     "Notes feel early or late? TIMING on the start screen lines Beat Bolt up with your thumbs.",
   ],
   accent: "#ffc93a",
