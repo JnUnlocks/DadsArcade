@@ -18,6 +18,8 @@ const KEY_QUEUE = "hyperdrive.queue";
 const KEY_SEEN_VERSION = "hyperdrive.seenVersion";
 const KEY_DAILY_SEEN = "hyperdrive.dailySeen";
 const KEY_PLAYS = "hyperdrive.plays";
+const KEY_RECENT = "hyperdrive.recent";
+const KEY_HOME = "hyperdrive.home";
 const KEY_REMINDER_OFFER = "hyperdrive.reminderOffer";
 const KEY_STREAK_DAYS = "hyperdrive.streak.days";
 const KEY_STREAK_CHEERED = "hyperdrive.streak.cheered";
@@ -330,6 +332,47 @@ export function countPlay(gameId: string): void {
   const plays = loadPlayCounts();
   plays[gameId] = (plays[gameId] ?? 0) + 1;
   write(KEY_PLAYS, plays);
+  const recent = loadRecent().filter((id) => id !== gameId);
+  write(KEY_RECENT, [gameId, ...recent].slice(0, 6));
+}
+
+/**
+ * The cabinets this device opened most recently, newest first: the home
+ * screen's PICK UP WHERE YOU LEFT OFF. Empty on a phone that has never
+ * played, which hides the row.
+ *
+ * A phone that played before this list existed (v0.62.0) has counts but no
+ * order, so until its next game it gets its most-played few instead: close
+ * enough, and better than a row that only appears after another game.
+ */
+export function loadRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(KEY_RECENT);
+    if (raw) {
+      const list = JSON.parse(raw) as unknown;
+      if (Array.isArray(list)) return list.filter((id): id is string => typeof id === "string");
+    }
+  } catch {
+    // Fall through to the counts.
+  }
+  return Object.entries(loadPlayCounts())
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => id);
+}
+
+/** The last answer from /api/home, for drawing the row with no signal. */
+export function loadHomePicks(): unknown {
+  try {
+    const raw = localStorage.getItem(KEY_HOME);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveHomePicks(picks: unknown): void {
+  write(KEY_HOME, picks);
 }
 
 /**

@@ -5,7 +5,7 @@
  * Games plug in through GameModule and never worry about any of it.
  */
 
-import { flushQueue, reportPlay, submitScore } from "./core/api";
+import { asHomePicks, fetchHomePicks, flushQueue, reportPlay, submitScore } from "./core/api";
 import { AudioEngine, type SoundName } from "./core/audio";
 import type { Track } from "./core/music";
 import type { GameHost, GameInstance, GameModule, RunSummary } from "./core/game";
@@ -20,13 +20,16 @@ import {
   loadDailySeen,
   loadDayLog,
   loadInstallNudge,
+  loadHomePicks,
   loadPlayCounts,
   loadPlayer,
+  loadRecent,
   loadSeenVersion,
   loadSettings,
   loadReminderOffer,
   loadStreakCheered,
   recordBest,
+  saveHomePicks,
   saveInstallNudge,
   savePlayer,
   saveSeenVersion,
@@ -51,7 +54,8 @@ import { buildInitialsPrompt, buildLeaderboardScreen } from "./ui/leaderboard";
 import { separateBoardIds, standaloneBoardIds, standaloneKey } from "./ui/boardFilter";
 import { buildFeedbackScreen, focusFeedback, type FeedbackGame } from "./ui/feedback";
 import { buildHowToScreen, buildSettingsScreen } from "./ui/settings";
-import { MENU_SORT_LABELS, nextMenuSort, sortGames } from "./ui/menuSort";
+import { CATALOG, catalogEntry, continueIds, shelfOrder, SHELVES, type ShelfId } from "./ui/catalog";
+import { NOT_IN_TOP, pickTopFour, weekKey } from "./core/homePicks";
 import { buildStreakScreen, buildStreakStrip } from "./ui/streak";
 import { installKind, isNewcomer, suggestGames, triedCount } from "./core/welcome";
 import {
@@ -100,6 +104,8 @@ export class Shell implements GameHost {
   private shownScoreAt = 0;
   private countdownTimer: number | null = null;
   private elapsedMs = 0;
+  /** The home screen's mood chip, kept while the app is open. */
+  private homeFilter: "all" | ShelfId = "all";
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.view = new View(canvas);
@@ -409,8 +415,14 @@ export class Shell implements GameHost {
       saveStreakCheered(today);
       this.audio.play("voltCharge");
     }
+    const surprise = el("button", "btn home-surprise", "🎲 SURPRISE ME");
+    surprise.setAttribute("aria-label", "Surprise me: open a random game.");
+    surprise.addEventListener("click", () => this.surpriseMe());
+    const header = el("header", "home-header");
+    header.append(el("h1", "", "DAD'S ARCADE"), surprise);
+    screen.classList.add("screen--home");
     screen.append(
-      el("h1", "", "DAD'S ARCADE"),
+      header,
       buildStreakStrip(streak, cheer && !this._settings.reducedMotion, () => {
         this.audio.unlock();
         this.audio.play("uiSelect");
@@ -439,51 +451,95 @@ export class Shell implements GameHost {
       );
     }
 
-    // A newcomer back from their first game: what to try next, and the offer
-    // to keep the arcade on the home screen. Not before the first game, when
-    // the whole menu is the suggestion, and never for a phone that had the
-    // arcade before (core/welcome.ts).
-    const welcome = this.buildMenuWelcome();
-    if (welcome) screen.append(welcome);
+    // PICK UP WHERE YOU LEFT OFF: the last few this phone opened. Nothing
+    // for a phone that has never played.
+    const known = new Set(this.games.map((game) => game.id));
+    const recent = continueIds(loadRecent(), known);
+    if (recent.length > 0) {
+      const row = el("div", "home-continue");
+      for (const id of recent) {
+        const game = this.games.find((g) => g.id === id);
+        if (game) row.append(this.buildTile(game, "continue"));
+      }
+      screen.append(this.homeHeading("PICK UP WHERE YOU LEFT OFF"), row);
+    }
+
+    // TOP 4 THIS WEEK. Drawn at once from the last answer this phone had (or
+    // worked out here with no answer at all), then brought up to date from
+    // /api/home in place, so the screen doesn't replay its entrance.
+    const topGrid = el("div", "home-top");
+    const shelves = el("div", "home-shelves");
+    let shown = asHomePicks(loadHomePicks());
+    const drawPicks = () => {
+      topGrid.replaceChildren(...this.topFour(shown).map((game, i) => this.buildTile(game, i === 0 ? "featured" : "top")));
+      this.fillShelves(shelves, shown ? new Set(shown.active) : null);
+    };
+    drawPicks();
+    void fetchHomePicks().then((fresh) => {
+      if (!fresh) return;
+      saveHomePicks(fresh);
+      if (JSON.stringify(fresh) === JSON.stringify(shown)) return;
+      shown = fresh;
+      if (topGrid.isConnected) drawPicks();
+    });
+    screen.append(this.homeHeading("TOP 4 THIS WEEK"), topGrid);
 
     // Anyone playing in a browser, once they've played a game: the offer to
-    // keep the arcade as an app. Never beside the reminder offer, so the menu
-    // asks one thing at a time (core/installNudge.ts).
+    // keep the arcade as an app. Under the games rather than over them, and
+    // never beside the reminder offer, so the screen asks one thing at a time
+    // (core/installNudge.ts).
     if (!offeringReminder) {
       const card = this.buildMenuInstallCard();
       if (card) screen.append(card);
     }
 
-    // A grid of cabinets rather than a column of full-width buttons. Each
-    // game already draws its own marquee art through GameModule.drawIcon --
-    // which, until now, nothing in the app ever called. Five machines stacked
-    // as buttons-plus-blurbs overflowed the screen; as tiles they fit, and the
-    // floor finally looks like an arcade instead of a list.
-    const cabinets = el("div", "cabinets");
-    // LEARN & PLAY sits under the arcade machines, sorted the same way, on
-    // wide tiles that lead with the game's character (GameModule.section).
-    const learning = el("div", "cabinets cabinets--learn");
-    const fillCabinets = () => {
-      const ordered = sortGames(this.games, this._settings.menuSort, loadPlayCounts());
-      cabinets.replaceChildren(
-        ...ordered.filter((game) => !game.section).map((game) => this.buildCabinet(game)),
-      );
-      learning.replaceChildren(
-        ...ordered.filter((game) => game.section === "learn").map((game) => this.buildCabinet(game)),
-      );
+    // Mood chips: one tap shows just that shelf, laid out whole.
+    const chips = el("div", "home-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Show games by mood");
+    const chipList: { id: "all" | ShelfId; label: string }[] = [
+      { id: "all", label: "All" },
+      ...SHELVES.map((shelf) => ({ id: shelf.id, label: shelf.chip })),
+    ];
+    const markChips = () => {
+      for (const chip of chips.querySelectorAll<HTMLElement>(".home-chip")) {
+        const on = chip.dataset.chip === this.homeFilter;
+        chip.classList.toggle("home-chip--on", on);
+        chip.setAttribute("aria-pressed", String(on));
+      }
     };
-    fillCabinets();
-    screen.append(cabinets);
-    if (learning.childElementCount > 0) {
-      screen.append(el("h2", "menu-section", "LEARN & PLAY"), learning);
+    for (const { id, label } of chipList) {
+      const chip = el("button", "home-chip", label);
+      chip.dataset.chip = id;
+      chip.addEventListener("click", () => {
+        this.audio.unlock();
+        this.audio.play("uiMove");
+        this.homeFilter = id;
+        markChips();
+        this.fillShelves(shelves, shown ? new Set(shown.active) : null);
+      });
+      chips.append(chip);
+    }
+    markChips();
+    shelves.addEventListener("home-filter", () => markChips());
+    screen.append(chips, shelves);
+
+    // LEARN AND PLAY: one card at the bottom, holding the learning cabinets
+    // as they have always been, on wide tiles that lead with the character.
+    const learn = this.games.filter((game) => game.section === "learn");
+    if (learn.length > 0) {
+      const card = el("section", "home-learn");
+      card.append(el("h2", "menu-section", "LEARN AND PLAY"));
+      const tiles = el("div", "cabinets cabinets--learn");
+      tiles.append(...learn.map((game) => this.buildCabinet(game)));
+      card.append(tiles);
+      screen.append(card);
     }
 
     const board = el("button", "btn btn--ghost", "HIGH SCORES");
     board.addEventListener("click", () => {
       this.audio.unlock();
       this.audio.play("uiSelect");
-      // All games. This used to open games[0], so the menu could only ever
-      // show Starfighter's board.
       this.showLeaderboard(null);
     });
 
@@ -494,27 +550,8 @@ export class Shell implements GameHost {
       this.showSettings();
     });
 
-    // One button that steps through the orders, rather than a picker: there
-    // are three of them, and the cabinets rearranging under your thumb is all
-    // the explanation it needs. Only the grid is rebuilt, so the screen
-    // doesn't replay its entrance on every tap.
-    const sort = el("button", "btn btn--ghost");
-    const labelSort = () => {
-      const label = MENU_SORT_LABELS[this._settings.menuSort];
-      sort.textContent = `SORT: ${label}`;
-      sort.setAttribute("aria-label", `Sort games. Currently ${label}.`);
-    };
-    labelSort();
-    sort.addEventListener("click", () => {
-      this.audio.unlock();
-      this.audio.play("uiMove");
-      this.updateSettings({ menuSort: nextMenuSort(this._settings.menuSort) });
-      labelSort();
-      fillCabinets();
-    });
-
     const actions = el("div", "menu-actions");
-    actions.append(settings, sort);
+    actions.append(board, settings);
 
     const about = el("button", "btn btn--quiet", "ⓘ  THE STORY");
     about.addEventListener("click", () => {
@@ -523,10 +560,6 @@ export class Shell implements GameHost {
       this.showAbout();
     });
 
-    // On the same line as THE STORY rather than below it: the menu already
-    // fills a phone screen, and a seventh row would push it into scrolling.
-    // The version number lives on the notes screen and in Settings; here the
-    // label has to share a line with THE STORY on a 360px-wide phone.
     const whatsNew = el("button", "btn btn--quiet", "WHAT'S NEW");
     if (unseenReleases(loadSeenVersion()).length > 0) {
       // The badge is the only reason anyone opens release notes, and it only
@@ -553,8 +586,166 @@ export class Shell implements GameHost {
     const footer = el("div", "menu-footer");
     footer.append(about, whatsNew, getApp);
 
-    screen.append(board, actions, footer);
+    screen.append(actions, footer);
     this.ui.append(screen);
+  }
+
+  // ----- The home screen's pieces -----
+
+  private homeHeading(text: string, seeAll?: () => void): HTMLElement {
+    const heading = el("div", "home-heading");
+    heading.append(el("h2", "", text));
+    if (seeAll) {
+      const button = el("button", "home-see-all", "See all");
+      button.setAttribute("aria-label", `See all ${text.toLowerCase()} games`);
+      button.addEventListener("click", seeAll);
+      heading.append(button);
+    }
+    return heading;
+  }
+
+  /**
+   * This week's four, as games. Spot 1 falls back to the rotation when the
+   * pinned game isn't on this phone yet (pinned ahead of its launch), and
+   * the row is filled from the arcade's order when the server's answer is
+   * short or hasn't arrived.
+   */
+  private topFour(picks: ReturnType<typeof asHomePicks>): GameModule[] {
+    const byId = (id: string) => this.games.find((game) => game.id === id);
+    const order = this.games.map((game) => game.id);
+    const week = weekKey(Date.now());
+    const current = picks && picks.week === week ? picks : null;
+    const ids =
+      current && byId(current.top[0] ?? "")
+        ? current.top
+        : pickTopFour({ week, ranked: current ? current.top.slice(1) : [], fallback: order }).top;
+    const games: GameModule[] = [];
+    for (const id of [...ids, ...order]) {
+      const game = byId(id);
+      if (game && !game.section && !NOT_IN_TOP.has(id) && !games.includes(game)) games.push(game);
+      if (games.length === 4) break;
+    }
+    return games;
+  }
+
+  /** The shelves, or the one the chip picked, laid out whole. */
+  private fillShelves(container: HTMLElement, active: ReadonlySet<string> | null): void {
+    const filter = this.homeFilter;
+    const sections: HTMLElement[] = [];
+    for (const shelf of SHELVES) {
+      if (filter !== "all" && filter !== shelf.id) continue;
+      const games = shelfOrder(
+        this.games.filter((game) => !game.section && (CATALOG[game.id]?.shelf ?? catalogEntry(game.id).shelf) === shelf.id),
+        active,
+      );
+      if (games.length === 0) continue;
+      const section = el("section", "home-shelf");
+      const whole = filter !== "all";
+      section.append(
+        this.homeHeading(
+          shelf.title,
+          whole
+            ? undefined
+            : () => {
+                this.audio.unlock();
+                this.audio.play("uiMove");
+                this.homeFilter = shelf.id;
+                this.fillShelves(container, active);
+                container.dispatchEvent(new Event("home-filter"));
+              },
+        ),
+      );
+      const row = el("div", whole ? "home-row home-row--whole" : "home-row");
+      row.append(...games.map((game) => this.buildTile(game, "shelf")));
+      section.append(row);
+      sections.push(section);
+    }
+    container.replaceChildren(...sections);
+  }
+
+  /** SURPRISE ME: any arcade game but the last one played and the two that aren't solo games. */
+  private surpriseMe(): void {
+    const last = loadRecent()[0];
+    const skip = new Set(["word-finder", "black-disc", last]);
+    const pool = this.games.filter((game) => !game.section && !skip.has(game.id));
+    const game = pool[Math.floor(Math.random() * pool.length)];
+    if (!game) return;
+    this.audio.unlock();
+    this.audio.play("uiSelect");
+    countPlay(game.id);
+    this.startGame(game);
+  }
+
+  /** A tile on the home screen: art, name, what it is and how long it takes. */
+  private buildTile(game: GameModule, kind: "continue" | "featured" | "top" | "shelf"): HTMLElement {
+    const entry = catalogEntry(game.id);
+    const button = el("button", `tile tile--${kind === "featured" ? "top tile--featured" : kind}`);
+    button.style.setProperty("--cabinet-accent", game.accent);
+    const fresh = this.hasFreshDaily(game);
+    button.setAttribute(
+      "aria-label",
+      `${game.title}. ${entry.line || game.blurb}.` +
+        (entry.time ? ` About ${entry.time}.` : "") +
+        (kind === "featured" ? " Featured this week." : "") +
+        (game.beta ? " Still being tested." : "") +
+        (fresh ? " Today's challenge is up." : ""),
+    );
+    const art = this.cabinetArt(game, kind === "continue" ? 40 : kind === "shelf" ? 56 : 64);
+    art.classList.add("tile-art");
+    const name = el("span", "tile-name", kind === "continue" ? (game.shortTitle ?? game.title) : game.title);
+    button.append(art, name);
+    if (kind !== "continue") {
+      if (entry.line) button.append(el("span", "tile-line", entry.line));
+      if (entry.time) button.append(el("span", "tile-time", `⏱ ${entry.time}`));
+    }
+    if (kind === "featured") button.append(el("span", "tile-ribbon", "★ FEATURED"));
+    if (kind !== "continue") {
+      if (game.beta) {
+        button.append(el("span", "cabinet-badge cabinet-badge--beta", "BETA"));
+      } else if (game.newUntil && dailyKey() <= game.newUntil) {
+        button.append(el("span", "cabinet-badge cabinet-badge--new", "NEW"));
+      }
+    }
+    if (fresh) button.append(el("span", "cabinet-badge", "TODAY"));
+    button.addEventListener("click", () => {
+      this.audio.unlock(); // must happen inside a real gesture
+      this.audio.play("uiSelect");
+      countPlay(game.id);
+      this.startGame(game);
+    });
+    return button;
+  }
+
+  /** Today's challenge exists whether or not anyone opens the cabinet to find it. */
+  private hasFreshDaily(game: GameModule): boolean {
+    return (
+      (game.hasDailyChallenge === true || game.dailyWithoutBoard === true) &&
+      loadDailySeen()[game.id] !== dailyKey()
+    );
+  }
+
+  /** A cabinet's picture: its painted icon, or its drawn marquee. */
+  private cabinetArt(game: GameModule, size: number): HTMLElement {
+    if (game.iconImage) {
+      const img = document.createElement("img");
+      img.className = "cabinet-art--icon";
+      img.src = game.iconImage;
+      img.alt = "";
+      img.decoding = "async";
+      img.setAttribute("aria-hidden", "true");
+      return img;
+    }
+    const canvas = document.createElement("canvas");
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      game.drawIcon(ctx, size);
+    }
+    canvas.setAttribute("aria-hidden", "true");
+    return canvas;
   }
 
   /** One cabinet tile: marquee art, name, and the game's accent colour. */
@@ -938,14 +1129,6 @@ export class Shell implements GameHost {
       countPlay(game.id);
       this.startGame(game);
     });
-  }
-
-  private buildMenuWelcome(): HTMLElement | null {
-    if (!this.isNewcomer() || triedCount(loadPlayCounts()) === 0) return null;
-    const box = el("div", "welcome");
-    const row = this.buildTryAnotherRow("NEW HERE? TRY THESE NEXT", null);
-    if (row) box.append(row);
-    return box.childElementCount > 0 ? box : null;
   }
 
   // ----- The home-screen offer (core/installNudge.ts, ui/install.ts) -----

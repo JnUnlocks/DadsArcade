@@ -13,6 +13,7 @@ import {
   type Player,
   type QueuedScore,
 } from "./storage";
+import type { HomePicks } from "./homePicks";
 
 export interface LeaderboardRow {
   initials: string;
@@ -235,4 +236,28 @@ async function request(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The home screen's TOP 4 THIS WEEK and which cabinets were played lately
+ * (worker/home.ts). Null with no signal, or anything else wrong: the home
+ * screen then draws from what it had last time.
+ */
+export async function fetchHomePicks(): Promise<HomePicks | null> {
+  const response = await request("/api/home", { method: "GET" });
+  if (!response?.ok) return null;
+  try {
+    return asHomePicks(await response.json());
+  } catch {
+    return null;
+  }
+}
+
+/** A stored or fetched answer, checked, or null if it isn't one. */
+export function asHomePicks(value: unknown): HomePicks | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Partial<HomePicks>;
+  const ids = (list: unknown) => Array.isArray(list) && list.every((id) => typeof id === "string");
+  if (typeof v.week !== "string" || !ids(v.top) || !ids(v.active)) return null;
+  return { week: v.week, top: v.top as string[], pinned: v.pinned === true, active: v.active as string[] };
 }

@@ -3132,3 +3132,318 @@ body {
   border-color: var(--accent);
   color: #05070f;
 }
+
+/* ---------- Home screen (v0.62.0) ----------
+
+   Top to bottom: header with SURPRISE ME, the streak strip, PICK UP WHERE
+   YOU LEFT OFF, TOP 4 THIS WEEK, mood chips, a sideways shelf per mood, and
+   LEARN AND PLAY. It scrolls: 24 cabinets never fitted one phone screen, and
+   the shelves are there so nobody has to read all of them at once. */
+.screen--home {
+  justify-content: flex-start;
+  gap: calc(12px * var(--ui-scale));
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.screen--home > * {
+  width: 100%;
+  max-width: 440px;
+  flex-shrink: 0;
+}
+
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.screen--home .home-header h1 {
+  font-size: calc(21px * var(--ui-scale));
+  letter-spacing: 0.12em;
+  text-align: left;
+  margin: 0;
+}
+
+.home-surprise.btn {
+  min-width: 0;
+  min-height: calc(44px * var(--ui-scale));
+  padding: 0 12px;
+  font-size: calc(11px * var(--ui-scale));
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  border-color: var(--accent-warm);
+  color: var(--accent-warm);
+  background: rgba(255, 193, 77, 0.1);
+}
+
+.home-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: calc(6px * var(--ui-scale));
+}
+
+.screen .home-heading h2 {
+  margin: 0;
+  font-size: calc(11px * var(--ui-scale));
+  letter-spacing: 0.16em;
+  color: var(--accent-warm);
+  text-align: left;
+}
+
+.home-see-all {
+  appearance: none;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font);
+  font-size: calc(11px * var(--ui-scale));
+  padding: 8px 0 8px 12px;
+  cursor: pointer;
+}
+
+/* Every home tile: the game's accent tints it, as on the old cabinets. */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: calc(10px * var(--ui-scale)) 8px;
+  border-radius: 14px;
+  border: 2px solid var(--cabinet-accent, var(--edge));
+  background: color-mix(in srgb, var(--cabinet-accent, #46e0ff) 14%, rgba(8, 14, 30, 0.92));
+  color: var(--ink);
+  font-family: var(--font);
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+  transition: transform 0.08s ease;
+}
+
+.tile:active {
+  transform: scale(0.96);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tile-art {
+  width: calc(56px * var(--ui-scale));
+  height: calc(56px * var(--ui-scale));
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+img.tile-art {
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.tile-name {
+  font-size: calc(9.5px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* What it is: a line, wrapping to two at most on a narrow shelf tile, and cut
+   short with an ellipsis if a large-text setting makes it longer still. */
+.tile-line {
+  max-width: 100%;
+  font-size: calc(8.5px * var(--ui-scale));
+  line-height: 1.3;
+  color: var(--dim);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.tile-time {
+  margin-top: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font-size: calc(8px * var(--ui-scale));
+  letter-spacing: 0.04em;
+}
+
+/* PICK UP WHERE YOU LEFT OFF: small, three across. */
+.home-continue {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tile--continue {
+  padding: 8px 6px;
+}
+
+.tile--continue .tile-art {
+  width: calc(40px * var(--ui-scale));
+  height: calc(40px * var(--ui-scale));
+}
+
+.tile--continue .tile-name {
+  font-size: calc(8.5px * var(--ui-scale));
+}
+
+/* TOP 4 THIS WEEK: big, two by two. */
+.home-top {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.tile--top {
+  padding-top: calc(14px * var(--ui-scale));
+}
+
+.tile--top .tile-art {
+  width: calc(64px * var(--ui-scale));
+  height: calc(64px * var(--ui-scale));
+}
+
+.tile--top .tile-name {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+
+.tile--featured {
+  border-color: var(--accent-warm);
+  box-shadow: 0 0 18px rgba(255, 193, 77, 0.35);
+  padding-top: calc(24px * var(--ui-scale));
+}
+
+/* Featured's ribbon sits across the top, where BETA and TODAY can't reach. */
+.tile-ribbon {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: var(--accent-warm);
+  color: #120b1f;
+  font-size: calc(8px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.tile--featured .cabinet-badge {
+  top: calc(22px * var(--ui-scale));
+}
+
+/* Mood chips. */
+.home-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+  margin-top: calc(6px * var(--ui-scale));
+}
+
+.home-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.home-chip {
+  appearance: none;
+  flex-shrink: 0;
+  min-height: calc(36px * var(--ui-scale));
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(142, 163, 200, 0.4);
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--font);
+  font-size: calc(10.5px * var(--ui-scale));
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-chip--on {
+  border-color: var(--accent);
+  background: rgba(70, 224, 255, 0.16);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.home-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui-scale));
+}
+
+/* A shelf scrolls sideways, edge to edge, with the next tile peeking in so
+   it's plain there's more. */
+.home-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 2px 16px 6px;
+  scroll-padding: 0 16px;
+}
+
+.home-row::-webkit-scrollbar {
+  display: none;
+}
+
+.home-row .tile {
+  flex: 0 0 calc(124px * var(--ui-scale));
+  scroll-snap-align: start;
+}
+
+/* A mood picked: its shelf laid out whole, three across. */
+.home-row--whole {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(104px * var(--ui-scale)), 1fr));
+  overflow: visible;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.home-row--whole .tile {
+  flex: none;
+}
+
+.home-learn {
+  margin-top: calc(6px * var(--ui-scale));
+  padding: 10px 12px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 40%, transparent);
+  border-radius: 16px;
+  background: rgba(255, 193, 77, 0.05);
+}
+
+.screen .home-learn .menu-section {
+  margin: 0 0 10px;
+  max-width: none;
+  font-size: calc(12px * var(--ui-scale));
+  letter-spacing: 0.18em;
+}
+
+.home-learn .cabinets {
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+  }
+  .tile:active {
+    transform: none;
+  }
+}

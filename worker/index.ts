@@ -19,6 +19,7 @@
 import { ADMIN_PAGE_HTML } from "./admin-page";
 import { dueForReminder, isPushEndpoint, isTimeZone, localTime, vapidAuthorization } from "./push";
 import { contentRunway } from "./runway";
+import { deleteAdminPin, getAdminHome, getHome, postAdminPin } from "./home";
 
 export interface Env {
   DB: D1Database;
@@ -179,6 +180,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     }
   }
 
+  if (pathname === "/api/home" && request.method === "GET") {
+    return getHome(env);
+  }
   if (pathname === "/api/plays" && request.method === "POST") {
     return postPlay(request, env);
   }
@@ -230,6 +234,15 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     }
     if (pathname === "/api/admin/mine" && request.method === "DELETE") {
       return deleteMine(env, url);
+    }
+    if (pathname === "/api/admin/home" && request.method === "GET") {
+      return getAdminHome(env);
+    }
+    if (pathname === "/api/admin/featured" && request.method === "POST") {
+      return postAdminPin(request, env);
+    }
+    if (pathname === "/api/admin/featured" && request.method === "DELETE") {
+      return deleteAdminPin(env);
     }
     return json({ error: "not_found" }, 404);
   }

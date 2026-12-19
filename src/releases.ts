@@ -34,6 +34,19 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.62.0",
+    date: "2026-12-19",
+    title: "A new home screen",
+    notes: [
+      "The front page is easier to find your way around. PICK UP WHERE YOU LEFT OFF has the games you played last, and TOP 4 THIS WEEK has the four everyone's playing, with one FEATURED game that changes every Monday.",
+      "Can't decide? SURPRISE ME at the top opens a game at random.",
+      "Tap Puzzles, Action, Cards or Riley's corner to see just those games. Each row scrolls sideways, and SEE ALL shows the whole row at once.",
+      "Every game now says what it is and about how long it takes.",
+      "Fact Frenzy and Word Workshop are together in LEARN AND PLAY at the bottom.",
+      "The SORT button is gone: the rows do that job now.",
+    ],
+  },
+  {
     version: "0.61.0",
     date: "2026-12-19",
     title: "BEAT BOLT: two new songs, song previews and FEVER",

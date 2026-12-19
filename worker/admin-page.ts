@@ -43,7 +43,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   p.hint, .hint { color: var(--dim); font-size: 13px; margin: 4px 0 12px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
   label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
-  input[type="password"] {
+  input[type="password"], #pinGame {
     width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid #2c3550;
     border-radius: 8px; color: var(--text); font-size: 16px;
   }
@@ -190,6 +190,9 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   </section>
 
   <section class="tab" id="tab-games">
+    <h2>Home screen — Top 4 this week</h2>
+    <div class="card" id="homeCard"><span class="muted">Loading…</span></div>
+
     <h2>Plays per day</h2>
     <div class="card">
       <div class="chart" id="playsChart"></div>
@@ -895,6 +898,48 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     if (btn) showTab(btn.dataset.goto, true);
   });
 
+  // ---- home screen: Top 4 and Pin to Featured ----
+  var homeCard = document.getElementById("homeCard");
+  function loadHome() {
+    api("GET", "/api/admin/home").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+      if (!h) { homeCard.innerHTML = "<span class='muted'>Couldn't load the home screen picks.</span>"; return; }
+      var spots = h.top.map(function (id, i) {
+        return "<li>" + (i === 0 ? "<b>Featured:</b> " : "") + esc(id) + "</li>";
+      }).join("");
+      var options = h.games.map(function (id) { return "<option value='" + esc(id) + "'></option>"; }).join("");
+      homeCard.innerHTML =
+        "<p class='hint' style='margin-top:0'>Week of " + esc(shortDay(h.week)) + ". Changes Monday at midnight New York time. " +
+        "Spots 2–4 are the most played of the last 14 days, shuffled.</p>" +
+        "<ol style='margin:0 0 10px 18px;padding:0'>" + spots + "</ol>" +
+        (h.pinned
+          ? "<p style='margin:0 0 8px'>📌 <b>" + esc(h.pin) + "</b> is pinned to Featured. Without the pin it would be " + esc(h.rotation) + ".</p>" +
+            "<button id='unpinFeatured'>Unpin</button>"
+          : "<p class='hint' style='margin:0 0 8px'>Featured is taking turns: " + esc(h.rotation) + " this week. Pin a game to hold spot 1 until you unpin it. Sudoku can't be Featured. A game that isn't out yet can be typed in; phones keep the rotation's pick until they have it.</p>" +
+            "<input id='pinGame' list='pinGames' placeholder='game id, e.g. plasma-sort' autocapitalize='off' spellcheck='false' style='max-width:220px'/>" +
+            "<datalist id='pinGames'>" + options + "</datalist> <button id='pinFeatured'>Pin to Featured</button>") +
+        "<p class='hint' style='margin:8px 0 0'>Phones pick up a change within 15 minutes.</p>";
+    }).catch(function () { homeCard.innerHTML = "<span class='muted'>Couldn't reach the server.</span>"; });
+  }
+  homeCard.addEventListener("click", function (event) {
+    var btn = event.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "pinFeatured") {
+      var id = (document.getElementById("pinGame").value || "").trim().toLowerCase();
+      if (!id) return;
+      btn.disabled = true;
+      api("POST", "/api/admin/featured", { gameId: id }).then(function (r) {
+        statusEl.textContent = r.ok ? "Pinned " + id + " to Featured." : "Couldn't pin (" + r.status + ")";
+        loadHome();
+      });
+    } else if (btn.id === "unpinFeatured") {
+      btn.disabled = true;
+      api("DELETE", "/api/admin/featured").then(function (r) {
+        statusEl.textContent = r.ok ? "Unpinned. Featured is back to taking turns." : "Couldn't unpin (" + r.status + ")";
+        loadHome();
+      });
+    }
+  });
+
   // ---- login and loading ----
   function showLogin(message) {
     loginEl.style.display = "block";
@@ -923,6 +968,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
         if (!d) return;
         showDashboard();
         render(d);
+        loadHome();
         statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
       })
       .catch(function () { statusEl.textContent = "Couldn't reach the server."; });

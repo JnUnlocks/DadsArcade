@@ -197,3 +197,18 @@ CREATE TABLE IF NOT EXISTS reminders (
   last_sent_day TEXT,              -- YYYY-MM-DD in tz
   created_at    INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- The home screen's TOP 4 THIS WEEK (src/core/homePicks.ts), and what it is
+-- worked out from. Small key/value rows, read by GET /api/home:
+--   'pin'               a game id Justin pinned to Featured from /admin
+--   'week:YYYY-MM-DD'   that week's most-played list (JSON), written once by
+--                       the first visit after Monday midnight New York time,
+--                       so everyone sees the same four all week
+--   'active:YYYY-MM-DD' the games with a play in the 7 days to that New York
+--                       day (JSON), written once a day
+-- Old week: and active: rows are deleted as new ones are written.
+CREATE TABLE IF NOT EXISTS home_state (
+  key        TEXT    PRIMARY KEY,
+  value      TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;

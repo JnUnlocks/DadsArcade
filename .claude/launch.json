@@ -21,6 +21,15 @@
         "4173"
       ],
       "port": 4173
+    },
+    {
+      "name": "arcade-worker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "cf:dev"
+      ],
+      "port": 8787
     }
   ]
 }
