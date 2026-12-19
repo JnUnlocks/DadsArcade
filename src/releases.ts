@@ -34,13 +34,26 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
-    version: "0.63.0",
+    version: "0.64.0",
     date: "2026-12-19",
     title: "GLOW HOCKEY: neon air hockey (BETA)",
     notes: [
       "Challenge the computer in Classic, or share a tablet in Local Two Player. First to five goals wins.",
       "Try five Bank Shots: hit the amber rail once, then score in the far goal. Use the optional Aim Guide to learn the angles.",
       "Classic streaks and Bank Shots bests stay on this device. The game is in BETA: send feedback from the pause screen.",
+    ],
+  },
+  {
+    version: "0.63.0",
+    date: "2026-12-19",
+    title: "New card game: GIN RUMMY",
+    notes: [
+      "GIN RUMMY is on the Cards shelf: you against the computer, first to 100 wins the match.",
+      "Tap the deck or the discard pile to draw, then tap a card to discard it. Your hand sorts itself, underlines your melds in color, and counts your deadwood.",
+      "Get down to 10 or less and the game asks if you want to knock. No deadwood at all is GIN, worth 25 extra. Knock too soon and the computer can undercut you for 25.",
+      "Stuck? HINT suggests what to draw or discard, and tells you why. The ? button has the rules with pictures.",
+      "The computer plays fair: it never sees your cards or the deck. Leave in the middle of a match and it's still there when you come back.",
+      "Your match points go on the high scores, plus 100 when you win the match.",
     ],
   },
   {

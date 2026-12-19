@@ -67,6 +67,9 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
 
   // ----- Cards -----
   solitaire: { shelf: "cards", line: "Classic Klondike on green felt", time: "5 min" },
+  // New 2026-12-19, so its time is an estimate: a match to 100 is usually
+  // five or six hands of two or three minutes each.
+  "gin-rummy": { shelf: "cards", line: "Knock, go gin, beat the computer", time: "15 min" },
 
   // ----- Multiplayer: games for a room full of people -----
   "black-disc": { shelf: "multiplayer", line: "Party guessing game, pass the phone", time: "10 min" },

@@ -123,7 +123,7 @@ const PIPS: Record<number, readonly [number, number][]> = {
 };
 
 /** Draw a face-up card with its top-left corner at the origin. */
-function drawFace(ctx: CanvasRenderingContext2D, card: Card, w: number, h: number): void {
+export function drawFace(ctx: CanvasRenderingContext2D, card: Card, w: number, h: number): void {
   const r = Math.max(2, w * 0.07);
   roundRect(ctx, 0.5, 0.5, w - 1, h - 1, r);
   ctx.fillStyle = FACE;
@@ -252,7 +252,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, card: Card, w: number, h: numb
 }
 
 /** Draw a card back with its top-left corner at the origin. */
-function drawBack(ctx: CanvasRenderingContext2D, back: BackId, w: number, h: number): void {
+export function drawBack(ctx: CanvasRenderingContext2D, back: BackId, w: number, h: number): void {
   const r = Math.max(2, w * 0.07);
   roundRect(ctx, 0.5, 0.5, w - 1, h - 1, r);
   ctx.fillStyle = FACE;

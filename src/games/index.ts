@@ -30,6 +30,7 @@ import { reflexRushModule } from "./reflexrush";
 import { factFrenzyModule } from "./factfrenzy";
 import { wordWorkshopModule } from "./wordworkshop";
 import { beatBoltModule } from "./beatbolt";
+import { ginRummyModule } from "./ginrummy";
 import { glowHockeyModule } from "./glowhockey";
 
 export const GAMES: GameModule[] = [
@@ -50,6 +51,9 @@ export const GAMES: GameModule[] = [
   // tries it on their phones, next to the other newest cabinet.
   beatBoltModule,
   glowHockeyModule,
+  // The newest card game (2026-12-19), next to the other new cabinets while
+  // it wears its NEW badge.
+  ginRummyModule,
   // Brickfall was the second most likely to bring a player back.
   brickfallModule,
   reflexRushModule,

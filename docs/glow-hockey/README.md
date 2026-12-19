@@ -1,6 +1,6 @@
 # Glow Hockey — beta release handoff
 
-**Status:** proposed Dad’s Arcade cabinet, awaiting developer review and real-device acceptance. This PR must not deploy automatically. Base: main at `b69c73b`.
+**Status:** proposed Dad’s Arcade cabinet, awaiting developer review and real-device acceptance. This PR must not deploy automatically. Originally cut from main at `b69c73b`; updated with Gin Rummy release `444156c` before review.
 
 ## What ships
 - Classic: portrait CPU match, first to five, Standard and Expert, one-thumb relative drag, mouse and Arrow/WASD.
@@ -32,7 +32,7 @@ The [original developer prompt](DEVELOPER_PROMPT.md) is preserved as the gamepla
 | `physics.test.ts`, `records.test.ts` | Physics, qualifying samples, local best and streak tests |
 | `hockey.css`, `cover.webp` | In-game UI and cabinet art |
 | `src/games/index.ts`, `src/ui/catalog.ts` | Registry and Action shelf |
-| `src/releases.ts`, `package*.json`, `public/sw.js` | Proposed 0.63.0 and cache version |
+| `src/releases.ts`, `package*.json`, `public/sw.js` | Proposed 0.64.0 and cache version |
 | `public/sw.js`, existing Vite/Worker config | Existing offline and delivery pipeline; no new secrets |
 
 Core tuning constants: puck 10 radius / 1150 units per second max, mallet 25 radius / 680 player max, CPU 350 Standard / 490 Expert, CPU reaction 180 ms / 75 ms. Goal width 110 logical units (post geometry narrows effective opening). Physics sample swipes use 565 units/second; all five are tested through actual mallet collisions and the same bank validator.

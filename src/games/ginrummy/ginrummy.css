@@ -1,0 +1,679 @@
+/*
+ * Gin Rummy's table: navy card-room felt, the computer's hand across the
+ * top, the deck and pile in the middle, your hand at the bottom.
+ *
+ * Card sizes come from index.ts as --hw/--hh (your hand), --pw/--ph (the
+ * piles) and --ow/--oh (the computer's), worked out for the screen.
+ */
+
+.gr-root {
+  --gr-ink: #f1f6ff;
+  --gr-dim: #a9c0e6;
+  --gr-gold: #ffd52a;
+  --gr-live: #19dfff;
+  --hw: 56px;
+  --hh: 78px;
+  --pw: 72px;
+  --ph: 100px;
+  --ow: 34px;
+  --oh: 48px;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 10px)
+    calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 10px);
+  background: radial-gradient(ellipse at 50% 40%, #1b5596 0%, #0d2f5a 55%, #071a33 100%);
+  color: var(--gr-ink);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.gr-root button {
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gr-root [hidden] {
+  display: none !important;
+}
+
+.gr-root :focus-visible {
+  outline: 3px solid var(--gr-gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Score across the top (the shared pause button is top right) ---------- */
+
+.gr-top {
+  width: 100%;
+  max-width: 560px;
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 66px;
+}
+
+.gr-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  border: 1px solid rgba(169, 192, 230, 0.35);
+  background: rgba(4, 12, 28, 0.55);
+  color: var(--gr-ink);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.gr-scoreboard,
+.gr-tally {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.gr-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  line-height: 1;
+}
+
+.gr-score-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gr-dim);
+}
+
+.gr-score-num {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-score-to {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gr-dim);
+  text-align: center;
+  max-width: 54px;
+}
+
+.gr-gained {
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gr-gold);
+}
+
+/* ---------- The computer ---------- */
+
+.gr-opp-wrap {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.gr-opp {
+  display: flex;
+  justify-content: center;
+  height: var(--oh);
+  padding-left: calc(var(--ow) * 0.55);
+}
+
+.gr-card--opp {
+  margin-left: calc(var(--ow) * -0.55);
+  width: var(--ow);
+  height: var(--oh);
+}
+
+.gr-say {
+  min-height: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gr-dim);
+  text-align: center;
+}
+
+.gr-say--pop {
+  animation: gr-pop 0.35s ease-out;
+  color: var(--gr-ink);
+}
+
+@keyframes gr-pop {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+/* ---------- Deck and discard pile ---------- */
+
+/* The deck and pile take the room left over, sitting in the middle of it. */
+.gr-table {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 32px;
+  padding: 6px 0;
+}
+
+.gr-pile-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.gr-pile {
+  position: relative;
+  width: var(--pw);
+  height: var(--ph);
+  padding: 0;
+  border: 2px dashed rgba(169, 192, 230, 0.3);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  transition: box-shadow 0.2s;
+}
+
+.gr-pile > * {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: var(--pw);
+  height: var(--ph);
+}
+
+/* A deck with plenty left has some depth to it. */
+.gr-deck:not(.gr-pile--thin) {
+  box-shadow: 3px 3px 0 #0a1f3c, 5px 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+.gr-under {
+  transform: rotate(-4deg);
+  filter: brightness(0.85);
+}
+
+.gr-pile--live {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--gr-live), 0 0 18px rgba(25, 223, 255, 0.55);
+}
+
+.gr-deck.gr-pile--live:not(.gr-pile--thin) {
+  box-shadow: 3px 3px 0 #0a1f3c, 0 0 0 3px var(--gr-live), 0 0 18px rgba(25, 223, 255, 0.55);
+}
+
+.gr-pile--hint,
+.gr-deck.gr-pile--hint:not(.gr-pile--thin) {
+  box-shadow: 0 0 0 4px var(--gr-gold), 0 0 22px rgba(255, 213, 42, 0.7);
+  animation: gr-throb 1s ease-in-out infinite;
+}
+
+.gr-count {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gr-dim);
+}
+
+/* ---------- Cards ---------- */
+
+.gr-card {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  flex: none;
+}
+
+.gr-card canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.gr-card--pile {
+  width: var(--pw);
+  height: var(--ph);
+}
+
+/* Overlapped like a held hand: each card leaves var(--step) showing. */
+.gr-card--hand {
+  width: var(--hw);
+  height: var(--hh);
+  margin-right: calc(var(--step) - var(--hw));
+  margin-bottom: 9px;
+  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s;
+}
+
+/* Melds are underlined, one color each. */
+.gr-card--meld::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  width: calc(var(--step) - 2px);
+  bottom: -8px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--meld);
+  box-shadow: 0 0 8px var(--meld);
+}
+
+.gr-hand--active .gr-card--hand:active {
+  transform: translateY(-6px);
+}
+
+/* The card you just drew. */
+.gr-card--new canvas {
+  box-shadow: 0 0 0 3px #fff, 0 0 14px rgba(255, 255, 255, 0.7);
+}
+
+/* Taken from the pile: it can't go straight back. */
+.gr-card--held canvas {
+  filter: brightness(0.82);
+}
+
+.gr-card--hint {
+  transform: translateY(-8px);
+}
+
+.gr-card--hint canvas {
+  box-shadow: 0 0 0 4px var(--gr-gold), 0 0 20px rgba(255, 213, 42, 0.8);
+  animation: gr-throb 1s ease-in-out infinite;
+}
+
+@keyframes gr-throb {
+  50% {
+    filter: brightness(1.12);
+  }
+}
+
+/* ---------- Prompt, deadwood, buttons ---------- */
+
+.gr-prompt {
+  flex: none;
+  min-height: 40px;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 2px 6px;
+}
+
+.gr-prompt--note {
+  color: var(--gr-gold);
+}
+
+.gr-bar {
+  flex: none;
+  width: var(--hand-w, 100%);
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+
+.gr-bar-left,
+.gr-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gr-meter {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.gr-meter-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gr-dim);
+}
+
+.gr-meter-num {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-knock-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--gr-gold);
+  color: #1a1200;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  animation: gr-throb 1s ease-in-out infinite;
+}
+
+.gr-btn {
+  min-width: 64px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(169, 192, 230, 0.4);
+  background: rgba(4, 12, 28, 0.55);
+  color: var(--gr-ink);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.gr-btn--hint {
+  border-color: rgba(255, 213, 42, 0.6);
+  color: var(--gr-gold);
+}
+
+.gr-btn--glow {
+  border-color: var(--gr-gold);
+  box-shadow: 0 0 0 3px var(--gr-gold), 0 0 16px rgba(255, 213, 42, 0.6);
+}
+
+.gr-btn:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Your hand ---------- */
+
+.gr-hand-wrap {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+}
+
+.gr-hand-no {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(169, 192, 230, 0.6);
+  margin-bottom: 4px;
+}
+
+.gr-hand {
+  width: var(--hand-w, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-content: flex-end;
+  gap: 4px 0;
+}
+
+/* ---------- Sheets: knock?, and the end of a hand ---------- */
+
+.gr-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  background: rgba(2, 8, 20, 0.45);
+  animation: gr-fade 0.18s ease-out;
+}
+
+.gr-sheet--result {
+  align-items: center;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: rgba(2, 8, 20, 0.7);
+}
+
+@keyframes gr-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.gr-sheet-box,
+.gr-panel-box {
+  width: 100%;
+  max-width: 440px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 16px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(169, 192, 230, 0.35);
+  background: linear-gradient(180deg, #123a6b, #0a2247);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.gr-sheet-title {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--gr-gold);
+}
+
+.gr-sheet-text {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.gr-sheet-actions,
+.gr-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.gr-big {
+  min-height: 52px;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(180deg, #ffe56a, #ffc21a);
+  color: #1a1200;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.gr-big--wide {
+  width: 100%;
+}
+
+.gr-big--ghost {
+  background: rgba(4, 12, 28, 0.5);
+  border: 1px solid rgba(169, 192, 230, 0.45);
+  color: var(--gr-ink);
+}
+
+.gr-link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--gr-dim);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.gr-result-hands {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.gr-result-hand {
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.gr-result-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gr-dim);
+  margin-bottom: 6px;
+}
+
+.gr-result-dead {
+  color: var(--gr-ink);
+}
+
+.gr-result-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+}
+
+.gr-result-group {
+  display: flex;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 4px solid var(--meld);
+  border-radius: 2px;
+}
+
+.gr-result-group--dead {
+  border-bottom-color: transparent;
+  opacity: 0.85;
+}
+
+.gr-mini {
+  display: block;
+  border-radius: 4px;
+}
+
+.gr-mini--laid {
+  box-shadow: 0 0 0 2px var(--gr-gold);
+}
+
+.gr-tally {
+  margin-bottom: 14px;
+}
+
+/* ---------- Title and how-to panels ---------- */
+
+.gr-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: rgba(2, 8, 20, 0.6);
+}
+
+.gr-title {
+  margin: 4px 0 6px;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--gr-gold);
+  text-shadow: 0 0 18px rgba(255, 213, 42, 0.35);
+}
+
+.gr-title--small {
+  font-size: 24px;
+}
+
+.gr-sub,
+.gr-record,
+.gr-note {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: var(--gr-dim);
+}
+
+.gr-record {
+  color: var(--gr-ink);
+  font-weight: 700;
+}
+
+.gr-note {
+  margin: -4px 0 2px;
+  font-size: 13px;
+}
+
+.gr-howto-melds {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: 6px 0 10px;
+}
+
+.gr-howto-ex {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--gr-dim);
+  max-width: 120px;
+}
+
+.gr-howto-cards {
+  display: flex;
+  gap: 2px;
+}
+
+.gr-howto-steps {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.gr-howto-steps li + li {
+  margin-top: 7px;
+}
+
+/* ---------- Results card extra (on the arcade's game-over screen) ---------- */
+
+.gr-final {
+  margin: 4px 0 8px;
+  text-align: center;
+}
+
+.gr-final p {
+  margin: 4px 0;
+}
+
+.gr-final-record {
+  opacity: 0.75;
+}
