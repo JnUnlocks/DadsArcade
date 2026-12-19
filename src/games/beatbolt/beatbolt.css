@@ -587,3 +587,14 @@
     display: none;
   }
 }
+
+.bb-cover[data-track="neon-overdrive"] {
+  background-image: url("./neon.webp");
+  background-size: cover;
+}
+.bb-covers:has(.bb-cover:nth-child(5)) .bb-cover {
+  flex-basis: calc((100% - 24px) / 5);
+}
+@media (max-width: 375px) {
+  .bb-covers:has(.bb-cover:nth-child(5)) .bb-caption { display: none; }
+}

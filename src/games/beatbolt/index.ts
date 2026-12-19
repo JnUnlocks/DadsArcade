@@ -50,7 +50,8 @@ import {
   type BeatBoltSave,
 } from "./progress.ts";
 import type { EchoWindow } from "./score.ts";
-import { loadAudio, loadChart, songById, SONGS, type SongEntry } from "./songs.ts";
+import { loadAudio, loadChart, SONGS, type SongEntry } from "./songs.ts";
+import { neonOverdrive } from "./tracks/neonOverdrive.ts";
 import { cheer, click, tick } from "./synth.ts";
 import {
   computeLayout,
@@ -77,6 +78,17 @@ import { previewTrack } from "./preview.ts";
 import "./beatbolt.css";
 
 const GAME_ID = "beat-bolt";
+// Keep the daily rotation stable across app versions. Only offer the
+// recording in free play when its original untrimmed MP3 is bundled.
+const recordings = import.meta.glob<string>("./tracks/*.mp3", {
+  eager: true, query: "?url", import: "default",
+});
+const neonUrl = recordings["./tracks/neon-overdrive.mp3"];
+const library = neonUrl ? [neonOverdrive(neonUrl), ...SONGS] : SONGS;
+function songById(id: string | undefined): SongEntry {
+  return library.find(song => song.id === id) ?? SONGS[0]!;
+}
+
 export const NORMAL_BOARD = "rooftop-rush-normal";
 export const EXPERT_BOARD = "rooftop-rush-expert";
 const BOARDS: Readonly<Record<Difficulty, string | undefined>> = {
@@ -638,7 +650,7 @@ class BeatBolt implements GameInstance {
     if (this.song.id !== song.id || !this.buffer) this.buffer = null;
     this.song = song;
     this.audioFailed = false;
-    void loadAudio(song, null).then(
+    void loadAudio(song, song.audio.kind === "file" ? this.ensureBus()?.ctx ?? null : null).then(
       (buffer) => {
         if (this.song.id !== song.id) return;
         this.buffer = buffer;
@@ -1265,7 +1277,7 @@ class BeatBolt implements GameInstance {
     const covers = el("div", "bb-covers");
     covers.setAttribute("role", "group");
     covers.setAttribute("aria-label", "Choose a song");
-    for (const song of SONGS) {
+    for (const song of library) {
       const cover = button("", "bb-cover", () => {
         if (song === this.song) return;
         this.save.songId = song.id;
@@ -1385,18 +1397,8 @@ class BeatBolt implements GameInstance {
   }
 
   private retryAudio(): void {
-    this.audioFailed = false;
+    this.loadSong(this.song);
     this.showTitle();
-    void loadAudio(this.song, null).then(
-      (buffer) => {
-        this.buffer = buffer;
-        this.onAudioReady();
-      },
-      () => {
-        this.audioFailed = true;
-        this.onAudioReady();
-      },
-    );
   }
 
   private showAudioError(message = "Couldn't get the music ready."): void {
