@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.61.0",
+    date: "2026-12-19",
+    title: "BEAT BOLT: two new songs, song previews and FEVER",
+    notes: [
+      "Two new Beat Bolt songs with real recordings: BOOTS & BASS, a stomping country tune, and NEON OVERDRIVE, a festival dance track. Each has Easy, Normal and Expert, and two Crowd Echoes.",
+      "Pick a song by tapping its cover on the start screen. LISTEN plays ten seconds of it first.",
+      "Keep 25 notes in a row and the rooftop lights up with FEVER confetti. It's just for show: your score works the same.",
+      "The Daily Challenge still picks from the original four songs.",
+    ],
+  },
+  {
     version: "0.60.0",
     date: "2026-12-17",
     title: "Play the arcade as an app",
