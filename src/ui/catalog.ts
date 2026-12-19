@@ -12,7 +12,7 @@
  * US spelling throughout: the kids reading these are learning to spell.
  */
 
-export type ShelfId = "puzzles" | "action" | "cards" | "riley";
+export type ShelfId = "puzzles" | "action" | "cards";
 
 export interface Shelf {
   readonly id: ShelfId;
@@ -26,7 +26,6 @@ export const SHELVES: readonly Shelf[] = [
   { id: "puzzles", title: "PUZZLES", chip: "Puzzles" },
   { id: "action", title: "ACTION", chip: "Action" },
   { id: "cards", title: "CARDS", chip: "Cards" },
-  { id: "riley", title: "RILEY'S CORNER", chip: "Riley's corner" },
 ];
 
 export interface CatalogEntry {
@@ -49,6 +48,8 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   "word-voltage": { shelf: "puzzles", line: "Swipe letters to fill the grid", time: "2 min" },
   "marble-switch": { shelf: "puzzles", line: "Flip switches, sort the marbles", time: "2 min" },
   "word-finder": { shelf: "puzzles", line: "Crossword helper: C?T finds CAT", time: "1 min" },
+  // No clock and nothing to dodge: it sits with the calm games.
+  "riley-slime-shop": { shelf: "puzzles", line: "Make slime, squish it, find prizes", time: "3 min" },
 
   // ----- Action -----
   "circuit-climb": { shelf: "action", line: "Bounce Jessie Coil up the city", time: "2 min" },
@@ -60,14 +61,11 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   "mallard-challenge": { shelf: "action", line: "Aim and fire at flying ducks", time: "1 min" },
   "tower-trouble": { shelf: "action", line: "Climb girders, rescue the pup", time: "2 min" },
   "highway-hop": { shelf: "action", line: "Hop across roads and rivers", time: "1 min" },
+  "riley-reef": { shelf: "action", line: "Swim, eat bubbles, dodge jellies", time: "1 min" },
 
   // ----- Cards -----
   solitaire: { shelf: "cards", line: "Classic Klondike on green felt", time: "5 min" },
   "black-disc": { shelf: "cards", line: "Party guessing game, pass the phone", time: "10 min" },
-
-  // ----- Riley's corner -----
-  "riley-slime-shop": { shelf: "riley", line: "Make slime, squish it, find prizes", time: "3 min" },
-  "riley-reef": { shelf: "riley", line: "Swim, eat bubbles, dodge jellies", time: "1 min" },
 
   // ----- Learn and Play (their own card, not a shelf) -----
   "fact-frenzy": { line: "Two-minute math facts with Digit", time: "2 min" },
