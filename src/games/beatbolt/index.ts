@@ -52,6 +52,7 @@ import {
 import type { EchoWindow } from "./score.ts";
 import { loadAudio, loadChart, SONGS, type SongEntry } from "./songs.ts";
 import { neonOverdrive } from "./tracks/neonOverdrive.ts";
+import { bootsBass } from "./tracks/bootsBass.ts";
 import { cheer, click, tick } from "./synth.ts";
 import {
   computeLayout,
@@ -84,7 +85,12 @@ const recordings = import.meta.glob<string>("./tracks/*.mp3", {
   eager: true, query: "?url", import: "default",
 });
 const neonUrl = recordings["./tracks/neon-overdrive.mp3"];
-const library = neonUrl ? [neonOverdrive(neonUrl), ...SONGS] : SONGS;
+const bootsUrl = recordings["./tracks/boots-bass.mp3"];
+const library = [
+  ...(bootsUrl ? [bootsBass(bootsUrl)] : []),
+  ...(neonUrl ? [neonOverdrive(neonUrl)] : []),
+  ...SONGS,
+];
 function songById(id: string | undefined): SongEntry {
   return library.find(song => song.id === id) ?? SONGS[0]!;
 }

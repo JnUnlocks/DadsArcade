@@ -598,3 +598,19 @@
 @media (max-width: 375px) {
   .bb-covers:has(.bb-cover:nth-child(5)) .bb-caption { display: none; }
 }
+.bb-cover[data-track="boots-bass"] {
+  background-image: url("./boots.webp");
+  background-size: cover;
+}
+.bb-covers:has(.bb-cover:nth-child(6)) {
+  flex-wrap: wrap;
+}
+.bb-covers:has(.bb-cover:nth-child(6)) .bb-cover {
+  flex-basis: calc((100% - 12px) / 3);
+  aspect-ratio: 1.6;
+  background-size: 200% auto;
+}
+.bb-covers:has(.bb-cover:nth-child(6)) .bb-cover:is([data-track="boots-bass"], [data-track="neon-overdrive"]) {
+  background-size: cover;
+  background-position: center;
+}
