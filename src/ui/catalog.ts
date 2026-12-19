@@ -54,7 +54,6 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
 
   // ----- Action -----
   "circuit-climb": { shelf: "action", line: "Bounce Jessie Coil up the city", time: "2 min" },
-  "glow-hockey": { shelf: "action", line: "Neon air hockey and trick shots", time: "3 min" },
   "beat-bolt": { shelf: "action", line: "Tap to the beat with two thumbs", time: "1 min" },
   "reflex-rush": { shelf: "action", line: "Five lightning-quick skill games", time: "30 sec" },
   "forest-dash": { shelf: "action", line: "Race the family through the woods", time: "1 min" },
@@ -72,6 +71,7 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   "gin-rummy": { shelf: "cards", line: "Knock, go gin, beat the computer", time: "15 min" },
 
   // ----- Multiplayer: games for a room full of people -----
+  "glow-hockey": { shelf: "multiplayer", line: "Neon air hockey, CPU or a friend", time: "3 min" },
   "black-disc": { shelf: "multiplayer", line: "Party guessing game, pass the phone", time: "10 min" },
 
   // ----- Learn and Play (their own card, not a shelf) -----
