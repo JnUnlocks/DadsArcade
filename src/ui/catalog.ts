@@ -54,6 +54,7 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
 
   // ----- Action -----
   "circuit-climb": { shelf: "action", line: "Bounce Jessie Coil up the city", time: "2 min" },
+  "glow-hockey": { shelf: "action", line: "Neon air hockey and trick shots", time: "3 min" },
   "beat-bolt": { shelf: "action", line: "Tap to the beat with two thumbs", time: "1 min" },
   "reflex-rush": { shelf: "action", line: "Five lightning-quick skill games", time: "30 sec" },
   "forest-dash": { shelf: "action", line: "Race the family through the woods", time: "1 min" },

@@ -34,6 +34,16 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.63.0",
+    date: "2026-12-19",
+    title: "GLOW HOCKEY: neon air hockey (BETA)",
+    notes: [
+      "Challenge the computer in Classic, or share a tablet in Local Two Player. First to five goals wins.",
+      "Try five Bank Shots: hit the amber rail once, then score in the far goal. Use the optional Aim Guide to learn the angles.",
+      "Classic streaks and Bank Shots bests stay on this device. The game is in BETA: send feedback from the pause screen.",
+    ],
+  },
+  {
     version: "0.62.0",
     date: "2026-12-19",
     title: "A new home screen",
