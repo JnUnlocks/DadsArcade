@@ -12,7 +12,7 @@
  * US spelling throughout: the kids reading these are learning to spell.
  */
 
-export type ShelfId = "puzzles" | "action" | "cards";
+export type ShelfId = "puzzles" | "action" | "cards" | "multiplayer";
 
 export interface Shelf {
   readonly id: ShelfId;
@@ -26,6 +26,7 @@ export const SHELVES: readonly Shelf[] = [
   { id: "puzzles", title: "PUZZLES", chip: "Puzzles" },
   { id: "action", title: "ACTION", chip: "Action" },
   { id: "cards", title: "CARDS", chip: "Cards" },
+  { id: "multiplayer", title: "MULTIPLAYER", chip: "Multiplayer" },
 ];
 
 export interface CatalogEntry {
@@ -65,7 +66,9 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
 
   // ----- Cards -----
   solitaire: { shelf: "cards", line: "Classic Klondike on green felt", time: "5 min" },
-  "black-disc": { shelf: "cards", line: "Party guessing game, pass the phone", time: "10 min" },
+
+  // ----- Multiplayer: games for a room full of people -----
+  "black-disc": { shelf: "multiplayer", line: "Party guessing game, pass the phone", time: "10 min" },
 
   // ----- Learn and Play (their own card, not a shelf) -----
   "fact-frenzy": { line: "Two-minute math facts with Digit", time: "2 min" },
