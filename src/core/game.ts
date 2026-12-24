@@ -354,6 +354,8 @@ export interface GameModule {
    * the name.
    */
   readonly tileImage?: string;
+  /** A wide picture for a game for hosts, whose place on the menu is a poster. */
+  readonly bannerImage?: string;
   /**
    * A painted picture for an arcade cabinet's square icon, shown on the menu
    * and in TRY ANOTHER in place of drawIcon. drawIcon still has to draw

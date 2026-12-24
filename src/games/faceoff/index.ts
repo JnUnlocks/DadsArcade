@@ -15,17 +15,22 @@ import type { GameHost, GameInstance, GameModule, HudState } from "../../core/ga
 import { playLink, shareText } from "../../core/share";
 import { CHRISTMAS, inSeason } from "../../core/seasons";
 import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, tvHelp } from "../../ui/party";
-import { Board, TEAM_DOTS, type Scene } from "./board";
+import banner from "./art/banner.webp";
+import cover from "./art/cover.webp";
+import { Board, logoImage, TEAM_DOTS, type Scene } from "./board";
+import { Buzzers } from "./buzzers";
 import { readHash, sheetHash, type Sheet } from "./codec";
-import cover from "./cover.svg";
+import { Digit, line, picture, warmUp, type Pose } from "./digit";
 import { Editor, field, GAME_ID } from "./editor";
+import { sillyName } from "./names";
 import { BUILT_IN, deal, dealOrder, type Pack, type Question } from "./packs";
 import { qrCode } from "./qr";
 import {
   isLastRound, isTaken, leader, LIGHTNING_QUESTIONS, LIGHTNING_SECONDS, lightningDone, lightningPick, lightningTimeUp,
-  LIGHTNING_GOAL, lightningTotal, MAX_STRIKES, newGame, newLightning, nextRound, other, reveal, strike, takeControl, worth,
+  LIGHTNING_GOAL, lightningTotal, MAX_STRIKES, multiplier, newGame, newLightning, nextRound, other, reveal, strike, takeControl, worth,
   type GameState, type Lightning, type Team,
 } from "./rules";
+import { Studio, THEME, type StudioSound } from "./sound";
 import { load, loadPacks, save } from "./store";
 import { canOpenTv, TvWindow } from "./tv";
 import "./faceoff.css";
@@ -94,11 +99,20 @@ class FaceOff implements GameInstance {
   private timeLeft = 0;
   private tv: TvWindow | null = null;
   private notice = "";
+  private readonly digit = new Digit(false);
+  private readonly studio: Studio;
+  private buzzers: Buzzers | null = null;
+  /** Who slapped first, until the host says who plays. */
+  private buzzed: Team | null = null;
 
   constructor(private readonly host: GameHost) {
+    this.studio = new Studio(host);
     if (host.settings.reducedMotion) this.stage.classList.add("fo-still");
+    this.board.calm(this.isStill());
+    warmUp();
     this.editor = new Editor(this.stage, host, (picked) => {
-      if (picked) this.setupChoice.packs = [picked.id];
+      if (!picked) return this.title();
+      this.setupChoice.packs = [picked.id];
       this.setup();
     });
     // On the way down, because the party stage stops keys on the way back up.
@@ -122,6 +136,7 @@ class FaceOff implements GameInstance {
   }
   onPause(): void {
     this.paused = true;
+    this.studio.stop();
   }
   onResume(): void {
     this.paused = false;
@@ -137,6 +152,23 @@ class FaceOff implements GameInstance {
     window.removeEventListener("keydown", this.onKey, true);
     window.removeEventListener("pagehide", this.closeTv);
     this.closeTv();
+    this.studio.stop();
+    this.host.stopMusic();
+  }
+
+  private isStill(): boolean {
+    return this.host.settings.reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /** The same thing on both screens. */
+  private boards(show: (board: Board) => void): void {
+    show(this.board);
+    if (this.tv) show(this.tv.board);
+  }
+
+  private react(pose: Pose, words: string): void {
+    this.digit.react(pose, words);
+    this.tv?.digit.react(pose, words);
   }
 
   private readonly closeTv = (): void => {
@@ -149,7 +181,7 @@ class FaceOff implements GameInstance {
   /** A link can carry an answer sheet or a pack; anything else opens the front page. */
   private openLink(): void {
     const { hash } = location;
-    if (!/^#(sheet|pack)=/.test(hash)) return this.setup();
+    if (!/^#(sheet|pack)=/.test(hash)) return this.title();
     history.replaceState(history.state, "", location.pathname + location.search);
     const opened = readHash(hash);
     if (opened?.kind === "sheet") {
@@ -158,12 +190,68 @@ class FaceOff implements GameInstance {
     } else if (opened?.kind === "pack") this.editor.receive(opened.pack);
     else {
       this.notice = "That link is broken, or came from a newer version. Ask for it again.";
-      this.setup();
+      this.title();
     }
+  }
+
+  /** The front page: what this is, and one big button. */
+  private title(): void {
+    this.onBoard = false;
+    this.host.playMusic(THEME);
+    const saved = loadNight();
+    const resume = saved
+      ? bigButton(`▶ KEEP PLAYING: ${saved.names[0]} ${saved.state.scores[0]}, ${saved.names[1]} ${saved.state.scores[1]}`, () => {
+          this.host.sfx("uiSelect");
+          this.night = saved;
+          this.history = [];
+          // The clock wasn't saved, so a lightning turn starts over from its first question.
+          if (saved.step === "lightning-run") {
+            const run = saved.run!;
+            this.night = { ...saved, step: "lightning-ready", run: { ...run, picks: run.player === 0 ? [[], []] : [run.picks[0], []] } };
+          }
+          this.play();
+        }, "pt-btn--warm")
+      : null;
+    const oldSheet = readHash(String(load("sheet") ?? ""));
+    const steps = node("div", "fo-steps");
+    steps.append(...([["🎯", "Pick your questions", "Eight packs, or write your own"], ["🤫", "Get the answers", "On your phone, for your eyes only"], ["🎤", "Run the show", "Tap answers, call strikes, be loud"]] as const)
+      .map(([emoji, head, text], i) => {
+        const step = node("div", "fo-step");
+        step.append(node("i", "", emoji), node("b", "", `${i + 1}. ${head}`), node("span", "", text));
+        return step;
+      }));
+    const more = node("div", "pt-choices");
+    more.append(bigButton("✏️ My questions", () => {
+      this.host.sfx("uiSelect");
+      this.host.stopMusic();
+      this.editor.list();
+    }, "fo-small"));
+    if (oldSheet?.kind === "sheet") more.append(bigButton("📱 Last answer sheet", () => this.sheet(oldSheet.sheet), "fo-small"));
+    const notice = this.notice ? node("p", "fo-notice", this.notice) : null;
+    this.notice = "";
+    const hero = node("div", "fo-hero");
+    const words = node("div", "fo-hero-words");
+    words.append(logoImage(), node("p", "", "Your living room. Your game show. You're the host."));
+    if (notice) words.append(notice);
+    if (resume) words.append(resume);
+    words.append(bigButton(saved ? "START A NEW SHOW" : "HOST A SHOW", () => {
+      this.studio.play("whoosh");
+      this.setup();
+    }, "pt-btn--go fo-cta"), more);
+    hero.append(words, picture("wave", "fo-digit--hero"));
+    this.scene("fo-front", hero, steps);
+  }
+
+  /** Every page that isn't the board, with the stage lights behind it. */
+  private scene(look: string, ...parts: (HTMLElement | null)[]): HTMLElement {
+    const page = showScene(this.stage, look, ...parts);
+    this.stage.prepend(node("div", "fo-lights"));
+    return page;
   }
 
   private setup(): void {
     this.onBoard = false;
+    this.host.stopMusic();
     this.controls.replaceChildren();
     const choice = this.setupChoice;
     const go = bigButton("NEXT", () => {
@@ -180,13 +268,15 @@ class FaceOff implements GameInstance {
       go.disabled = total === 0;
       count.textContent = total === 0 ? "Pick at least one." : total < choice.rounds ? `Only ${total} question${total === 1 ? "" : "s"} there, so it'll be ${total} round${total === 1 ? "" : "s"}.` : "";
     };
+    packs.classList.add("fo-packs");
     packs.append(...all.map((pack) => {
-      const button = bigButton(`${pack.emoji} ${pack.name}`, () => {
+      const button = bigButton("", () => {
         choice.packs = choice.packs.includes(pack.id) ? choice.packs.filter((id) => id !== pack.id) : [...choice.packs, pack.id];
         button.setAttribute("aria-pressed", String(choice.packs.includes(pack.id)));
         this.host.sfx("uiMove");
         recount();
-      }, "pt-choice fo-small");
+      }, `fo-pack fo-pack--${pack.mine ? "mine" : BUILT_IN.indexOf(pack) % 8}`);
+      button.append(node("i", "", pack.emoji), node("b", "", pack.name), node("span", "", `${pack.questions.length} question${pack.questions.length === 1 ? "" : "s"}`));
       button.setAttribute("aria-pressed", String(choice.packs.includes(pack.id)));
       return button;
     }));
@@ -196,59 +286,52 @@ class FaceOff implements GameInstance {
     names.append(...TEAM_NAMES.map((fallback, i) => {
       const { box, input } = field(`${TEAM_DOTS[i]} Team ${i + 1}`, choice.names[i]!, MAX_NAME, fallback);
       input.addEventListener("input", () => (choice.names[i] = input.value));
+      const dice = node("button", "fo-dice", "🎲");
+      dice.type = "button";
+      dice.setAttribute("aria-label", `A silly name for team ${i + 1}`);
+      dice.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.host.sfx("uiMove");
+        input.value = choice.names[i] = sillyName(choice.names);
+      });
+      box.classList.add("fo-team-field", `fo-team--${i}`);
+      box.append(dice);
       return box;
     }));
 
-    const saved = loadNight();
-    const resume = saved
-      ? bigButton(`▶ KEEP PLAYING: ${saved.names[0]} ${saved.state.scores[0]}, ${saved.names[1]} ${saved.state.scores[1]}`, () => {
-          this.host.sfx("uiSelect");
-          this.night = saved;
-          this.history = [];
-          // The clock wasn't saved, so a lightning turn starts over from its first question.
-          if (saved.step === "lightning-run") {
-            const run = saved.run!;
-            this.night = { ...saved, step: "lightning-ready", run: { ...run, picks: run.player === 0 ? [[], []] : [run.picks[0], []] } };
-          }
-          this.play();
-        }, "pt-btn--warm")
-      : null;
-    const oldSheet = readHash(String(load("sheet") ?? ""));
-
-    const art = node("img", "fo-cover");
-    art.src = cover;
-    art.alt = "";
-    const notice = this.notice ? node("p", "fo-notice", this.notice) : null;
-    this.notice = "";
-    showScene(
-      this.stage,
+    const group = (title: string, ...parts: HTMLElement[]) => {
+      const box = node("section", "fo-card");
+      box.append(node("h2", "", title), ...parts);
+      return box;
+    };
+    const options = node("div", "fo-options");
+    options.append(
+      group("Teams", names),
+      group("Rounds", choiceRow("Rounds", ROUNDS.map((n) => ({ value: n as number, text: String(n) })), choice.rounds, (n) => {
+        choice.rounds = n;
+        recount();
+      })),
+      group("Lightning round at the end?", choiceRow("Lightning round", [{ value: true, text: "⚡ Yes" }, { value: false, text: "No" }], choice.lightning, (on) => (choice.lightning = on))),
+      group("Who can see this screen?", choiceRow("Who can see this screen", [{ value: false, text: "📺 Everyone" }, { value: true, text: "🤫 Just me" }], choice.peek, (peek) => (choice.peek = peek))),
+    );
+    const bar = node("div", "fo-bar");
+    bar.append(bigButton("Back", () => {
+      this.host.sfx("uiSelect");
+      this.title();
+    }, "pt-btn--quiet"), go);
+    this.scene(
       "fo-edit",
-      art,
-      node("h1", "", "FAMILY FACE-OFF"),
-      node("p", "", "You're the host. Two teams guess the most popular answers, and three strikes hands it to the other side."),
-      notice,
-      resume,
-      oldSheet?.kind === "sheet" ? bigButton("📱 Open the last answer sheet", () => this.sheet(oldSheet.sheet), "fo-small") : null,
-      node("h2", "", "Questions about"),
+      node("h1", "", "WHAT'S THE SHOW ABOUT?"),
+      node("p", "pt-dim", "Pick as many as you like."),
       packs,
       count,
-      bigButton("✏️ WRITE OR EDIT QUESTIONS", () => {
+      bigButton("✏️ Write or edit questions", () => {
         this.host.sfx("uiSelect");
         save("setup", choice);
         this.editor.list();
-      }, "pt-btn--warm"),
-      node("h2", "", "Teams"),
-      names,
-      node("h2", "", "Rounds"),
-      choiceRow("Rounds", ROUNDS.map((n) => ({ value: n as number, text: String(n) })), choice.rounds, (n) => {
-        choice.rounds = n;
-        recount();
-      }),
-      node("h2", "", "Lightning round at the end?"),
-      choiceRow("Lightning round", [{ value: true, text: "⚡ Yes" }, { value: false, text: "No" }], choice.lightning, (on) => (choice.lightning = on)),
-      node("h2", "", "Who can see this screen?"),
-      choiceRow("Who can see this screen", [{ value: false, text: "📺 Everyone" }, { value: true, text: "🤫 Just me, the host" }], choice.peek, (peek) => (choice.peek = peek)),
-      go,
+      }, "pt-btn--warm fo-small"),
+      options,
+      bar,
     );
   }
 
@@ -297,14 +380,8 @@ class FaceOff implements GameInstance {
     }));
     drawList();
     drawAnswers();
-    showScene(
-      this.stage,
-      "fo-edit",
-      node("h1", "", "HOST ONLY"),
-      peek ? null : node("p", "", "Don't put this screen on the TV yet!"),
-      answers,
-      bigButton("START THE SHOW", () => {
-        this.host.sfx("roundClear");
+    const start = bigButton("START THE SHOW", () => {
+        
         const dealt = [...rounds, ...lightning].map((q) => q.id);
         remember("faceoff", [...recallStrings("faceoff").filter((id) => !dealt.includes(id)), ...dealt]);
         this.night = {
@@ -317,15 +394,22 @@ class FaceOff implements GameInstance {
         };
         this.history = [];
         this.play();
-      }, "pt-btn--go"),
-      tvHelp(),
-      node("h2", "", "Tonight's questions"),
-      list,
-      bigButton("Back", () => {
-        this.host.sfx("uiSelect");
-        this.setup();
-      }, "pt-btn--quiet"),
-    );
+        this.roundCard();
+      }, "pt-btn--go fo-cta");
+    const left = node("section", "fo-card fo-secret");
+    left.append(node("h1", "", "🤫 HOST ONLY"));
+    if (!peek) left.append(node("p", "fo-warn", "Don't put this screen on the TV yet!"));
+    left.append(answers);
+    const right = node("section", "fo-card");
+    right.append(node("h2", "", "Tonight's questions"), list);
+    const pair = node("div", "fo-pair");
+    pair.append(left, right);
+    const bar = node("div", "fo-bar");
+    bar.append(bigButton("Back", () => {
+      this.host.sfx("uiSelect");
+      this.setup();
+    }, "pt-btn--quiet"), start);
+    this.scene("fo-edit", pair, tvHelp(), bar);
   }
 
   /** The answers, by QR code or by message. */
@@ -374,8 +458,8 @@ class FaceOff implements GameInstance {
       box.append(node("small", "", title), node("h2", "", question.text), list);
       return box;
     };
-    showScene(
-      this.stage,
+    this.host.stopMusic();
+    this.scene(
       "fo-edit",
       node("h1", "", "🤫 ANSWER SHEET"),
       node("p", "pt-dim", "For the host's eyes only. The numbers match the numbers on the board."),
@@ -383,7 +467,7 @@ class FaceOff implements GameInstance {
       ...sheet.lightning.map((question, i) => card(`⚡ LIGHTNING ${i + 1}`, question)),
       bigButton("Close", () => {
         this.host.sfx("uiSelect");
-        this.setup();
+        this.title();
       }, "pt-btn--quiet"),
     );
   }
@@ -392,28 +476,40 @@ class FaceOff implements GameInstance {
 
   private play(): void {
     this.onBoard = true;
-    const scene = showScene(this.stage, "fo-show");
+    this.host.stopMusic();
+    const scene = this.scene("fo-show");
     scene.append(this.board.root, this.controls);
     this.draw();
   }
 
+  /** "ROUND 2", with a whoosh. */
+  private roundCard(): void {
+    const { state } = this.night!;
+    const times = multiplier(state.round, state.questions.length);
+    this.studio.play("whoosh");
+    this.boards((board) => board.splash(`ROUND ${state.round + 1}`, times === 3 ? "TRIPLE POINTS!" : times === 2 ? "DOUBLE POINTS!" : "FACE-OFF!", 1700));
+  }
+
   /** Every move of the host's comes through here, so every one can be undone. */
-  private move(next: Night, sound: Parameters<GameHost["sfx"]>[0]): void {
+  private move(next: Night, sound: StudioSound | null, count = 1): void {
     if (!this.night || next === this.night) return;
     this.history = [...this.history.slice(1 - HISTORY), this.night];
     this.night = next;
-    this.host.sfx(sound);
+    if (next.step !== "round" || next.state.phase !== "faceoff") this.buzzed = null;
+    if (sound) this.studio.play(sound, count);
+    else this.host.sfx("uiSelect");
     this.draw();
   }
 
-  private moveState(state: GameState, sound: Parameters<GameHost["sfx"]>[0]): void {
-    if (this.night && state !== this.night.state) this.move({ ...this.night, state }, sound);
+  private moveState(state: GameState, sound: StudioSound | null, count = 1): void {
+    if (this.night && state !== this.night.state) this.move({ ...this.night, state }, sound, count);
   }
 
   private undo(): void {
     const back = this.history.pop();
     if (!back) return;
     this.night = back;
+    this.buzzed = null;
     this.host.sfx("cardUndo");
     this.draw();
   }
@@ -424,7 +520,20 @@ class FaceOff implements GameInstance {
     if (night.step === "lightning-run") return this.lightningAnswer(index);
     if (night.step !== "round") return;
     const next = reveal(night.state, index);
-    this.moveState(next, next.phase === "done" && night.state.phase !== "done" ? "levelClear" : index === 0 ? "perfectOrder" : "voltWord");
+    if (next === night.state) return;
+    const live = night.state.phase !== "done";
+    this.moveState(next, live && index === 0 ? "top" : "ding");
+    if (!live) return;
+    this.react("jump", line(index === 0 ? "top" : "good"));
+    if (next.phase === "done") this.roundWon();
+  }
+
+  /** The bank has a winner. */
+  private roundWon(): void {
+    const { state, names } = this.night!;
+    this.studio.play("applause");
+    this.boards((board) => board.celebrate(90));
+    this.react("jump", `${worth(state)} points to ${names[state.wonBy!]}!`);
   }
 
   private miss(): void {
@@ -433,16 +542,50 @@ class FaceOff implements GameInstance {
     if (night.step === "lightning-run") return this.lightningAnswer(null);
     if (night.step !== "round" || night.state.phase === "done") return;
     const { phase } = night.state;
-    if (phase === "faceoff") this.host.sfx("discBuzz");
-    else this.moveState(strike(night.state), "discBuzz");
-    const count = phase === "play" ? this.night!.state.strikes : 1;
-    this.board.flash(count);
-    this.tv?.board.flash(count);
+    const count = phase === "play" ? night.state.strikes + 1 : 1;
+    if (phase === "faceoff") this.studio.play("buzz");
+    else this.moveState(strike(night.state), "buzz", count);
+    this.boards((board) => board.flash(count));
+    if (phase === "steal") this.roundWon();
+    else {
+      if (count === MAX_STRIKES) this.studio.play("aww");
+      this.react("think", line(count === MAX_STRIKES ? "out" : "miss"));
+    }
   }
 
   private pickTeam(team: Team): void {
     const night = this.night;
-    if (night?.step === "round") this.moveState(takeControl(night.state, team), "uiSelect");
+    if (night?.step === "round") {
+      this.moveState(takeControl(night.state, team), null);
+      if (this.night!.state.phase === "done") this.roundWon();
+    }
+  }
+
+  // ----- Buzzers -----
+
+  private openBuzzers(): void {
+    const night = this.night;
+    if (this.buzzers || night?.step !== "round" || night.state.phase !== "faceoff") return;
+    this.host.sfx("uiSelect");
+    const { names, state } = night;
+    this.buzzers = new Buzzers(names, state.questions[state.round]!.text, (team) => {
+      this.studio.play("slap");
+      this.buzzed = team;
+      this.tv?.board.splash(names[team], "BUZZED IN FIRST!", 1600);
+      this.react("jump", `${names[team]} got there first!`);
+      const shown = this.buzzers;
+      setTimeout(() => {
+        // Closed by hand, or the host has already left.
+        if (shown !== null && this.buzzers === shown) this.closeBuzzers();
+      }, 1500);
+    }, () => this.closeBuzzers());
+    this.stage.append(this.buzzers.root);
+  }
+
+  private closeBuzzers(): void {
+    this.buzzers?.root.remove();
+    this.buzzers = null;
+    if (this.onBoard) this.draw();
   }
 
   /** The way forward, whatever it is right now. */
@@ -450,14 +593,17 @@ class FaceOff implements GameInstance {
     const night = this.night;
     if (!night) return;
     if (night.step === "round" && night.state.phase === "done") {
-      if (isLastRound(night.state)) this.move({ ...night, step: "winner" }, "levelClear");
-      else this.moveState(nextRound(night.state), "waveStart");
+      if (isLastRound(night.state)) this.crown();
+      else {
+        this.moveState(nextRound(night.state), "whoosh");
+        this.roundCard();
+      }
     } else if (night.step === "lightning-ready") {
       this.night = { ...night, step: "lightning-run" };
       // The clock can't be wound back, so UNDO stops at the start of a turn.
       this.history = [];
       this.timeLeft = LIGHTNING_SECONDS[night.run!.player];
-      this.host.sfx("waveStart");
+      this.studio.play("whoosh");
       this.draw();
     } else if (night.step === "lightning-result") {
       this.history = [];
@@ -469,9 +615,22 @@ class FaceOff implements GameInstance {
     }
   }
 
+  /** Drumroll, then the winner. */
+  private crown(): void {
+    const roll = 1700;
+    this.move({ ...this.night!, step: "winner" }, "drumroll");
+    const winner = this.night;
+    this.boards((board) => board.splash("AND THE WINNER IS...", "🥁", roll));
+    setTimeout(() => {
+      if (this.night !== winner || !this.onBoard || this.paused) return;
+      this.studio.play("applause");
+      this.boards((board) => board.celebrate(220));
+    }, roll);
+  }
+
   private lightning(team: Team): void {
     const night = this.night!;
-    this.move({ ...night, step: "lightning-ready", team, run: newLightning(night.lightning) }, "uiSelect");
+    this.move({ ...night, step: "lightning-ready", team, run: newLightning(night.lightning) }, "whoosh");
   }
 
   private lightningAnswer(index: number | null): void {
@@ -479,20 +638,22 @@ class FaceOff implements GameInstance {
     const run = night.run!;
     const at = run.picks[run.player].length;
     if (index !== null && isTaken(run, at, index)) {
-      this.host.sfx("discBuzz");
+      this.studio.play("buzz", 2);
       return;
     }
     const next = lightningPick(run, index);
     if (next === run) return;
     if (lightningDone(next)) this.endTurn(next);
-    else this.move({ ...night, run: next }, index === null ? "cardDeny" : "voltWord");
+    else this.move({ ...night, run: next }, index === null ? "slap" : "ding");
   }
 
   private endTurn(run: Lightning): void {
     this.history = [];
     this.night = { ...this.night!, step: "lightning-result", run };
-    this.host.sfx(run.player === 1 && lightningTotal(run) >= LIGHTNING_GOAL ? "levelClear" : "roundClear");
+    const won = lightningTotal(run) >= LIGHTNING_GOAL;
     this.draw();
+    this.studio.play(won || run.player === 0 ? "applause" : "aww");
+    if (won) this.boards((board) => board.celebrate(260));
   }
 
   /** The show's over: nothing left to come back to. */
@@ -502,7 +663,8 @@ class FaceOff implements GameInstance {
     this.history = [];
     this.host.sfx("uiSelect");
     this.tv?.board.show({ kind: "title" }, this.shownNames(), false);
-    this.setup();
+    this.tv?.digit.root.classList.add("fo-away");
+    this.title();
   }
 
   private shownNames(): [string, string] {
@@ -534,12 +696,13 @@ class FaceOff implements GameInstance {
 
   private openTv(): void {
     this.tv = TvWindow.open(this.onKey, this.host.settings.reducedMotion ? "fo-still" : "");
+    this.tv?.board.calm(this.isStill());
     if (this.tv) this.setPeek(true);
     else this.notice = "The browser blocked the TV window. Allow pop-ups for this site, then try again.";
     this.draw();
   }
 
-  private scene(night: Night): Scene {
+  private sceneOf(night: Night): Scene {
     const { step, state, run, team } = night;
     if (step === "round" || step === "winner") return { kind: step, state };
     if (step === "lightning-run") return { kind: step, run: run! };
@@ -550,14 +713,34 @@ class FaceOff implements GameInstance {
     const night = this.night;
     if (!night) return;
     save("night", night);
-    const scene = this.scene(night);
+    const scene = this.sceneOf(night);
     this.board.show(scene, night.names, this.setupChoice.peek);
     this.tv?.board.show(scene, night.names, false);
     if (night.step === "lightning-run") {
       this.board.setClock(this.timeLeft);
       this.tv?.board.setClock(this.timeLeft);
     }
+    this.drawDigit(night);
     this.drawControls(night);
+  }
+
+  /** What Digit says to the room between reactions. Never anything that gives an answer away. */
+  private drawDigit({ step, state, names }: Night): void {
+    // On the big moments he's in the picture itself.
+    const away = step !== "round";
+    this.digit.root.classList.toggle("fo-away", away);
+    this.tv?.digit.root.classList.toggle("fo-away", away);
+    if (away) return;
+    const { phase, control } = state;
+    const pose: Pose = phase === "faceoff" ? "stand" : phase === "steal" ? "think" : phase === "done" ? "thumbs" : "stand";
+    this.digit.rest(pose);
+    this.tv?.digit.rest(pose);
+    this.tv?.digit.say(
+      phase === "faceoff" ? (this.buzzed === null ? "Face-off! One player from each team, step up!" : `${names[this.buzzed]} got there first!`)
+      : phase === "steal" ? `${names[other(control!)]}, one guess to steal ${worth(state)} points!`
+      : phase === "done" ? `${worth(state)} points to ${names[state.wonBy!]}!`
+      : `${names[control!]}, it's your board!`,
+    );
   }
 
   /** A button with its key on it, for a host with a keyboard. */
@@ -583,8 +766,10 @@ class FaceOff implements GameInstance {
     if (step === "round") {
       const { phase, control } = state;
       if (phase === "faceoff") {
-        status = "FACE-OFF! One player from each team. Turn over what they get, then tap who plays.";
-        main.push(this.control("✖ NOT UP THERE", "X", () => this.miss(), "fo-danger"), team(0, () => this.pickTeam(0)), team(1, () => this.pickTeam(1)));
+        status = this.buzzed === null
+          ? "FACE-OFF! One player from each team. Turn over what they get, then tap who plays."
+          : `${say(this.buzzed)} got there first! Turn over what they get, then tap who plays.`;
+        main.push(this.control("🔔 BUZZERS", "B", () => this.openBuzzers(), this.buzzed === null ? "pt-btn--go" : ""), this.control("✖ NOT UP THERE", "X", () => this.miss(), "fo-danger"), team(0, () => this.pickTeam(0)), team(1, () => this.pickTeam(1)));
       } else if (phase === "play") {
         status = `${say(control!)}: your board! Tap each answer they get.`;
         main.push(this.control(`✖ STRIKE ${state.strikes + 1} OF ${MAX_STRIKES}`, "X", () => this.miss(), "fo-danger"));
@@ -603,7 +788,7 @@ class FaceOff implements GameInstance {
         const who: Team[] = top === null ? [0, 1] : [top];
         main.push(...who.map((which) => team(which, () => this.lightning(which), top === null ? say(which) : "⚡ LIGHTNING ROUND")));
       }
-      main.push(this.control("PLAY AGAIN", "", () => this.again(), night.lightning.length > 0 ? "" : "pt-btn--go"), this.control("FINISH", "", () => this.finish(), "pt-btn--quiet"));
+      main.push(this.control("PLAY AGAIN", "", () => this.again(), night.lightning.length > 0 ? "" : "pt-btn--go"), this.shareButton(night), this.control("FINISH", "", () => this.finish(), "pt-btn--quiet"));
     } else if (step === "lightning-ready") {
       status = "Read each question out. The clock starts when you tap.";
       main.push(next("START THE CLOCK"));
@@ -614,7 +799,7 @@ class FaceOff implements GameInstance {
       status = "Bring player 2 back in once this is off the screen!";
       main.push(next("PLAYER 2'S TURN"));
     } else {
-      main.push(this.control("PLAY AGAIN", "", () => this.again(), "pt-btn--go"), this.control("FINISH", "N", () => this.finish()));
+      main.push(this.control("PLAY AGAIN", "", () => this.again(), "pt-btn--go"), this.shareButton(night), this.control("FINISH", "N", () => this.finish()));
     }
 
     const small: HTMLElement[] = [];
@@ -631,18 +816,37 @@ class FaceOff implements GameInstance {
 
     // Redrawing the buttons would drop a keyboard user back at the top of the page.
     const focused = this.controls.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.control : undefined;
-    const line = node("p", "fo-status", this.notice || status);
-    line.setAttribute("role", "status");
+    const words = node("p", "fo-status", this.notice || status);
+    words.setAttribute("role", "status");
     this.notice = "";
     const mainRow = node("div", "pt-choices");
     mainRow.append(...main);
     const smallRow = node("div", "pt-choices");
     smallRow.append(...small);
-    this.controls.replaceChildren(line, mainRow, smallRow);
+    const desk = node("div", "fo-desk");
+    desk.append(words, mainRow, smallRow);
+    this.controls.replaceChildren(this.digit.root, desk);
     if (focused !== undefined) {
       const same = [...this.controls.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.dataset.control === focused && !button.disabled);
       (same ?? mainRow.querySelector("button"))?.focus();
     }
+  }
+
+  /** Bragging rights, with a way in for whoever gets the message. */
+  private shareButton({ names, state, run }: Night): HTMLButtonElement {
+    const button = this.control("📣 Share the result", "", () => {
+      const top = leader(state);
+      const [a, b] = state.scores;
+      const bonus = run?.picks[1].length && lightningTotal(run) >= LIGHTNING_GOAL ? " and won the lightning round" : "";
+      const result = top === null
+        ? `${names[0]} and ${names[1]} tied ${a} to ${b}`
+        : `🏆 ${names[top]} beat ${names[other(top)]} ${Math.max(a, b)} to ${Math.min(a, b)}${bonus}`;
+      void shareText(`${result} on FAMILY FACE-OFF! Host your own game show: ${playLink(GAME_ID)}`).then((outcome) => {
+        if (outcome === "copied") button.textContent = "Copied! Paste it anywhere";
+        else if (outcome === "failed") button.textContent = "Couldn't share from here";
+      });
+    });
+    return button;
   }
 
   private readonly closeTvByHand = (): void => {
@@ -661,12 +865,20 @@ class FaceOff implements GameInstance {
     if (event.ctrlKey || event.metaKey) {
       if (key !== "z") return;
     }
+    if (this.buzzers) {
+      if (key === "q" || key === "p") this.buzzers.buzz(key === "q" ? 0 : 1);
+      else if (key === "escape") this.closeBuzzers();
+      else return;
+      event.preventDefault();
+      return;
+    }
     const { step, state } = this.night;
     const which: Team | null = key === "arrowleft" ? 0 : key === "arrowright" ? 1 : null;
     if (/^[1-8]$/.test(key)) this.answer(Number(key) - 1);
     else if (key === "x") this.miss();
     else if (key === "n") this.next();
     else if (key === "z") this.undo();
+    else if (key === "b") this.openBuzzers();
     else if (key === "h" && (step === "round" || step === "lightning-run")) this.setPeek(!this.setupChoice.peek);
     else if (which !== null && step === "round") this.pickTeam(which);
     else if (which !== null && step === "winner" && this.night.lightning.length > 0 && (leader(state) ?? which) === which) this.lightning(which);
@@ -683,16 +895,17 @@ export const faceOffModule: GameModule = {
   accent: "#ffc14d",
   section: "host",
   tileImage: cover,
+  bannerImage: banner,
   iconImage: cover,
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [
     "One person hosts. On the first screen, get the answers on your phone, or keep this screen turned toward you.",
-    "Face-off: a player from each team, first hand up answers. Turn over what they get, then tap the team that plays.",
+    "Face-off: tap BUZZERS and a player from each team slaps first. Turn over what they get, then tap the team that plays.",
     "That team guesses in turn. Tap an answer to turn it over, or tap STRIKE. Clear the board and they win the bank.",
     "Three strikes and the other team gets one guess to steal the bank. The last rounds are worth more.",
     "Lightning round: two players from the winning team, five quick questions each, 200 points to win.",
-    "Tapped the wrong thing? UNDO. On a keyboard: 1 to 8 for answers, X for a strike, N for next, Z to undo.",
+    "Tapped the wrong thing? UNDO. On a keyboard: 1 to 8 for answers, X strike, B buzzers (Q and P), N next, Z undo.",
   ],
   drawIcon(ctx, size) {
     ctx.fillStyle = "#14255f";

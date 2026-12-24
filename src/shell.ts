@@ -722,7 +722,16 @@ export class Shell implements GameHost {
       const card = el("section", "home-learn home-host");
       card.append(el("h2", "menu-section", "GAMES FOR HOSTS"), el("p", "", "You run the show, from an iPad or a laptop."));
       const tiles = el("div", "cabinets cabinets--learn");
-      tiles.append(...hosting.map((game) => this.buildCabinet(game)));
+      tiles.append(...hosting.map((game) => {
+        const cabinet = this.buildCabinet(game);
+        if (game.bannerImage) {
+          cabinet.classList.add("cabinet--poster");
+          const poster = cabinet.querySelector<HTMLImageElement>("img.cabinet-art")!;
+          poster.src = game.bannerImage;
+          poster.className = "cabinet-poster";
+        }
+        return cabinet;
+      }));
       card.append(tiles);
       screen.append(card);
     }

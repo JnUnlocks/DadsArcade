@@ -9,6 +9,9 @@
  */
 
 import { node } from "../../ui/party";
+import logo from "./art/logo.webp";
+import { confetti } from "./confetti";
+import { picture } from "./digit";
 import {
   isTaken, leader, LIGHTNING_GOAL, LIGHTNING_SECONDS, lightningPoints, lightningTotal, MAX_STRIKES, multiplier, worth,
   type GameState, type Lightning, type Team,
@@ -29,14 +32,27 @@ export interface BoardOptions {
   readonly onAnswer?: (index: number) => void;
 }
 
+export function logoImage(): HTMLImageElement {
+  const image = node("img", "fo-title");
+  image.src = logo;
+  image.alt = "FAMILY FACE-OFF";
+  return image;
+}
+
 export class Board {
   readonly root = node("div", "fo-board");
   private built = "";
   private slots: HTMLElement[] = [];
   private clock: HTMLElement | null = null;
+  private still = false;
   private parts: { scores: HTMLElement[]; teams: HTMLElement[]; bank: HTMLElement; strikes: HTMLElement } | null = null;
 
   constructor(private readonly options: BoardOptions = {}) {}
+
+  /** For a player who asked for less movement. */
+  calm(still: boolean): void {
+    this.still = still;
+  }
 
   /** `peek` writes the answers on their backs, for a screen only the host can see. */
   show(scene: Scene, names: readonly [string, string], peek: boolean): void {
@@ -49,12 +65,13 @@ export class Board {
     }
     this.built = "";
     this.clock = null;
-    if (scene.kind === "title") this.fill("fo-plain", node("div", "fo-logo", "FAMILY FACE-OFF"), this.versus(names));
+    if (scene.kind === "title") this.fill("fo-plain", logoImage(), this.versus(names), picture("wave", "fo-digit--big"));
     else if (scene.kind === "winner") this.winner(scene.state, names);
     else if (scene.kind === "lightning-ready") {
       const { player } = scene.run;
       this.fill(
         "fo-plain",
+        picture("rocket", "fo-digit--big"),
         node("div", "fo-logo", "⚡ LIGHTNING ROUND ⚡"),
         node("p", "fo-big", `${TEAM_DOTS[scene.team]} ${names[scene.team]}, player ${player + 1}`),
         node("p", "", `${scene.run.questions.length} questions in ${LIGHTNING_SECONDS[player]} seconds. ` +
@@ -82,6 +99,50 @@ export class Board {
     // For a screen where nothing animates.
     setTimeout(() => flash.remove(), 1300);
     this.root.append(flash);
+    this.root.classList.remove("fo-shake");
+    void this.root.offsetWidth;
+    this.root.classList.add("fo-shake");
+  }
+
+  /** A title card over everything for a moment: a new round, or the wait for the winner. */
+  splash(big: string, small: string, ms: number): void {
+    this.root.querySelector(".fo-splash")?.remove();
+    const card = node("div", "fo-splash");
+    card.append(node("b", "", big), node("span", "", small));
+    card.style.setProperty("--ms", `${ms}ms`);
+    this.root.append(card);
+    setTimeout(() => card.remove(), ms);
+  }
+
+  celebrate(pieces?: number): void {
+    if (!this.still) confetti(this.root, pieces);
+  }
+
+  /** Points roll up, so the room can watch them land. */
+  private count(place: HTMLElement, to: number): void {
+    const from = Number(place.dataset.at ?? to);
+    if (from === to && place.textContent === String(to)) return;
+    place.dataset.at = String(to);
+    const view = place.ownerDocument.defaultView;
+    if (this.still || !view || from === to) {
+      place.textContent = String(to);
+      return;
+    }
+    const start = view.performance.now();
+    const step = (now: number) => {
+      if (place.dataset.at !== String(to)) return;
+      const part = Math.min(1, Math.max(0, (now - start) / 600));
+      place.textContent = String(Math.round(from + (to - from) * part));
+      if (part < 1) view.requestAnimationFrame(step);
+    };
+    view.requestAnimationFrame(step);
+    // A window nobody can see draws no frames; the number still has to be right.
+    view.setTimeout(() => {
+      if (place.dataset.at === String(to)) place.textContent = String(to);
+    }, 700);
+    place.classList.remove("fo-bump");
+    void place.offsetWidth;
+    place.classList.add("fo-bump");
   }
 
   private fill(look: string, ...parts: HTMLElement[]): void {
@@ -106,10 +167,11 @@ export class Board {
     });
     const middle = node("div", "fo-middle");
     const bank = node("b", "fo-bank", "0");
+    const strikes = node("div", "fo-strikes");
     middle.append(
-      node("span", "", `Round ${state.round + 1} of ${state.questions.length}`),
+      node("span", times > 1 ? "fo-times" : "", times === 3 ? "TRIPLE POINTS" : times === 2 ? "DOUBLE POINTS" : `ROUND ${state.round + 1} OF ${state.questions.length}`),
       bank,
-      node("span", times > 1 ? "fo-times" : "", times === 3 ? "TRIPLE POINTS" : times === 2 ? "DOUBLE POINTS" : "in the bank"),
+      strikes,
     );
     top.append(teams[0]!, middle, teams[1]!);
 
@@ -124,20 +186,23 @@ export class Board {
       grid.append(slot);
       return slot;
     });
-    const strikes = node("div", "fo-strikes");
+    const frame = node("div", "fo-frame");
+    const panel = node("div", "fo-panel");
+    panel.append(node("h1", `fo-question${question.text.length > 64 ? " fo-question--long" : ""}`, question.text), grid);
+    frame.append(panel);
     this.parts = { scores: teams.map((team) => team.lastElementChild as HTMLElement), teams, bank, strikes };
-    this.fill("fo-round", top, node("h1", "fo-question", question.text), grid, strikes);
+    this.fill("fo-round", top, frame);
   }
 
   private patchRound(state: GameState, peek: boolean): void {
     const { answers } = state.questions[state.round]!;
     const parts = this.parts!;
     state.scores.forEach((score, team) => {
-      parts.scores[team]!.textContent = String(score);
+      this.count(parts.scores[team]!, score);
       const up = state.phase === "steal" ? state.control !== team : state.phase === "done" ? state.wonBy === team : state.control === team;
       parts.teams[team]!.classList.toggle("fo-team--up", up);
     });
-    parts.bank.textContent = String(worth(state));
+    this.count(parts.bank, worth(state));
     parts.strikes.replaceChildren(
       ...Array.from({ length: MAX_STRIKES }, (_, i) => node("i", i < state.strikes ? "fo-on" : "", "✖")),
     );
@@ -147,9 +212,11 @@ export class Board {
       const { text, points } = answers[i]!;
       const look = state.shown[i] ? "shown" : peek ? "peek" : "hidden";
       if (slot.dataset.look === look) return;
+      // Only an answer that was just turned flips; not a board coming back after a reload.
+      slot.classList.toggle("fo-flip", look === "shown" && slot.dataset.look !== undefined);
       slot.dataset.look = look;
       if (look === "hidden") slot.replaceChildren(node("span", "fo-number", String(i + 1)));
-      else slot.replaceChildren(node("span", "fo-place", String(i + 1)), node("span", "fo-answer", text), node("b", "fo-points", String(points)));
+      else slot.replaceChildren(node("span", "fo-place", String(i + 1)), node("span", `fo-answer${text.length > 20 ? " fo-answer--long" : ""}`, text), node("b", "fo-points", String(points)));
       if (this.options.onAnswer) {
         slot.setAttribute("aria-label", look === "hidden" ? `Turn over answer ${i + 1}` : look === "peek" ? `Turn over ${text}, ${points} points` : `${text}, ${points} points`);
         (slot as HTMLButtonElement).disabled = look === "shown";
@@ -167,8 +234,9 @@ export class Board {
     }));
     this.fill(
       "fo-plain",
-      node("div", "fo-trophy", top === null ? "🤝" : "🏆"),
-      node("div", "fo-logo", top === null ? "IT'S A TIE!" : `${names[top]}, CHAMPIONS!`),
+      picture(top === null ? "thumbs" : "champion", "fo-digit--big"),
+      node("div", "fo-logo", top === null ? "IT'S A TIE!" : names[top]),
+      node("p", "fo-ribbon", top === null ? "Everybody wins. Nobody wins." : "🏆 FACE-OFF CHAMPIONS 🏆"),
       scores,
     );
   }

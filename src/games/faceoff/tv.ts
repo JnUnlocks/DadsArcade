@@ -9,11 +9,13 @@
 import { isIos } from "../../core/install";
 import { node } from "../../ui/party";
 import { Board } from "./board";
+import { Digit } from "./digit";
 
 export const canOpenTv = (): boolean => !isIos() && window.matchMedia("(any-pointer: fine)").matches;
 
 export class TvWindow {
   readonly board = new Board();
+  readonly digit = new Digit(true);
   private constructor(private readonly win: Window, private readonly onKey: (event: KeyboardEvent) => void, private readonly look: string) {
     this.mount();
   }
@@ -55,7 +57,8 @@ export class TvWindow {
     const full = node("button", "pt-btn fo-full", "⛶ Drag this window to the TV, then tap here to fill it");
     full.type = "button";
     full.addEventListener("click", () => void doc.documentElement.requestFullscreen?.().catch(() => {}));
-    stage.append(this.board.root, full);
+    const lights = node("div", "fo-lights");
+    stage.append(lights, this.board.root, this.digit.root, full);
     ui.append(stage);
     doc.body.replaceChildren(ui);
     this.win.removeEventListener("keydown", this.onKey);

@@ -55,6 +55,11 @@ export class Editor {
     private readonly onDone: (picked?: Pack) => void,
   ) {}
 
+  private scene(look: string, ...parts: (HTMLElement | null)[]): void {
+    showScene(this.stage, look, ...parts);
+    this.stage.prepend(node("div", "fo-lights"));
+  }
+
   private tap(): void {
     this.host.sfx("uiSelect");
   }
@@ -76,8 +81,7 @@ export class Editor {
       list.append(...packs.map(row));
       return list;
     };
-    showScene(
-      this.stage,
+    this.scene(
       "fo-edit",
       node("h1", "", "QUESTIONS"),
       this.notice(notice),
@@ -130,8 +134,7 @@ export class Editor {
   receive(sent: Pack): void {
     const list = node("ol", "fo-preview");
     list.append(...sent.questions.map((question) => node("li", "", question.text)));
-    showScene(
-      this.stage,
+    this.scene(
       "fo-edit",
       node("h1", "", "SOMEBODY SENT YOU A PACK"),
       node("h2", "", `${sent.name}, ${sent.questions.length} question${sent.questions.length === 1 ? "" : "s"}`),
@@ -166,8 +169,7 @@ export class Editor {
     }));
 
     if (!pack.mine) {
-      showScene(
-        this.stage,
+      this.scene(
         "fo-edit",
         node("h1", "", `${pack.emoji} ${pack.name}`),
         node("p", "", "This one is ours. Make your own copy and you can change anything in it."),
@@ -216,8 +218,7 @@ export class Editor {
       this.onDone(current);
     });
     play.disabled = pack.questions.length === 0;
-    showScene(
-      this.stage,
+    this.scene(
       "fo-edit",
       box,
       status,
@@ -301,8 +302,7 @@ export class Editor {
         this.question(next, null);
       }));
     }
-    showScene(
-      this.stage,
+    this.scene(
       "fo-edit",
       node("h1", "", was ? "CHANGE A QUESTION" : "NEW QUESTION"),
       label,

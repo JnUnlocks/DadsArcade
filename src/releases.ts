@@ -39,6 +39,8 @@ export const RELEASES: readonly Release[] = [
     title: "GAMES FOR HOSTS, starting with FAMILY FACE-OFF",
     notes: [
       "GAMES FOR HOSTS is a new card at the bottom of the arcade, for games one person runs for the whole room from an iPad or a laptop.",
+      "It's a real show: Digit is your sidekick, with a marquee full of lights, applause, a drumroll and confetti for the champions.",
+      "BUZZERS: the whole screen turns into two giant buttons for the face-off, and the first slap wins. On a laptop it's Q and P.",
       "FAMILY FACE-OFF: be the host of your own game show. Two teams guess the most popular answers, three strikes and the other team can steal, and the last rounds are worth more.",
       "Eight packs of questions are ready to go: Holiday Party, New Year's Eve, Around the House, Food and Drinks, Movies and TV, Kids and School, Sports and Games, and Work and Grown-Ups.",
       "WRITE YOUR OWN QUESTIONS, or change a copy of ours. Send a pack to another device, so you can type on a laptop and play on an iPad.",

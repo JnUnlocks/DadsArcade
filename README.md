@@ -930,6 +930,11 @@ sheet and shared question packs ride in the link after the `#`, which never
 reaches the server, and are checked on the way in like any stranger's
 (`codec.ts`). A host's own packs live only on their device.
 
+The pictures in `art/` are the show's set and sign, with Digit from Fact Frenzy
+in front. Its lettering is Lilita One, an open font whose license is beside it.
+The applause, bell and buzzer are made in code (`sound.ts`), like every other
+sound in the arcade.
+
 Our questions are in `builtin.ts`. Add new ones to the end of a pack: a
 question's place is its id, and answer sheet links carry ids. The points are
 made up, so nothing on screen may claim a survey was taken.
