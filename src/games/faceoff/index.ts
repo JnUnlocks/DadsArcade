@@ -304,6 +304,16 @@ class FaceOff implements GameInstance {
       box.append(node("h2", "", title), ...parts);
       return box;
     };
+    // Until they have questions of their own.
+    const tip = loadPacks().some((pack) => pack.questions.length > 0) ? null : group(
+      "💡 Host tip",
+      node("p", "", "Add a few questions about your own family. \"Something Dad always says\" is sure to get a laugh."),
+      bigButton("✏️ Add a family question", () => {
+        this.host.sfx("uiSelect");
+        save("setup", choice);
+        this.editor.family();
+      }, "pt-btn--warm fo-small"),
+    );
     const options = node("div", "fo-options");
     options.append(
       group("Teams", names),
@@ -325,6 +335,7 @@ class FaceOff implements GameInstance {
       node("p", "pt-dim", "Pick as many as you like."),
       packs,
       count,
+      tip,
       bigButton("✏️ Write or edit questions", () => {
         this.host.sfx("uiSelect");
         save("setup", choice);
@@ -900,7 +911,7 @@ export const faceOffModule: GameModule = {
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [
-    "One person hosts. On the first screen, get the answers on your phone, or keep this screen turned toward you.",
+    "One person hosts. Get the answers on your phone, or keep this screen to yourself. Add family questions under MY QUESTIONS.",
     "Face-off: tap BUZZERS and a player from each team slaps first. Turn over what they get, then tap the team that plays.",
     "That team guesses in turn. Tap an answer to turn it over, or tap STRIKE. Clear the board and they win the bank.",
     "Three strikes and the other team gets one guess to steal the bank. The last rounds are worth more.",

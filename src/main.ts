@@ -1,5 +1,6 @@
 import "./style.css";
 import { GAMES } from "./games";
+import { saveForOffline } from "./core/offline";
 import { Shell } from "./shell";
 
 const canvas = document.getElementById("stage");
@@ -12,6 +13,7 @@ if (!(canvas instanceof HTMLCanvasElement) || !ui) {
 const shell = new Shell(canvas, ui);
 shell.register(GAMES);
 shell.boot();
+document.getElementById("loading")?.remove();
 
 // Dev-only handle for poking at the running game from the console. Stripped
 // from production builds by the `import.meta.env.DEV` guard.
@@ -70,8 +72,14 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
 // serves stale modules and makes HMR behave bizarrely.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Offline play is a bonus, not a requirement -- never block boot on it.
-    });
+    navigator.serviceWorker.register("/sw.js").then(
+      (registration) => {
+        void saveForOffline(registration);
+        window.addEventListener("online", () => void saveForOffline(registration));
+      },
+      () => {
+        // Offline play is a bonus, not a requirement -- never block boot on it.
+      },
+    );
   });
 }

@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.69.0",
+    date: "2026-12-24",
+    title: "Ready for the party, even offline",
+    notes: [
+      "The whole arcade now saves itself for offline play, even the games you haven't opened. The first time, a bar on the home screen shows how it's going.",
+      "On a slow connection, the arcade tells you it's setting up instead of showing an empty screen.",
+      "FAMILY FACE-OFF helps you add questions about your own family, with ideas to get you started.",
+      "FAMILY FACE-OFF is on the HOLIDAY PARTY card, right at the top.",
+    ],
+  },
+  {
     version: "0.68.0",
     date: "2026-12-24",
     title: "EMOJI PARTY gets its own show",

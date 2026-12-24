@@ -96,8 +96,48 @@
         document.title = "Dad's Arcade DEV";
       })();
     </script>
+    <!-- What a first visit sees while the app itself comes down. It waits a
+         moment before it shows, so a quick start never flashes it. src/main.ts
+         takes it away. -->
+    <style>
+      html { background: #05070f; }
+      #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: #05070f; color: #e8f0ff; font: 16px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; text-align: center; animation: loading-in 0.3s 0.4s both; }
+      #loading img { width: 96px; height: 96px; border-radius: 22px; }
+      #loading b { color: #46e0ff; font-size: 24px; letter-spacing: 0.08em; }
+      #loading p { max-width: 24em; margin: 0; }
+      #loading div { width: min(260px, 70vw); height: 10px; border-radius: 9px; background: #17233f; overflow: hidden; }
+      #loading i { display: block; width: 40%; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #46e0ff, #ffc14d); animation: loading-go 1.3s ease-in-out infinite alternate; }
+      #loading button { padding: 14px 26px; border: 0; border-radius: 12px; background: #ffc14d; color: #120b1f; font: inherit; font-weight: 700; }
+      #loading [hidden] { display: none; }
+      @keyframes loading-in { from { opacity: 0; } }
+      @keyframes loading-go { to { transform: translateX(150%); } }
+      @media (prefers-reduced-motion: reduce) { #loading i { width: 100%; animation: none; opacity: 0.6; } }
+    </style>
   </head>
   <body>
+    <div id="loading">
+      <img src="/icon-192.png" alt="" />
+      <b>DAD'S ARCADE</b>
+      <div><i></i></div>
+      <p role="status">Setting up the arcade. The first visit can take a moment, and soon you can play offline too.</p>
+      <button type="button" hidden onclick="location.reload()">TRY AGAIN</button>
+    </div>
+    <script>
+      (function () {
+        var say = function (text, stuck) {
+          var box = document.getElementById("loading");
+          if (!box) return;
+          box.querySelector("p").textContent = text;
+          box.querySelector("button").hidden = !stuck;
+          box.querySelector("div").hidden = stuck;
+        };
+        setTimeout(function () { say("Still coming. The connection here is a bit slow.", false); }, 12000);
+        // An app file that never arrived. Nothing else can say so: the app is what's missing.
+        window.addEventListener("error", function (event) {
+          if (event.target && event.target.tagName === "SCRIPT") say("The arcade didn't load. Check your connection and try again.", true);
+        }, true);
+      })();
+    </script>
     <div id="app">
       <canvas id="stage"></canvas>
       <div id="ui"></div>

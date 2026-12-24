@@ -8,7 +8,7 @@
  * Bump CACHE_VERSION on any release that changes the shell.
  */
 
-const CACHE_VERSION = "dads-arcade-v63";
+const CACHE_VERSION = "dads-arcade-v64";
 
 /**
  * Word Voltage's add-ons (levels 501 and up) are fetched only by a player
@@ -20,7 +20,8 @@ const ADDON_CACHE = "word-voltage-addons";
 const isAddon = (url) => /^\/word-voltage\/challenge-\d+-\d+\.json$/.test(url.pathname);
 
 /**
- * Enough to boot offline; hashed build assets are cached on first visit.
+ * Enough to boot offline. The page asks for the rest of the build once this
+ * worker is running (src/core/offline.ts), and the fetch handler keeps it.
  *
  * Word Voltage's puzzle pack is here too, so every level and every Daily
  * Charge plays offline even on a phone that never opened the cabinet while it
@@ -140,7 +141,10 @@ self.addEventListener("fetch", (event) => {
   // Static assets are content-hashed by the build, so cache-first is safe and
   // makes repeat launches instant.
   event.respondWith(
-    caches.match(request).then((hit) => {
+    // ignoreVary: a file saved ahead for offline play was asked for by a plain
+    // fetch, and the page's own <script> tag asks a little differently. It is
+    // the same file.
+    caches.match(request, { ignoreVary: true }).then((hit) => {
       if (hit) return hit;
       return fetch(request).then((response) => {
         if (response.ok && response.type === "basic") {

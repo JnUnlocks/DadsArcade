@@ -23,6 +23,7 @@ const KEY_HOME = "hyperdrive.home";
 const KEY_REMINDER_OFFER = "hyperdrive.reminderOffer";
 const KEY_STREAK_DAYS = "hyperdrive.streak.days";
 const KEY_STREAK_CHEERED = "hyperdrive.streak.cheered";
+const KEY_OFFLINE_READY = "hyperdrive.offline-ready";
 /** Anonymous id for play counts, made before the player ever enters initials. */
 const KEY_VISITOR = "hyperdrive.visitor";
 /** The day this phone first opened the arcade, or "existing" (see core/welcome.ts). */
@@ -306,6 +307,10 @@ export function loadReminderOffer(): OfferMemory {
 export function saveReminderOffer(memory: OfferMemory): void {
   write(KEY_REMINDER_OFFER, memory);
 }
+
+/** Whether this device has ever finished saving the arcade for offline play (core/offline.ts). */
+export const loadOfflineReady = (): boolean => read<{ ready: boolean }>(KEY_OFFLINE_READY, { ready: false }).ready;
+export const saveOfflineReady = (): void => write(KEY_OFFLINE_READY, { ready: true });
 
 /** The last day the menu cheered for the streak being lit, so it cheers once. */
 export function loadStreakCheered(): string {

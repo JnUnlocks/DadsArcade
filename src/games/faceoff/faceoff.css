@@ -273,3 +273,5 @@ button.fo-slot, .fo-pick { cursor: pointer; }
 }
 .fo-still *, .fo-still *::before, .fo-still *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .fo-stage *, .fo-stage *::before, .fo-stage *::after { animation: none !important; } }
+/* Question starters read like sentences, so they wrap like them. */
+.pt-btn.fo-small:is(.fo-ideas > *) { white-space: normal; text-align: left; }

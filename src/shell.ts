@@ -11,6 +11,7 @@ import type { Track } from "./core/music";
 import type { GameHost, GameInstance, GameModule, RunSummary } from "./core/game";
 import { buzz, type BuzzPattern } from "./core/haptics";
 import { Input } from "./core/input";
+import { offlineBadge } from "./core/offline";
 import { GameLoop } from "./core/loop";
 import { dailyKey } from "./core/rng";
 import {
@@ -611,7 +612,9 @@ export class Shell implements GameHost {
 
     // HOLIDAY PARTY: the games for a room full of people, first thing on the
     // screen while everyone is in one (core/seasons.ts).
-    const party = inSeason(PARTY) ? this.shelfGames("multiplayer") : [];
+    const party = inSeason(PARTY)
+      ? [...this.games.filter((game) => game.section === "host"), ...this.shelfGames("multiplayer")]
+      : [];
     if (party.length > 0) {
       const card = el("section", "home-party");
       const row = el("div", "home-row home-row--whole");
@@ -627,7 +630,7 @@ export class Shell implements GameHost {
         banner.append(snow);
       }
       banner.append(el("h2", "", "HOLIDAY PARTY"));
-      card.append(banner, el("p", "", "Games for everyone in the room, on one device."), row);
+      card.append(banner, el("p", "", "Games for everyone in the room."), row);
       screen.append(card);
     }
 
@@ -789,7 +792,7 @@ export class Shell implements GameHost {
     footer.append(about, whatsNew, getApp);
 
     screen.append(actions, footer);
-    this.ui.append(screen);
+    this.ui.append(screen, offlineBadge());
   }
 
   // ----- The home screen's pieces -----

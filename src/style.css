@@ -3710,3 +3710,38 @@ img.tile-art[src*="svg"] {
 .crew-dot--on {
   color: var(--accent-warm);
 }
+
+/* Saving the arcade for offline play (core/offline.ts): over the bottom of the
+   home screen, never in the way of a tap. */
+#ui > .offline-badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 32px));
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: calc(12px * var(--ui-scale));
+  text-align: center;
+  pointer-events: none;
+}
+#ui > .offline-badge[hidden],
+.offline-bar[hidden] {
+  display: none;
+}
+.offline-bar {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.offline-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-warm));
+  transform: scaleX(0);
+  transform-origin: left;
+}

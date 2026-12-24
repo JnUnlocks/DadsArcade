@@ -48,6 +48,14 @@ function sureButton(text: string, sure: string, onSure: () => void): HTMLButtonE
   return button;
 }
 
+const FAMILY_PACK = "Our family";
+/** Starters for a host's own questions. A tap types one in, to finish or change. */
+const IDEAS = [
+  "Name something Dad always says.", "Name something Mom always says.", "Name something we do every holiday.",
+  "Name something you'd find in Grandma's kitchen.", "Name a reason our family is late.",
+  "Name something we always argue about.", "Name a dish that has to be on our holiday table.",
+];
+
 export class Editor {
   constructor(
     private readonly stage: HTMLElement,
@@ -100,6 +108,14 @@ export class Editor {
         this.onDone();
       }),
     );
+  }
+
+  /** Straight to a new question in the family's own pack, started if there isn't one. */
+  family(): void {
+    const pack = loadPacks().find((mine) => mine.name === FAMILY_PACK) ?? cleanPack({ name: FAMILY_PACK, questions: [] })!;
+    if (pack.questions.length > 0) this.pack(pack);
+    else if (keepPack(pack)) this.question(pack, null);
+    else this.pack(pack, NOT_SAVED);
   }
 
   private notice(text: string): HTMLElement | null {
@@ -242,6 +258,16 @@ export class Editor {
     const label = node("label", "fo-field");
     label.append(node("span", "", "The question"), asked);
 
+    const ideas = node("div", "pt-choices fo-ideas");
+    if (!was) {
+      const asking = new Set(pack.questions.map((question) => question.text));
+      ideas.append(...IDEAS.filter((idea) => !asking.has(idea)).slice(0, 4).map((idea) => bigButton(`💡 ${idea}`, () => {
+        this.host.sfx("uiMove");
+        asked.value = idea;
+        inputs[0]!.text.focus();
+      }, "fo-small")));
+    }
+
     const rows = node("div", "fo-answers");
     const inputs = Array.from({ length: MAX_ANSWERS }, (_, i) => {
       const row = node("div", "fo-answer-row");
@@ -306,6 +332,7 @@ export class Editor {
       "fo-edit",
       node("h1", "", was ? "CHANGE A QUESTION" : "NEW QUESTION"),
       label,
+      ideas.childElementCount > 0 ? ideas : null,
       node("p", "pt-dim", "Answers, most popular first. Leave every points box empty and we'll fill them in."),
       rows,
       wrong,
