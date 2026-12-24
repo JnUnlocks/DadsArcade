@@ -32,6 +32,10 @@ import { wordWorkshopModule } from "./wordworkshop";
 import { beatBoltModule } from "./beatbolt";
 import { ginRummyModule } from "./ginrummy";
 import { glowHockeyModule } from "./glowhockey";
+import { cornerClashModule } from "./cornerclash";
+import { sketchPassModule } from "./sketchpass";
+import { musicStopsModule } from "./musicstops";
+import { emojiPartyModule } from "./emojiparty";
 
 export const GAMES: GameModule[] = [
   // Ordered on 2026-11-15 by how the arcade is actually played, from the
@@ -50,6 +54,12 @@ export const GAMES: GameModule[] = [
   // The arcade's first rhythm game (2026-12-15), in BETA while the family
   // tries it on their phones, next to the other newest cabinet.
   beatBoltModule,
+  // The party cabinets (2026-12-24), for a room full of people. They lead the
+  // Multiplayer shelf, which is the HOLIDAY PARTY card over the holidays.
+  cornerClashModule,
+  sketchPassModule,
+  musicStopsModule,
+  emojiPartyModule,
   glowHockeyModule,
   // The newest card game (2026-12-19), next to the other new cabinets while
   // it wears its NEW badge.

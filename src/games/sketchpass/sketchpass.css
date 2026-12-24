@@ -1,0 +1,35 @@
+.sp-names { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: 0.4em; width: 100%; }
+.sp-name { display: flex; }
+.sp-stage input { flex: 1; min-width: 0; min-height: 48px; padding: 0 0.8em; border-radius: 0.7em; border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.3); color: #fff; font: 700 max(16px, 1em) var(--font); user-select: text; -webkit-user-select: text; }
+.sp-stage input:focus { outline: none; border-color: var(--pt-hot); }
+.sp-name .pt-btn { padding: 0 0.7em; }
+
+.pt-scene > .sp-paper { width: min(100%, 62vh, 62dvh); max-width: none; }
+.sp-paper { aspect-ratio: 1; border-radius: 0.6em; background: #fffdf6; touch-action: none; }
+.sp-head { display: flex; flex-direction: column; align-items: center; }
+.sp-word { color: var(--pt-hot); }
+.sp-swap { min-height: 40px; }
+.sp-side { display: flex; flex-direction: column; align-items: center; gap: 0.7em; width: 100%; }
+.sp-inks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.sp-ink { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.35); color: #14204a; font-size: 18px; cursor: pointer; }
+.sp-ink[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px var(--pt-hot); }
+.sp-tools { display: flex; gap: 0.6em; }
+.pt-scene.sp-draw { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); gap: 0.5em; touch-action: none; }
+.sp-draw .sp-head { max-width: calc(100% - 140px); }
+.sp-draw .sp-done { min-width: 8em; }
+.pt-scene > .sp-guess { flex: none; width: min(100%, 22em); }
+.sp-guessing > .sp-paper { width: min(100%, 42vh, 42dvh); }
+.pt-scene .sp-huge { font-size: 2.6em; overflow-wrap: anywhere; }
+
+.pt-scene > .sp-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; max-width: 100%; }
+.sp-card { width: 6.4em; display: flex; flex-direction: column; gap: 0.2em; }
+.sp-card .sp-paper { width: 100%; }
+.sp-card b { aspect-ratio: 1; display: grid; place-items: center; padding: 0.3em; border-radius: 0.6em; background: #dfe8ff; color: #14204a; font-size: 0.85em; overflow: hidden; overflow-wrap: anywhere; }
+
+/* On its side, the paper goes on the left and the pens beside it. */
+@media (orientation: landscape) and (max-height: 700px) {
+  .pt-scene.sp-draw { display: grid; grid-template: auto 1fr / auto minmax(14em, 24em); place-content: center; place-items: center; column-gap: 1.4em; }
+  .sp-draw > .sp-paper { grid-row: 1 / 3; grid-column: 1; width: 90vh; width: 90dvh; }
+  .sp-draw .sp-head { max-width: 100%; }
+}

@@ -1,0 +1,157 @@
+/* The party cabinets' stage (ui/party.ts). One font size drives everything,
+   so the same screen reads in a hand and from the sofa. */
+#ui > .pt-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  font-size: calc(clamp(15px, 2.1vmin + 7px, 34px) * var(--ui-scale));
+  color: #fff;
+  background: radial-gradient(circle at 50% 25%, #1d2a5e, #080d22 75%);
+  --pt-hot: #ffc14d;
+}
+
+.pt-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.9em;
+  overflow-y: auto;
+  touch-action: pan-y;
+  text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 72px) calc(env(safe-area-inset-right, 0px) + 1.2em)
+    calc(env(safe-area-inset-bottom, 0px) + 1.2em) calc(env(safe-area-inset-left, 0px) + 1.2em);
+}
+
+.pt-scene > * {
+  flex-shrink: 0;
+  max-width: min(100%, 30em);
+}
+
+.pt-scene h1 {
+  font-size: 1.9em;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  color: var(--pt-hot);
+}
+
+.pt-scene h2 {
+  font-size: 1.35em;
+  line-height: 1.2;
+}
+
+.pt-scene p {
+  line-height: 1.45;
+}
+
+.pt-emoji {
+  font-size: 4.4em;
+  line-height: 1.1;
+}
+
+.pt-dim {
+  color: #b9c6e6;
+  font-size: 0.85em;
+}
+
+.pt-btn {
+  appearance: none;
+  min-height: max(48px, 2.9em);
+  padding: 0.4em 1.2em;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0.9em;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: 700 1em/1.25 var(--font);
+  cursor: pointer;
+}
+
+.pt-btn:active {
+  transform: scale(0.97);
+}
+
+.pt-btn:focus-visible,
+.pt-tv summary:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.pt-btn:disabled {
+  opacity: 0.4;
+}
+
+.pt-btn--go {
+  min-width: 12em;
+  background: var(--pt-hot);
+  border-color: var(--pt-hot);
+  color: #1a1024;
+}
+
+.pt-btn--warm {
+  border-color: var(--pt-hot);
+  color: var(--pt-hot);
+}
+
+.pt-btn--quiet {
+  border-color: transparent;
+  background: none;
+  color: #b9c6e6;
+}
+
+.pt-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5em;
+}
+
+.pt-choice[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #14204a;
+}
+
+.pt-tv {
+  font-size: 0.85em;
+}
+
+.pt-tv summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #b9c6e6;
+}
+
+.pt-tv p + p {
+  margin-top: 0.4em;
+}
+
+.pt-bar {
+  width: min(100%, 30em);
+  height: 0.6em;
+  border-radius: 1em;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.pt-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--pt-hot);
+  transform-origin: left;
+}
+
+/* A TV or a tablet on its side: wide, not tall. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .pt-scene {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 0.8em);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 80px);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 80px);
+    gap: 0.6em;
+  }
+}

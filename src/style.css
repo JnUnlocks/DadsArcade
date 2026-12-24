@@ -3447,3 +3447,99 @@ img.tile-art {
     transform: none;
   }
 }
+
+/* ---------- Beat My Score (core/challenge.ts) ---------- */
+
+.challenge-art {
+  width: calc(96px * var(--ui-scale));
+  height: calc(96px * var(--ui-scale));
+  object-fit: contain;
+  border-radius: 18px;
+}
+
+.screen p.challenge-game {
+  color: var(--ink);
+  letter-spacing: 0.08em;
+}
+
+.screen p.challenge-score {
+  font-size: calc(46px * var(--ui-scale));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-warm);
+  text-shadow: 0 0 22px rgba(255, 193, 77, 0.5);
+}
+
+.screen p.challenge-result {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.screen p.challenge-result--beat {
+  color: var(--accent-warm);
+  font-size: calc(18px * var(--ui-scale));
+}
+
+.btn--dare {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-color: var(--accent-warm);
+  color: var(--accent-warm);
+  background: rgba(255, 193, 77, 0.12);
+}
+
+.btn--dare .share-icon {
+  width: 20px;
+  height: 20px;
+}
+
+#ui > .challenge-chip {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 74px);
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent-warm);
+  color: #120b1f;
+  font-size: calc(13px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 6;
+  animation: challenge-chip 4.5s linear forwards;
+}
+
+@keyframes challenge-chip {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Holiday party card (seasons.ts, PARTY) ---------- */
+
+.home-party {
+  padding: 14px 12px 12px;
+  border: 2px solid #ff6577;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(196, 34, 62, 0.42), rgba(20, 110, 66, 0.42));
+}
+
+.screen .home-party h2 {
+  font-size: calc(17px * var(--ui-scale));
+  letter-spacing: 0.1em;
+}
+
+.screen .home-party p {
+  max-width: none;
+  margin: 2px 0 10px;
+  color: var(--ink);
+  font-size: calc(11px * var(--ui-scale));
+}

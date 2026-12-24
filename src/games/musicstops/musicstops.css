@@ -1,0 +1,28 @@
+.pt-scene > .ms-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 0.8em; width: 100%; max-width: 44em; }
+.ms-mode { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 0.4em; padding: 1em; border-radius: 1.2em;
+  border: 2px solid var(--pt-hot); background: rgba(255, 255, 255, 0.08); color: #fff; font: 400 1em/1.4 var(--font); cursor: pointer; }
+.ms-mode b { font-size: 1.2em; color: var(--pt-hot); }
+.ms-mode:active { transform: scale(0.98); }
+.ms-mode:focus-visible { outline: 3px solid #fff; }
+.ms-mode .pt-emoji { font-size: 3em; }
+
+.ms-present { position: relative; width: 10em; height: 8.4em; margin: 3em 0 0.6em; border-radius: 0.6em; transform: scale(var(--size));
+  background: linear-gradient(90deg, transparent 43%, #ffe9a8 43% 57%, transparent 57%), linear-gradient(transparent 42%, #ffe9a8 42% 58%, transparent 58%), var(--paper);
+  box-shadow: 0 1em 2em rgba(0, 0, 0, 0.45); }
+.ms-present::before, .ms-present::after { content: ""; position: absolute; top: -2.7em; width: 3.4em; height: 2.4em; border: 0.7em solid #ffe9a8; border-radius: 50%; }
+.ms-present::before { right: 50%; transform: rotate(24deg); }
+.ms-present::after { left: 50%; transform: rotate(-24deg); }
+.ms-passing .ms-present { animation: ms-rock 0.6s ease-in-out infinite alternate; }
+
+.ms-passing { background: radial-gradient(circle, #1d6b45, #0a2a1e); }
+.ms-dancing { background: radial-gradient(circle, #7a2fb0, #1b1046); }
+.ms-frozen { background: radial-gradient(circle, #8fd8ff, #1c67a8); color: #06233f; }
+.pt-scene.ms-frozen h1 { color: #06233f; }
+.pt-scene > .ms-giant { font-size: min(34vh, 40vw); line-height: 1.1; }
+.pt-scene .ms-huge { font-size: 2.6em; }
+.pt-scene .ms-dare { font-size: 1.7em; }
+.ms-bop { animation: ms-bop 0.45s ease-in-out infinite alternate; }
+
+@keyframes ms-rock { from { transform: scale(var(--size)) rotate(-7deg); } to { transform: scale(var(--size)) rotate(7deg); } }
+@keyframes ms-bop { from { transform: translateY(4%) rotate(-5deg); } to { transform: translateY(-4%) rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .ms-passing .ms-present, .ms-bop { animation: none; } }

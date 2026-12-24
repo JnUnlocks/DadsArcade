@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { CHRISTMAS, inSeason, type Season } from "./seasons.ts";
+import { CHRISTMAS, inSeason, PARTY, type Season } from "./seasons.ts";
 
 const on = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
 
@@ -13,6 +13,13 @@ describe("holiday seasons", () => {
     assert.equal(inSeason(CHRISTMAS, on(2027, 1, 31)), true);
     assert.equal(inSeason(CHRISTMAS, on(2027, 2, 1)), false);
     assert.equal(inSeason(CHRISTMAS, on(2027, 7, 4)), false);
+  });
+
+  it("has the holiday party up from Dec 20 through Jan 3", () => {
+    assert.equal(inSeason(PARTY, on(2026, 12, 19)), false);
+    assert.equal(inSeason(PARTY, on(2026, 12, 25)), true);
+    assert.equal(inSeason(PARTY, on(2027, 1, 3)), true);
+    assert.equal(inSeason(PARTY, on(2027, 1, 4)), false);
   });
 
   it("can be switched off altogether", () => {

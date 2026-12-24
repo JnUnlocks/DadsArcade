@@ -22,16 +22,20 @@ const SHARE_ICON =
  * without a share sheet the result goes to the clipboard instead and the
  * player needs telling to paste it.
  */
-export function shareButton(className: string, text: () => string): HTMLButtonElement {
+export function shareButton(
+  className: string,
+  text: () => string,
+  idle = "SHARE",
+  ariaLabel = "Share today's result",
+): HTMLButtonElement {
   const button = document.createElement("button");
   button.className = className;
   const label = document.createElement("span");
   label.className = "share-label";
-  const idle = "SHARE";
   label.textContent = idle;
   button.innerHTML = SHARE_ICON;
   button.append(label);
-  button.setAttribute("aria-label", "Share today's result");
+  button.setAttribute("aria-label", ariaLabel);
 
   let reset = 0;
   button.addEventListener("click", () => {

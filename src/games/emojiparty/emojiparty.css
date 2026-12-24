@@ -1,0 +1,8 @@
+.ep-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; }
+.ep-board span { padding: 0.25em 0.8em; border-radius: 2em; border: 3px solid var(--team); font-weight: 700; font-size: 1.1em; background: rgba(0, 0, 0, 0.3); }
+/* As big as the screen allows, however many pictures there are. */
+.pt-scene > .ep-emoji { max-width: 100%; white-space: nowrap; line-height: 1.2; font-size: min(26vh, calc(78vw / var(--n) / 1.3)); }
+.ep-hint { font-size: 1.15em; font-weight: 700; color: var(--pt-hot); }
+.pt-scene .ep-answer { font-size: 2em; color: #fff; }
+.ep-ask { background: radial-gradient(circle at 50% 30%, #6a1f3b, #1a0f2e 80%); }
+.ep-who .pt-btn { border-width: 3px; }

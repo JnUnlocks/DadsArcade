@@ -1,0 +1,34 @@
+/* The table has a pause button of its own, in the middle where no one's
+   corner is, so a fast tapper can't hit the arcade's. */
+#ui:has(> .cc-stage .cc-table) > .pause-btn { display: none; }
+
+.cc-table { position: absolute; inset: 0; display: grid; gap: 6px; background: #080d22; touch-action: none; }
+.cc-table--2 { grid-template-rows: 1fr 1fr; }
+.cc-table--3, .cc-table--4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.cc-table--3 .cc-zone:nth-child(3) { grid-column: 1 / -1; }
+
+.cc-zone { display: grid; place-items: center; min-width: 0; overflow: hidden; touch-action: none; cursor: pointer;
+  background: color-mix(in srgb, var(--team) 34%, #0a1130); container-type: size;
+  border: 4px solid var(--team); border-radius: 18px;
+  padding: max(6px, env(safe-area-inset-bottom, 0px)) 6px; }
+.cc-zone--far .cc-inner { transform: rotate(180deg); }
+.cc-inner { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; text-align: center; pointer-events: none; }
+.cc-name { font-weight: 700; letter-spacing: 0.12em; font-size: clamp(12px, 7cqmin, 30px); color: var(--team); filter: brightness(1.35); }
+.cc-stars { color: #ffd65c; font-size: clamp(16px, 11cqmin, 48px); letter-spacing: 0.1em; line-height: 1; }
+.cc-body { display: grid; gap: 0.3em; place-items: center; max-width: 94%; }
+.cc-big { font-weight: 800; font-size: clamp(36px, 34cqmin, 190px); line-height: 1.05; }
+.cc-big--word { font-size: clamp(20px, 15cqmin, 84px); }
+.cc-big--crowd { font-size: clamp(20px, 12.5cqmin, 70px); line-height: 1.3; }
+.cc-small { font-size: clamp(13px, 7.5cqmin, 38px); line-height: 1.25; }
+
+.cc-zone[data-look="go"] { background: #129a55; }
+.cc-zone[data-look="out"] { background: #3a3f55; }
+.cc-zone[data-look="win"] { background: var(--team); color: #14102a; }
+.cc-zone[data-look="win"] .cc-name { color: #14102a; filter: none; }
+.cc-zone[data-look="win"] .cc-stars { color: #14102a; }
+
+.cc-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cc-options span { pointer-events: auto; display: grid; place-items: center; width: clamp(54px, 30cqmin, 190px); aspect-ratio: 1.2; border-radius: 14px; background: rgba(0, 0, 0, 0.35); font-size: clamp(30px, 20cqmin, 120px); }
+
+.cc-hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; border: 3px solid #fff; background: #101a3c; color: #fff; font-size: 14px; cursor: pointer; }
+.cc-zone[data-look="go"] .cc-name { color: #fff; filter: none; }

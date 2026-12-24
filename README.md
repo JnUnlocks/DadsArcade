@@ -900,6 +900,20 @@ clears the fastest junk the game ever throws.
 
 ---
 
+## The party games, and Beat My Score
+
+Corner Clash, Sketch Pass, Music Stops and Emoji Party are for people in the
+same room with one device. They build their screens in the DOM on a full-window
+stage (`src/ui/party.ts`), not in the phone-shaped playfield, so the same
+screen works in a hand, flat on a table, and mirrored to a TV. They run off the
+shell's `update(dt)`, never timers, so pausing stops everything. None keeps a
+leaderboard. The home screen's HOLIDAY PARTY card is the Multiplayer shelf,
+moved to the top between the dates of `PARTY` in `src/core/seasons.ts`.
+
+BEAT MY SCORE (`src/core/challenge.ts`) puts the whole dare in the link:
+`?play=<game>&beat=<score>&by=<initials>&on=<board>`. Nothing is stored on the
+server, so a dare is a friendly claim, not a record.
+
 ## Versions and release notes
 
 Every release is recorded in [`src/releases.ts`](src/releases.ts), which feeds

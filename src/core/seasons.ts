@@ -28,6 +28,12 @@ export const CHRISTMAS: Season = { name: "Christmas", from: "11-15", to: "01-31"
  */
 export const WINTER: Season = { name: "Winter", from: "12-01", to: "02-28", enabled: true };
 
+/**
+ * The home screen's HOLIDAY PARTY card, from v0.65.0: the Multiplayer shelf
+ * moved to the top and dressed up, while families are in one room together.
+ */
+export const PARTY: Season = { name: "Holiday party", from: "12-20", to: "01-03", enabled: true };
+
 /** Whether a season is on, on a date (the device's own calendar). */
 export function inSeason(season: Season, date: Date = new Date()): boolean {
   if (!season.enabled) return false;

@@ -34,6 +34,20 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.65.0",
+    date: "2026-12-24",
+    title: "HOLIDAY PARTY: four games for the whole room, and BEAT MY SCORE",
+    notes: [
+      "A HOLIDAY PARTY card is at the top of the arcade until January 3, with games for everyone in the room on one device.",
+      "CORNER CLASH: lay a phone or tablet flat on the table and 2 to 4 people play at once, each in their own corner. Six quick games, first to five stars.",
+      "SKETCH PASS: draw a secret word, pass it on, and the next person guesses your drawing. Then someone draws their guess! Watch it all back at the end and share the pictures.",
+      "MUSIC STOPS: pass the present around the circle and unwrap a layer when the music stops, or put FREEZE DANCE on the TV and get everyone up.",
+      "EMOJI PARTY: a team quiz made for the TV. What do the pictures say? Christmas songs, movies, food and sayings.",
+      "PUT IT ON THE TV, inside the games, has the steps for your device.",
+      "BEAT MY SCORE: after a game with high scores, send your score as a dare. The link opens the same game with your score to beat, and they can dare you back.",
+    ],
+  },
+  {
     version: "0.64.0",
     date: "2026-12-19",
     title: "GLOW HOCKEY: neon air hockey (BETA)",

@@ -14,6 +14,16 @@ import { Input } from "./core/input";
 import { GameLoop } from "./core/loop";
 import { dailyKey } from "./core/rng";
 import {
+  challengeText,
+  isDaily,
+  isExpired,
+  judge,
+  readChallenge,
+  senderName,
+  type Challenge,
+} from "./core/challenge";
+import { shareButton } from "./ui/shareButton";
+import {
   countPlay,
   createDeviceId,
   initFirstSeen,
@@ -45,6 +55,7 @@ import { streakState } from "./core/streak";
 import { shouldOfferReminder } from "./core/reminderOffer";
 import { remindersOnHere } from "./core/reminders";
 import { buildReminderOffer } from "./ui/reminders";
+import { inSeason, PARTY } from "./core/seasons";
 import { WakeLock } from "./core/wakelock";
 import { drawCrtOverlay, drawHud } from "./ui/hud";
 import { buildAboutScreen } from "./ui/about";
@@ -54,7 +65,7 @@ import { buildInitialsPrompt, buildLeaderboardScreen } from "./ui/leaderboard";
 import { separateBoardIds, standaloneBoardIds, standaloneKey } from "./ui/boardFilter";
 import { buildFeedbackScreen, focusFeedback, type FeedbackGame } from "./ui/feedback";
 import { buildHowToScreen, buildSettingsScreen } from "./ui/settings";
-import { CATALOG, catalogEntry, continueIds, shelfOrder, SHELVES, type ShelfId } from "./ui/catalog";
+import { catalogEntry, continueIds, shelfOrder, SHELVES, type ShelfId } from "./ui/catalog";
 import { NOT_IN_TOP, pickTopFour, weekKey } from "./core/homePicks";
 import { buildStreakScreen, buildStreakStrip } from "./ui/streak";
 import { installKind, isNewcomer, suggestGames, triedCount } from "./core/welcome";
@@ -104,6 +115,8 @@ export class Shell implements GameHost {
   private shownScoreAt = 0;
   private countdownTimer: number | null = null;
   private elapsedMs = 0;
+  /** A score someone dared this player to beat, until it's beaten or turned down. */
+  private challenge: Challenge | null = null;
   /** The home screen's mood chip, kept while the app is open. */
   private homeFilter: "all" | ShelfId = "all";
 
@@ -266,23 +279,123 @@ export class Shell implements GameHost {
    */
   private openLinkedGame(): void {
     let id: string | null = null;
+    let challenge: Challenge | null = null;
     try {
       const url = new URL(location.href);
       id = url.searchParams.get("play");
       if (id === null) return;
-      url.searchParams.delete("play");
+      challenge = readChallenge(url.searchParams);
+      for (const key of ["play", "beat", "by", "on"]) url.searchParams.delete(key);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch {
       return;
     }
     const game = this.games.find((g) => g.id === id);
     if (!game) return;
+    if (challenge) {
+      this.showChallenge(game, challenge);
+      return;
+    }
 
     // Nobody has tapped anything yet, so audio can't have been unlocked;
     // the first touch inside the game does it instead.
     window.addEventListener("pointerdown", () => this.audio.unlock(), { once: true });
     countPlay(game.id);
     this.startGame(game);
+  }
+
+  /** What a score's board is called, when it isn't the game's only one. */
+  private boardName(game: GameModule, boardId: string | undefined): string {
+    if (isDaily({ boardId })) return "Today's challenge";
+    if (!boardId) return game.modeBoards?.main.title ?? "";
+    const mode = game.modeBoards?.others.find((board) => board.id === boardId);
+    if (mode) return mode.title;
+    return game.extraBoard?.id === boardId ? (game.extraBoard.standalone?.title ?? game.extraBoard.label) : "";
+  }
+
+  /** The dare itself, before the game: who sent it, and the score to beat. */
+  private showChallenge(game: GameModule, challenge: Challenge): void {
+    this.clearUi();
+    const over = isExpired(challenge, dailyKey());
+    const screen = el("div", "screen screen--challenge");
+    screen.style.setProperty("--cabinet-accent", game.accent);
+    const art = this.cabinetArt(game, 96);
+    art.classList.add("challenge-art");
+    const board = over ? "" : this.boardName(game, challenge.boardId);
+    screen.append(
+      art,
+      el("h2", "", over ? "THAT DAILY IS OVER" : `${senderName(challenge).toUpperCase()} DARES YOU`),
+      el("p", "challenge-game", board ? `${game.title} · ${board}` : game.title),
+      el("p", "challenge-score", challenge.score.toLocaleString("en-US")),
+      el("p", "", over ? "It was a one-day puzzle, but there's a new one today." : "That's the score to beat. Can you do it?"),
+    );
+    const go = el("button", "btn btn--primary", over ? "PLAY TODAY'S" : "I CAN BEAT THAT");
+    go.addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.play("uiSelect");
+      this.challenge = over ? null : challenge;
+      countPlay(game.id);
+      this.startGame(game);
+    });
+    const menu = el("button", "btn btn--ghost", "LOOK AROUND THE ARCADE");
+    menu.addEventListener("click", () => this.showMenu());
+    screen.append(go, menu);
+    this.ui.append(screen);
+  }
+
+  /** The score to beat, for a few seconds as the game opens. */
+  private showChallengeChip(): void {
+    const dare = this.challenge;
+    if (!dare || dare.gameId !== this.module?.id) return;
+    const chip = el("div", "challenge-chip", `BEAT ${dare.by || "THEM"}: ${dare.score.toLocaleString("en-US")}`);
+    chip.addEventListener("animationend", () => chip.remove());
+    this.ui.append(chip);
+  }
+
+  /** How the run did against the dare, for the results card. */
+  private challengeResult(summary: RunSummary): { line: HTMLElement; beaten: Challenge | null } | null {
+    const dare = this.challenge;
+    if (!dare || dare.gameId !== this.module?.id) return null;
+    const verdict = judge(dare, this._score, summary.boardId);
+    const who = senderName(dare);
+    if (verdict === "other-board") {
+      const board = this.boardName(this.module, dare.boardId) || "the main game";
+      return { line: el("p", "challenge-result", `${who}'s score is on ${board}. Play that to beat it.`), beaten: null };
+    }
+    const short = dare.score - this._score;
+    const text =
+      verdict === "beat"
+        ? `🏆 YOU BEAT ${who.toUpperCase()}!`
+        : verdict === "tied"
+          ? `A tie with ${who}! One more point wins it.`
+          : `${short.toLocaleString("en-US")} more to catch ${who}.`;
+    const line = el("p", `challenge-result${verdict === "beat" ? " challenge-result--beat" : ""}`, text);
+    if (verdict === "beat") {
+      this.challenge = null;
+      return { line, beaten: dare };
+    }
+    return { line, beaten: null };
+  }
+
+  /** BEAT MY SCORE, for a run worth daring someone with. */
+  private buildDareButton(summary: RunSummary, beaten: Challenge | null): HTMLElement | null {
+    const module = this.module;
+    if (!module || module.noLeaderboard || this._score < 1) return null;
+    const score = this._score;
+    const board = this.boardName(module, summary.boardId);
+    const title = board ? `${module.title} (${board})` : module.title;
+    return shareButton(
+      "btn btn--dare",
+      () =>
+        challengeText(
+          { gameId: module.id, score, by: this.player?.initials ?? "", ...(summary.boardId ? { boardId: summary.boardId } : {}) },
+          title,
+          location.origin,
+          beaten,
+        ),
+      beaten ? "DARE THEM BACK" : "BEAT MY SCORE",
+      "Dare someone to beat this score",
+    );
   }
 
   private attachLifecycleHandlers(): void {
@@ -449,6 +562,17 @@ export class Shell implements GameHost {
           },
         ),
       );
+    }
+
+    // HOLIDAY PARTY: the games for a room full of people, first thing on the
+    // screen while everyone is in one (core/seasons.ts).
+    const party = inSeason(PARTY) ? this.shelfGames("multiplayer") : [];
+    if (party.length > 0) {
+      const card = el("section", "home-party");
+      const row = el("div", "home-row home-row--whole");
+      row.append(...party.map((game) => this.buildTile(game, "shelf")));
+      card.append(el("h2", "", "🎄 HOLIDAY PARTY"), el("p", "", "Games for everyone in the room, on one device."), row);
+      screen.append(card);
     }
 
     // PICK UP WHERE YOU LEFT OFF: the last few this phone opened. Nothing
@@ -628,16 +752,19 @@ export class Shell implements GameHost {
     return games;
   }
 
+  private shelfGames(shelf: ShelfId): GameModule[] {
+    return this.games.filter((game) => !game.section && catalogEntry(game.id).shelf === shelf);
+  }
+
   /** The shelves, or the one the chip picked, laid out whole. */
   private fillShelves(container: HTMLElement, active: ReadonlySet<string> | null): void {
     const filter = this.homeFilter;
     const sections: HTMLElement[] = [];
     for (const shelf of SHELVES) {
       if (filter !== "all" && filter !== shelf.id) continue;
-      const games = shelfOrder(
-        this.games.filter((game) => !game.section && (CATALOG[game.id]?.shelf ?? catalogEntry(game.id).shelf) === shelf.id),
-        active,
-      );
+      // Already at the top of the screen, as the HOLIDAY PARTY card.
+      if (filter === "all" && shelf.id === "multiplayer" && inSeason(PARTY)) continue;
+      const games = shelfOrder(this.shelfGames(shelf.id), active);
       if (games.length === 0) continue;
       const section = el("section", "home-shelf");
       const whole = filter !== "all";
@@ -663,10 +790,10 @@ export class Shell implements GameHost {
     container.replaceChildren(...sections);
   }
 
-  /** SURPRISE ME: any arcade game but the last one played and the two that aren't solo games. */
+  /** SURPRISE ME: any arcade game but the last one played and the ones that aren't solo games. */
   private surpriseMe(): void {
     const last = loadRecent()[0];
-    const skip = new Set(["word-finder", "black-disc", last]);
+    const skip = new Set(["word-finder", "black-disc", "corner-clash", "sketch-pass", "music-stops", "emoji-party", last]);
     const pool = this.games.filter((game) => !game.section && !skip.has(game.id));
     const game = pool[Math.floor(Math.random() * pool.length)];
     if (!game) return;
@@ -960,6 +1087,7 @@ export class Shell implements GameHost {
     this.ui.append(this.buildPauseButton());
     const extra = this.instance.extraControls?.();
     if (extra) this.ui.append(extra);
+    this.showChallengeChip();
     void this.wakeLock.acquire();
     this.loop.resume();
   }
@@ -1258,6 +1386,9 @@ export class Shell implements GameHost {
       ),
     );
 
+    const dare = ranked ? this.challengeResult(summary) : null;
+    if (dare) screen.append(dare.line);
+
     const extra = summary.extra?.();
     if (extra) screen.append(extra);
 
@@ -1274,6 +1405,8 @@ export class Shell implements GameHost {
     const afterAgain: HTMLElement[] = [];
     const own = summary.extraButton?.();
     if (own) afterAgain.push(own);
+    const send = ranked ? this.buildDareButton(summary, dare?.beaten ?? null) : null;
+    if (send) afterAgain.push(send);
     if (summary.changeLabel) {
       const change = el("button", "btn", summary.changeLabel);
       change.addEventListener("click", () => {
