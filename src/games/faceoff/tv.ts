@@ -8,22 +8,31 @@
 
 import { isIos } from "../../core/install";
 import { node } from "../../ui/party";
-import { Board } from "./board";
 import { Digit } from "./digit";
 
 export const canOpenTv = (): boolean => !isIos() && window.matchMedia("(any-pointer: fine)").matches;
 
-export class TvWindow {
-  readonly board = new Board();
+export interface TvShow<B> {
+  /** Draws what the room sees. */
+  readonly board: B;
+  /** The show's name, for the window's title. */
+  readonly name: string;
+  /** Extra classes for the window's stage. */
+  readonly look: string;
+}
+
+export class TvWindow<B extends { readonly root: HTMLElement }> {
+  readonly board: B;
   readonly digit = new Digit(true);
-  private constructor(private readonly win: Window, private readonly onKey: (event: KeyboardEvent) => void, private readonly look: string) {
+  private constructor(private readonly win: Window, private readonly onKey: (event: KeyboardEvent) => void, private readonly show: TvShow<B>) {
+    this.board = show.board;
     this.mount();
   }
 
   /** Null when the browser blocked it. Call from inside a tap. */
-  static open(onKey: (event: KeyboardEvent) => void, look: string): TvWindow | null {
+  static open<B extends { readonly root: HTMLElement }>(onKey: (event: KeyboardEvent) => void, show: TvShow<B>): TvWindow<B> | null {
     const win = window.open("", "faceoff-tv", "popup,width=1280,height=720");
-    return win ? new TvWindow(win, onKey, look) : null;
+    return win ? new TvWindow(win, onKey, show) : null;
   }
 
   get closed(): boolean {
@@ -41,7 +50,7 @@ export class TvWindow {
 
   private mount(): void {
     const doc = this.win.document;
-    doc.title = "Family Face-Off: the TV board";
+    doc.title = `${this.show.name}: the TV board`;
     doc.documentElement.lang = "en";
     doc.head.replaceChildren(
       ...[...document.querySelectorAll<HTMLElement>('style, link[rel="stylesheet"]')].map((sheet) => {
@@ -50,10 +59,10 @@ export class TvWindow {
         return copy;
       }),
     );
-    doc.head.append(Object.assign(doc.createElement("title"), { textContent: "Family Face-Off: the TV board" }));
+    doc.head.append(Object.assign(doc.createElement("title"), { textContent: `${this.show.name}: the TV board` }));
     const ui = node("div");
     ui.id = "ui";
-    const stage = node("div", `pt-stage fo-stage fo-tv ${this.look}`);
+    const stage = node("div", `pt-stage fo-stage fo-tv ${this.show.look}`);
     const full = node("button", "pt-btn fo-full", "⛶ Drag this window to the TV, then tap here to fill it");
     full.type = "button";
     full.addEventListener("click", () => void doc.documentElement.requestFullscreen?.().catch(() => {}));

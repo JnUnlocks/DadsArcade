@@ -97,7 +97,7 @@ class FaceOff implements GameInstance {
   private onBoard = false;
   private paused = false;
   private timeLeft = 0;
-  private tv: TvWindow | null = null;
+  private tv: TvWindow<Board> | null = null;
   private notice = "";
   private readonly digit = new Digit(false);
   private readonly studio: Studio;
@@ -695,7 +695,7 @@ class FaceOff implements GameInstance {
   }
 
   private openTv(): void {
-    this.tv = TvWindow.open(this.onKey, this.host.settings.reducedMotion ? "fo-still" : "");
+    this.tv = TvWindow.open(this.onKey, { board: new Board(), name: "Family Face-Off", look: this.host.settings.reducedMotion ? "fo-still" : "" });
     this.tv?.board.calm(this.isStill());
     if (this.tv) this.setPeek(true);
     else this.notice = "The browser blocked the TV window. Allow pop-ups for this site, then try again.";

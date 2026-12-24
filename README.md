@@ -939,6 +939,10 @@ Our questions are in `builtin.ts`. Add new ones to the end of a pack: a
 question's place is its id, and answer sheet links carry ids. The points are
 made up, so nothing on screen may claim a survey was taken.
 
+Emoji Party (`src/games/emojiparty`) borrows that studio: the stage styles, Digit,
+the sounds and the TV window. Its set is its own (`emojiparty.css`, `art/`). It
+sits on the Multiplayer shelf and, with `alsoHosted: true`, on the hosts card.
+
 ## Family Crew
 
 A private group with one shared streak (`worker/crew.ts`, `src/core/crew.ts`,

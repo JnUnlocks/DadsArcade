@@ -71,7 +71,8 @@
 .fo-stage .pt-dim, .fo-stage .fo-dim { color: #e3d8ff; opacity: 1; }
 
 /* ----- Setup, the editor and the answer sheet: a page that scrolls ----- */
-.pt-scene.fo-edit { justify-content: flex-start; }
+/* Whatever is tabbed to or typed in stops clear of the bar at the bottom. */
+.pt-scene.fo-edit { justify-content: flex-start; scroll-padding-bottom: 7em; }
 .fo-edit > h2 { margin-top: 0.4em; }
 .pt-scene.fo-edit > .pt-choices, .pt-scene.fo-edit > .fo-list, .pt-scene.fo-edit > .fo-answers { max-width: min(100%, 44em); }
 .fo-cover { width: min(40vw, 22vh, 11em); border-radius: 1.2em; }

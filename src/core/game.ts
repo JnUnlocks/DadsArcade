@@ -356,6 +356,8 @@ export interface GameModule {
   readonly tileImage?: string;
   /** A wide picture for a game for hosts, whose place on the menu is a poster. */
   readonly bannerImage?: string;
+  /** On the GAMES FOR HOSTS card as well as its own shelf. */
+  readonly alsoHosted?: boolean;
   /**
    * A painted picture for an arcade cabinet's square icon, shown on the menu
    * and in TRY ANOTHER in place of drawIcon. drawIcon still has to draw

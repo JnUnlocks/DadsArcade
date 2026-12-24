@@ -32,6 +32,15 @@ export interface BoardOptions {
   readonly onAnswer?: (index: number) => void;
 }
 
+export function splash(over: HTMLElement, big: string, small: string, ms: number): void {
+  over.querySelector(".fo-splash")?.remove();
+  const card = node("div", "fo-splash");
+  card.append(node("b", "", big), node("span", "", small));
+  card.style.setProperty("--ms", `${ms}ms`);
+  over.append(card);
+  setTimeout(() => card.remove(), ms);
+}
+
 export function logoImage(): HTMLImageElement {
   const image = node("img", "fo-title");
   image.src = logo;
@@ -106,12 +115,7 @@ export class Board {
 
   /** A title card over everything for a moment: a new round, or the wait for the winner. */
   splash(big: string, small: string, ms: number): void {
-    this.root.querySelector(".fo-splash")?.remove();
-    const card = node("div", "fo-splash");
-    card.append(node("b", "", big), node("span", "", small));
-    card.style.setProperty("--ms", `${ms}ms`);
-    this.root.append(card);
-    setTimeout(() => card.remove(), ms);
+    splash(this.root, big, small, ms);
   }
 
   celebrate(pieces?: number): void {

@@ -34,6 +34,18 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.68.0",
+    date: "2026-12-24",
+    title: "EMOJI PARTY gets its own show",
+    notes: [
+      "EMOJI PARTY joins GAMES FOR HOSTS, with a new stage, a sign full of lights, Digit cheering you on, applause and confetti. It's still on the Multiplayer shelf too.",
+      "Name your own teams, or tap the dice for a silly one.",
+      "Play 5, 10 or 15 puzzles, and tap HINT when everyone is stuck.",
+      "Gave the point to the wrong team? Tap the right one before you go on.",
+      "On a laptop, put the pictures on the TV in their own window and keep the answers to yourself.",
+    ],
+  },
+  {
     version: "0.67.0",
     date: "2026-12-24",
     title: "GAMES FOR HOSTS, starting with FAMILY FACE-OFF",

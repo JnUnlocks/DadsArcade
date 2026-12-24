@@ -717,13 +717,15 @@ export class Shell implements GameHost {
     }
 
     // GAMES FOR HOSTS: the last card, for whoever is running the party.
-    const hosting = this.games.filter((game) => game.section === "host");
+    const hosting = this.games.filter((game) => game.section === "host" || game.alsoHosted === true)
+      // The ones that live only here lead.
+      .sort((a, b) => Number(b.section === "host") - Number(a.section === "host"));
     if (hosting.length > 0) {
       const card = el("section", "home-learn home-host");
       card.append(el("h2", "menu-section", "GAMES FOR HOSTS"), el("p", "", "You run the show, from an iPad or a laptop."));
       const tiles = el("div", "cabinets cabinets--learn");
       tiles.append(...hosting.map((game) => {
-        const cabinet = this.buildCabinet(game);
+        const cabinet = this.buildCabinet(game, true);
         if (game.bannerImage) {
           cabinet.classList.add("cabinet--poster");
           const poster = cabinet.querySelector<HTMLImageElement>("img.cabinet-art")!;
@@ -952,7 +954,7 @@ export class Shell implements GameHost {
   }
 
   /** One cabinet tile: marquee art, name, and the game's accent colour. */
-  private buildCabinet(game: GameModule): HTMLElement {
+  private buildCabinet(game: GameModule, wide = game.section !== undefined): HTMLElement {
     const button = el("button", "cabinet");
     button.style.setProperty("--cabinet-accent", game.accent);
 
@@ -1019,7 +1021,7 @@ export class Shell implements GameHost {
      */
     const hint = el("span", "cabinet-hint", game.blurb);
 
-    if (game.section) {
+    if (wide) {
       button.classList.add("cabinet--wide");
       const words = el("span", "cabinet-words");
       words.append(name, hint);

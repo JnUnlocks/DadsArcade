@@ -76,7 +76,7 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   "corner-clash": { shelf: "multiplayer", line: "2-4 players, one device, all at once", time: "5 min" },
   "sketch-pass": { shelf: "multiplayer", line: "Draw it, pass it, guess it", time: "8 min" },
   "music-stops": { shelf: "multiplayer", line: "Pass the present, or freeze dance", time: "4 min" },
-  "emoji-party": { shelf: "multiplayer", line: "Team quiz for the TV", time: "8 min" },
+  "emoji-party": { shelf: "multiplayer", line: "Host a team quiz for the TV", time: "8 min" },
   "glow-hockey": { shelf: "multiplayer", line: "Neon air hockey, CPU or a friend", time: "3 min" },
   "black-disc": { shelf: "multiplayer", line: "Party guessing game, pass the phone", time: "10 min" },
 
