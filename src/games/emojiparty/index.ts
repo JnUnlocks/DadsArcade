@@ -5,7 +5,8 @@
 
 import type { GameHost, GameInstance, GameModule, HudState, StartOptions } from "../../core/game";
 import { CHRISTMAS, inSeason } from "../../core/seasons";
-import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, tvHelp } from "../../ui/party";
+import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, showTitle, tvHelp } from "../../ui/party";
+import cover from "./cover.svg";
 import { deal, hintFor, PACKS, type PackId, type Puzzle } from "./deck";
 import "./emojiparty.css";
 
@@ -77,17 +78,17 @@ class EmojiParty implements GameInstance {
       button.setAttribute("aria-pressed", String(this.packs.includes(pack.id)));
       return button;
     }));
-    showScene(
+    showTitle(
       this.stage,
-      "",
-      node("h1", "", "🎅🎬 EMOJI PARTY"),
+      cover,
+      node("h1", "", "EMOJI PARTY"),
       node("p", "", "What do the pictures say? Shout it out before the other team!"),
-      tvHelp(),
       node("h2", "", "How many teams?"),
       choiceRow("Teams", [2, 3, 4].map((n) => ({ value: n, text: String(n) })), this.teams, (n) => (this.teams = n)),
       node("h2", "", "What about?"),
       packs,
       go,
+      tvHelp(),
     );
   }
 
@@ -211,6 +212,7 @@ export const emojiPartyModule: GameModule = {
   title: "EMOJI PARTY",
   blurb: "A team quiz for the TV: what do the pictures say?",
   accent: "#ffbf3f",
+  iconImage: cover,
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [

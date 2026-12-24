@@ -3244,6 +3244,11 @@ img.tile-art {
   image-rendering: auto;
 }
 
+/* The party games' pictures fill their square to the edge. */
+img.tile-art[src*="svg"] {
+  border-radius: 12px;
+}
+
 .tile-name {
   font-size: calc(9.5px * var(--ui-scale));
   font-weight: 700;
@@ -3526,20 +3531,86 @@ img.tile-art {
 /* ---------- Holiday party card (seasons.ts, PARTY) ---------- */
 
 .home-party {
-  padding: 14px 12px 12px;
+  overflow: hidden;
+  padding: 0 12px 12px;
   border: 2px solid #ff6577;
   border-radius: 18px;
   background: linear-gradient(160deg, rgba(196, 34, 62, 0.42), rgba(20, 110, 66, 0.42));
 }
 
+.home-party-banner {
+  position: relative;
+  overflow: hidden;
+  margin: 0 -12px;
+  aspect-ratio: 1200 / 440;
+  max-height: 260px;
+  width: calc(100% + 24px);
+}
+
+.home-party-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 80%;
+}
+
 .screen .home-party h2 {
-  font-size: calc(17px * var(--ui-scale));
-  letter-spacing: 0.1em;
+  position: absolute;
+  left: 5%;
+  top: 23%;
+  width: min-content;
+  margin: 0;
+  text-align: left;
+  font-size: calc(clamp(22px, 6.6vw, 40px) * var(--ui-scale));
+  line-height: 1.05;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 2px 0 #c0142f, 0 4px 14px rgba(8, 6, 40, 0.9);
+}
+
+.home-party-snow i {
+  position: absolute;
+  top: -8px;
+  left: calc(var(--i) * 7.3%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+  animation: home-party-snow 7s linear infinite;
+}
+
+.home-party-snow i:nth-child(1) { --i: 5; animation-delay: -1.7s; animation-duration: 8.5s; }
+.home-party-snow i:nth-child(2) { --i: 10; animation-delay: -3.4s; animation-duration: 6.5s; }
+.home-party-snow i:nth-child(3) { --i: 1; animation-delay: -5.1s; animation-duration: 9.5s; }
+.home-party-snow i:nth-child(4) { --i: 6; animation-delay: -6.8s; animation-duration: 7.5s; }
+.home-party-snow i:nth-child(5) { --i: 11; animation-delay: -1.5s; animation-duration: 5.5s; }
+.home-party-snow i:nth-child(6) { --i: 2; animation-delay: -3.2s; animation-duration: 8.5s; }
+.home-party-snow i:nth-child(7) { --i: 7; animation-delay: -4.9s; animation-duration: 6.5s; }
+.home-party-snow i:nth-child(8) { --i: 12; animation-delay: -6.6s; animation-duration: 9.5s; }
+.home-party-snow i:nth-child(9) { --i: 3; animation-delay: -1.3s; animation-duration: 7.5s; }
+.home-party-snow i:nth-child(10) { --i: 8; animation-delay: -3.0s; animation-duration: 5.5s; }
+.home-party-snow i:nth-child(11) { --i: 13; animation-delay: -4.7s; animation-duration: 8.5s; }
+.home-party-snow i:nth-child(12) { --i: 4; animation-delay: -6.4s; animation-duration: 6.5s; }
+.home-party-snow i:nth-child(13) { --i: 9; animation-delay: -1.1s; animation-duration: 9.5s; }
+.home-party-snow i:nth-child(14) { --i: 0; animation-delay: -2.8s; animation-duration: 7.5s; }
+
+@keyframes home-party-snow {
+  to {
+    transform: translate(18px, 280px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-party-snow {
+    display: none;
+  }
 }
 
 .screen .home-party p {
   max-width: none;
-  margin: 2px 0 10px;
+  margin: 10px 0;
   color: var(--ink);
   font-size: calc(11px * var(--ui-scale));
 }

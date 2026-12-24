@@ -12,7 +12,8 @@
 import type { GameHost, GameInstance, GameModule, HudState, StartOptions } from "../../core/game";
 import { Rng } from "../../core/rng";
 import { CHRISTMAS, inSeason } from "../../core/seasons";
-import { bigButton, buildStage, node, showScene, soundWarning, tvHelp } from "../../ui/party";
+import { bigButton, buildStage, node, playThroughSilentSwitch, showScene, showTitle, soundWarning, tvHelp } from "../../ui/party";
+import cover from "./cover.svg";
 import { DANCES, DARES, PRIZES } from "./cards";
 import { tunesFor } from "./tunes";
 import "./musicstops.css";
@@ -37,6 +38,7 @@ class MusicStops implements GameInstance {
   private dances: (typeof DANCES)[number][] = [];
 
   constructor(private readonly host: GameHost, start?: StartOptions) {
+    playThroughSilentSwitch(true);
     if (start?.again && lastMode) this.begin(lastMode);
     else this.menu();
   }
@@ -55,6 +57,7 @@ class MusicStops implements GameInstance {
   }
   destroy(): void {
     this.host.stopMusic();
+    playThroughSilentSwitch(false);
   }
   render(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = "#080d22";
@@ -78,7 +81,7 @@ class MusicStops implements GameInstance {
       card("present", "🎁", "PASS THE PRESENT", "Sit in a circle and pass this device. When the music stops, unwrap a layer!"),
       card("freeze", "🥶", "FREEZE DANCE", "Everyone up! Dance how it says, and freeze when the music stops."),
     );
-    showScene(this.stage, "", node("h1", "", "🎵 MUSIC STOPS"), soundWarning(this.host), modes, node("p", "pt-dim", "Turn the volume up."), tvHelp());
+    showTitle(this.stage, cover, node("h1", "", "MUSIC STOPS"), soundWarning(this.host), modes, node("p", "pt-dim", "Turn the volume up."), tvHelp());
   }
 
   private deal<T>(cards: readonly T[], count: number): T[] {
@@ -220,6 +223,7 @@ export const musicStopsModule: GameModule = {
   title: "MUSIC STOPS",
   blurb: "Pass the Present and Freeze Dance, with the music worked for you.",
   accent: "#2fcf7f",
+  iconImage: cover,
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [

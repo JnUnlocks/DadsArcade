@@ -26,6 +26,59 @@
     calc(env(safe-area-inset-bottom, 0px) + 1.2em) calc(env(safe-area-inset-left, 0px) + 1.2em);
 }
 
+/* A game's front page. */
+.pt-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8em;
+  width: 100%;
+}
+
+.pt-body > * {
+  max-width: 100%;
+}
+
+.pt-scene > .pt-art {
+  width: min(56vw, 27vh, 15em);
+  aspect-ratio: 1;
+  border-radius: 1.4em;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0.6em 2.4em rgba(0, 0, 0, 0.55), 0 0 3.5em rgba(255, 193, 77, 0.35);
+  animation: pt-art-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes pt-art-in {
+  from {
+    transform: scale(0.7) rotate(-6deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-scene > .pt-art {
+    animation: none;
+  }
+}
+
+@media (orientation: landscape) {
+  .pt-scene.pt-title {
+    flex-direction: row;
+    justify-content: center;
+    align-items: safe center;
+    gap: 2.4em;
+  }
+
+  .pt-title > .pt-art {
+    width: min(36vw, 62vh, 24em);
+  }
+
+  .pt-title > .pt-body {
+    flex: 0 1 30em;
+    min-width: 0;
+  }
+}
+
 .pt-scene > * {
   flex-shrink: 0;
   max-width: min(100%, 30em);

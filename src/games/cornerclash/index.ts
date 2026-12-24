@@ -6,7 +6,8 @@
 
 import type { GameHost, GameInstance, GameModule, HudState, StartOptions } from "../../core/game";
 import { Rng } from "../../core/rng";
-import { bigButton, buildStage, choiceRow, node, showScene } from "../../ui/party";
+import { bigButton, buildStage, choiceRow, node, showScene, showTitle } from "../../ui/party";
+import cover from "./cover.svg";
 import { MiniDeck, type Face, type Mini } from "./rules";
 import "./cornerclash.css";
 
@@ -62,10 +63,9 @@ class CornerClash implements GameInstance {
 
   private setup(): void {
     this.phase = "setup";
-    showScene(
+    showTitle(
       this.stage,
-      "",
-      node("div", "pt-emoji", "🙌"),
+      cover,
       node("h1", "", "CORNER CLASH"),
       node("p", "", "Lay the device flat on the table. Everyone takes a corner and plays at once."),
       node("h2", "", "How many players?"),
@@ -214,6 +214,7 @@ export const cornerClashModule: GameModule = {
   title: "CORNER CLASH",
   blurb: "2 to 4 players round one device: quick-fire games, all at once.",
   accent: "#ff5468",
+  iconImage: cover,
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [

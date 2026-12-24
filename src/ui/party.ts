@@ -26,9 +26,17 @@ export function node<K extends keyof HTMLElementTagNameMap>(
 export function bigButton(text: string, onTap: () => void, look = ""): HTMLButtonElement {
   const button = node("button", `pt-btn ${look}`.trim(), text);
   button.type = "button";
-  button.addEventListener("click", onTap);
+  button.addEventListener("click", (event) => {
+    // The second half of a double tap, landing on a screen nobody has seen yet.
+    // (detail is 0 for a keyboard or a screen reader, which don't bounce.)
+    if (event.detail > 0 && performance.now() - sceneAt < SETTLE_MS) return;
+    onTap();
+  });
   return button;
 }
+
+const SETTLE_MS = 350;
+let sceneAt = -Infinity;
 
 /** The stage a party game builds its screens on. */
 export function buildStage(className: string): HTMLDivElement {
@@ -43,7 +51,32 @@ export function showScene(stage: HTMLElement, className: string, ...parts: (HTML
   const scene = node("section", `pt-scene ${className}`.trim());
   scene.append(...parts.filter((part): part is HTMLElement => part !== null));
   stage.replaceChildren(scene);
+  sceneAt = performance.now();
   return scene;
+}
+
+/** A game's front page: its picture, with everything else under it, or beside it on a wide screen. */
+export function showTitle(stage: HTMLElement, art: string, ...parts: (HTMLElement | null)[]): HTMLElement {
+  const picture = node("img", "pt-art");
+  picture.src = art;
+  picture.alt = "";
+  const body = node("div", "pt-body");
+  body.append(...parts.filter((part): part is HTMLElement => part !== null));
+  return showScene(stage, "pt-title", picture, body);
+}
+
+/**
+ * On an iPhone, web sound normally obeys the silent switch, and a game that is
+ * all music can't. "playback" is what a music app asks for (Safari 16.4 on);
+ * anywhere else this does nothing.
+ */
+export function playThroughSilentSwitch(on: boolean): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  try {
+    if (session) session.type = on ? "playback" : "auto";
+  } catch {
+    // Not allowed here: the switch wins, and the screen says to turn it up.
+  }
 }
 
 /** A row of choices where one is lit. */

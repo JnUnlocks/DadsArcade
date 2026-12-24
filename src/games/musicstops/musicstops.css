@@ -1,4 +1,4 @@
-.pt-scene > .ms-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 0.8em; width: 100%; max-width: 44em; }
+.ms-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 0.8em; width: 100%; max-width: 44em; }
 .ms-mode { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 0.4em; padding: 1em; border-radius: 1.2em;
   border: 2px solid var(--pt-hot); background: rgba(255, 255, 255, 0.08); color: #fff; font: 400 1em/1.4 var(--font); cursor: pointer; }
 .ms-mode b { font-size: 1.2em; color: var(--pt-hot); }

@@ -8,7 +8,8 @@ import type { GameHost, GameInstance, GameModule, HudState, StartOptions } from 
 import { CHRISTMAS, inSeason } from "../../core/seasons";
 import { shareText } from "../../core/share";
 import { playLink } from "../../core/share";
-import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, tvHelp } from "../../ui/party";
+import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, showTitle, tvHelp } from "../../ui/party";
+import cover from "./cover.svg";
 import { Chain, MAX_NAME, MAX_PLAYERS, MIN_PLAYERS, playerNames, type Link, type Stroke } from "./chain";
 import { Paper, paint } from "./paper";
 import { ANYTHING, HOLIDAY } from "./words";
@@ -85,10 +86,10 @@ class SketchPass implements GameInstance {
       add.hidden = this.names.length >= MAX_PLAYERS;
     };
     draw();
-    showScene(
+    showTitle(
       this.stage,
-      "",
-      node("h1", "", "✏️ SKETCH PASS"),
+      cover,
+      node("h1", "", "SKETCH PASS"),
       node("p", "", "Draw it, pass it, guess it, pass it. Then watch how wrong it went!"),
       list,
       add,
@@ -395,6 +396,7 @@ export const sketchPassModule: GameModule = {
   title: "SKETCH PASS",
   blurb: "Draw it, pass it, guess it. A picture chain for 2 to 8 players.",
   accent: "#b06cff",
+  iconImage: cover,
   newUntil: "2027-01-10",
   noLeaderboard: true,
   howToPlay: [

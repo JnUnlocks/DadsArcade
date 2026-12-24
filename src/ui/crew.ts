@@ -217,8 +217,14 @@ export function buildCrewScreen(options: CrewScreenOptions): HTMLElement {
   else if (card) {
     show(el("p", "", "Finding your crew…"));
     void fetchCrew(card.code).then((answer) => {
-      if ("crew" in answer) showCrew(answer.crew);
-      else if (answer.error === "no_such_crew") {
+      if ("crew" in answer) {
+        // Left on their other device: this one's plays no longer count, so say so by asking again.
+        if (answer.crew.members.some((member) => member.initials === card.initials)) showCrew(answer.crew);
+        else {
+          forgetCrew();
+          showJoin(card.code);
+        }
+      } else if (answer.error === "no_such_crew") {
         forgetCrew();
         showStart();
       } else {

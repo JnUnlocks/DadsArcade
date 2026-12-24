@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.65.1",
+    date: "2026-12-24",
+    title: "The HOLIDAY PARTY gets dressed up",
+    notes: [
+      "New pictures for CORNER CLASH, SKETCH PASS, MUSIC STOPS and EMOJI PARTY, and a snowy Christmas Eve scene on the HOLIDAY PARTY card.",
+      "MUSIC STOPS now plays its music on an iPhone even when the silent switch is on.",
+      "A quick double tap no longer skips past a screen in the party games.",
+      "If you leave a FAMILY CREW on one device, your other devices now ask if you want to join again.",
+    ],
+  },
+  {
     version: "0.65.0",
     date: "2026-12-24",
     title: "HOLIDAY PARTY, BEAT MY SCORE and FAMILY CREW",

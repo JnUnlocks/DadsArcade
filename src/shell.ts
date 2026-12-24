@@ -25,6 +25,7 @@ import {
 import { shareButton } from "./ui/shareButton";
 import { loadCrewCard, reportCrewDay } from "./core/crew";
 import { buildCrewScreen, buildCrewStrip } from "./ui/crew";
+import partyBanner from "./ui/holiday-party.svg";
 import {
   countPlay,
   createDeviceId,
@@ -615,7 +616,18 @@ export class Shell implements GameHost {
       const card = el("section", "home-party");
       const row = el("div", "home-row home-row--whole");
       row.append(...party.map((game) => this.buildTile(game, "shelf")));
-      card.append(el("h2", "", "🎄 HOLIDAY PARTY"), el("p", "", "Games for everyone in the room, on one device."), row);
+      const banner = el("div", "home-party-banner");
+      const scene = document.createElement("img");
+      scene.src = partyBanner;
+      scene.alt = "";
+      banner.append(scene);
+      if (!this._settings.reducedMotion) {
+        const snow = el("div", "home-party-snow");
+        snow.append(...Array.from({ length: 14 }, () => el("i")));
+        banner.append(snow);
+      }
+      banner.append(el("h2", "", "HOLIDAY PARTY"));
+      card.append(banner, el("p", "", "Games for everyone in the room, on one device."), row);
       screen.append(card);
     }
 
