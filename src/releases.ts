@@ -34,6 +34,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.70.0",
+    date: "2026-12-24",
+    title: "Another year of Daily Charge",
+    notes: [
+      "Word Voltage has 365 new Daily Charge days, on Family and on Challenge. There's a fresh one every day through January 28, 2028.",
+      "Notes you send from SEND A NOTE or a game's pause screen can now ping Dad right away.",
+    ],
+  },
+  {
     version: "0.69.1",
     date: "2026-12-24",
     title: "Smoother updates",

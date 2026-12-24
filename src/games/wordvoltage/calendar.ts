@@ -7,4 +7,4 @@
  * Generated: do not edit by hand.
  */
 export const DAILY_FIRST = "2026-10-21";
-export const DAILY_LAST = "2027-01-28";
+export const DAILY_LAST = "2028-01-28";

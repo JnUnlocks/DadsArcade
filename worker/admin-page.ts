@@ -1,8 +1,10 @@
 /**
  * The `/admin` dashboard: a single self-contained HTML response with its own
  * inline CSS and JS. Deliberately not part of the Vite-built SPA -- it has no
- * bundle, isn't in `dist/`, registers no service worker, and never appears in
- * any build manifest. It is served straight out of the Worker (see the
+ * bundle, isn't in `dist/`, and never appears in any build manifest. Its own
+ * small service worker (public/admin-sw.js) is there only once feedback alerts
+ * are turned on, and only shows them; public/admin.webmanifest lets the page go
+ * on a Home Screen as an app of its own, which an iPhone needs for alerts. It is served straight out of the Worker (see the
  * `/admin` branch in `worker/index.ts`), gated by nothing at the page level;
  * every request it makes to `/api/admin/*` carries the token typed into the
  * login form, and the server rejects those without a valid one.
@@ -26,6 +28,9 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Dad's Arcade — Admin</title>
+<link rel="manifest" href="/admin.webmanifest" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<meta name="apple-mobile-web-app-title" content="Arcade Admin" />
 <style>
   :root {
     color-scheme: dark;
@@ -74,6 +79,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   .tabs button { padding: 7px 12px; font-size: 13px; background: transparent; color: var(--dim); border: 1px solid var(--line); white-space: nowrap; }
   .tabs button.on { background: rgba(76,141,255,.2); color: #dbe7ff; border-color: var(--accent); }
   .tabs .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--warn); color: #1a1300; font-size: 11px; font-weight: 700; }
+  .tabs .badge[hidden] { display: none; }
   .callout { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 0; padding: 12px 14px; text-align: left;
     background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--dim); font-size: 14px; font-weight: 400; }
   .callout.hot { border-color: var(--warn); background: rgba(245,185,66,.1); color: var(--text); }
@@ -259,6 +265,11 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 
   <section class="tab" id="tab-feedback">
     <h2>Feedback</h2>
+    <div class="card" id="alertCard">
+      <label class="switch"><input type="checkbox" id="alertSwitch" disabled /> <b>Alert this device when a note comes in</b></label>
+      <p class="hint" id="alertHint" style="margin:8px 0 0">Checking…</p>
+      <button id="alertTest" class="small" style="margin-top:10px" hidden>Send a test alert</button>
+    </div>
     <p class="hint" id="fbHint"></p>
     <div class="table-wrap"><table id="feedbackTable"><thead><tr>
       <th>When</th><th>Initials</th><th>Game</th><th>Note</th><th>Version</th><th>Screen</th>
@@ -969,6 +980,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
         showDashboard();
         render(d);
         loadHome();
+        checkAlerts();
         statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
       })
       .catch(function () { statusEl.textContent = "Couldn't reach the server."; });
@@ -1063,6 +1075,118 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     tokenInput.value = "";
     showLogin();
   });
+
+  // ---- feedback alerts (worker/alerts.ts) ----
+  // A push subscription of the dashboard's own, on its own service worker, so
+  // it never touches the arcade's daily reminders on the same device.
+  var alertSwitch = document.getElementById("alertSwitch");
+  var alertHint = document.getElementById("alertHint");
+  var alertTest = document.getElementById("alertTest");
+  var ALERTS_ON = "On. Notes that come close together make one alert. It never shows the note itself.";
+  var ALERTS_OFF = "Off. No AI and no cost: the arcade tells this device itself.";
+
+  function showAlerts(on, usable, hint) {
+    alertSwitch.checked = on;
+    alertSwitch.disabled = !usable;
+    alertTest.hidden = !on;
+    alertHint.textContent = hint || (on ? ALERTS_ON : ALERTS_OFF);
+  }
+  function adminWorker() {
+    return navigator.serviceWorker.getRegistration("/admin").then(function (reg) {
+      // The arcade's own worker covers the whole site, so check it's ours.
+      return reg && new URL(reg.scope).pathname === "/admin" ? reg : null;
+    });
+  }
+  function keyBytes(key) {
+    var raw = atob(key.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (key.length % 4)) % 4));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function checkAlerts() {
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var app = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+    if (apple && !app) {
+      showAlerts(false, false, "On an iPhone or iPad, first add this page to your Home Screen: tap Share, then Add to Home Screen. " +
+        "Open Arcade Admin from there, log in once, and turn this on.");
+      return;
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      showAlerts(false, false, "This browser can't show alerts.");
+      return;
+    }
+    if (Notification.permission === "denied") {
+      showAlerts(false, false, "Notifications are blocked for this site. Allow them in this device's settings, then come back.");
+      return;
+    }
+    adminWorker().then(function (reg) { return reg ? reg.pushManager.getSubscription() : null; })
+      .then(function (sub) {
+        if (!sub) { showAlerts(false, true); return null; }
+        // Say so again to the server, in case it dropped this device.
+        return api("POST", "/api/admin/alerts", { endpoint: sub.endpoint }).then(function (r) {
+          showAlerts(r.ok, true, r.ok ? "" : "Couldn't reach the server about alerts (" + r.status + ").");
+        });
+      })
+      .catch(function () { showAlerts(false, true, "Couldn't check alerts. Try Refresh."); });
+  }
+  function alertsOn() {
+    return Notification.requestPermission().then(function (answer) {
+      if (answer !== "granted") { checkAlerts(); return null; }
+      return fetch("/api/reminders/key").then(function (r) {
+        if (!r.ok) throw new Error("no key");
+        return r.json();
+      }).then(function (d) {
+        return navigator.serviceWorker.register("/admin-sw.js", { scope: "/admin" }).then(function (reg) {
+          return new Promise(function (done) {
+            function check() { if (reg.active) done(reg); else setTimeout(check, 100); }
+            check();
+          });
+        }).then(function (reg) {
+          // A blocked push service can leave this waiting for ever.
+          return Promise.race([
+            reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(d.key) }),
+            new Promise(function (_, fail) { setTimeout(function () { fail(new Error("timed out")); }, 20000); })
+          ]);
+        });
+      }).then(function (sub) {
+        return api("POST", "/api/admin/alerts", { endpoint: sub.endpoint });
+      }).then(function (r) {
+        if (!r.ok) throw new Error("http_" + r.status);
+        showAlerts(true, true);
+      });
+    });
+  }
+  function alertsOff() {
+    return adminWorker().then(function (reg) { return reg ? reg.pushManager.getSubscription() : null; })
+      .then(function (sub) {
+        if (!sub) return null;
+        return api("DELETE", "/api/admin/alerts", { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); });
+      })
+      .then(function () { showAlerts(false, true); });
+  }
+  alertSwitch.addEventListener("change", function () {
+    var on = alertSwitch.checked;
+    alertSwitch.disabled = true;
+    alertHint.textContent = on ? "Turning on…" : "Turning off…";
+    (on ? alertsOn() : alertsOff()).catch(function () {
+      showAlerts(!on, true, on ? "Couldn't turn alerts on. Try again in a minute." : "Couldn't turn alerts off. Try again in a minute.");
+    });
+  });
+  alertTest.addEventListener("click", function () {
+    alertTest.disabled = true;
+    alertHint.textContent = "Sending…";
+    adminWorker().then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { return api("POST", "/api/admin/alerts/test", { endpoint: sub.endpoint }); })
+      .then(function (r) { alertHint.textContent = r.ok ? "Sent. It should pop up in a few seconds." : "The test was refused (" + r.status + "). Turn alerts off and on again."; })
+      .catch(function () { alertHint.textContent = "Couldn't send the test."; })
+      .then(function () { alertTest.disabled = false; });
+  });
+  if ("serviceWorker" in navigator) {
+    // A tapped alert, with the dashboard already open.
+    navigator.serviceWorker.addEventListener("message", function (event) {
+      if (event.data === "show-feedback") { showTab("feedback", true); load(); }
+    });
+  }
 
   // Charts are drawn at the container's pixel width, so redraw when it changes.
   var resizeTimer = null;

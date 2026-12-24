@@ -151,10 +151,20 @@ game, place and kind in its own column.
 date and needs a release to go on. Today that's Word Voltage's Daily Charge,
 whose calendar lives in a frozen pack. `worker/runway.ts` reads its last date
 from `src/games/wordvoltage/calendar.ts`, a two-line file the generator
-writes beside the pack (so the Worker never loads the 600 KB pack;
+writes beside the pack (so the Worker never loads the whole pack;
 `pack.test.ts` fails if the two disagree). Overview shows a warning from 30
 days out (red from 7), and Ops lists everything tracked. Another dated
 content source goes in `TRACKED` there.
+
+**Alerts when a note comes in** (v0.70.0): the switch on `/admin`'s Feedback
+tab signs that phone or computer up (`worker/alerts.ts`, table
+`note_alerts`). Saving a note sends it an empty web push, signed with the
+same VAPID keys as the daily reminders, and `public/admin-sw.js` writes the
+words, so the note itself never leaves the database. After an alert there are
+ten quiet minutes; the hourly run catches whatever came in during them. An
+iPhone only allows this from the Home Screen, so `/admin` has a manifest of
+its own (`public/admin.webmanifest`) and installs as "Arcade Admin", apart
+from the arcade and its reminders.
 
 To read what's come in:
 
@@ -651,9 +661,9 @@ the wire).
 Not from a seed on the phone. `npm run wv:generate` makes the puzzles
 offline, from the arcade's own family word lists for the board words and the
 public-domain ENABLE list for bonus words, and writes them to
-`public/word-voltage/pack-v5.json`: 906 puzzles (a practice board, 100
-Family and 500 Challenge levels, 105 themed levels, and 100 days x 2
-dailies), about 185 KB over the wire, downloaded once. It's
+`public/word-voltage/pack-v6.json`: 1,636 puzzles (a practice board, 100
+Family and 500 Challenge levels, 105 themed levels, and 465 days x 2
+dailies), about 265 KB over the wire, downloaded once. It's
 deterministic, and it won't write a pack the validator rejects. The service worker caches that file when the
 arcade installs, so every level and every daily plays with no signal, even
 if Word Voltage was never opened while online.
@@ -670,7 +680,8 @@ over the whole shipped pack on every `npm test`.
 A released pack is never regenerated: saves are keyed on its puzzle ids. The
 generator starts from the newest released pack file (`RELEASED` in
 `generate.ts`), keeps every puzzle, level and daily in it exactly as it is,
-and only adds what's new (`EXTENSIONS`); `pack.test.ts` fails if anything
+and only adds what's new (`EXTENSIONS`, and `DAILY_MORE` for more days of
+Daily Charge); `pack.test.ts` fails if anything
 from v1 changed. A level half-done under one pack carries on under the next,
 because saved attempts are looked up by puzzle id whatever pack they were
 saved under. Older pack files stay in `public/` for any phone still running

@@ -198,6 +198,14 @@ CREATE TABLE IF NOT EXISTS reminders (
   created_at    INTEGER NOT NULL
 ) WITHOUT ROWID;
 
+-- Phones that get an alert when a feedback note comes in (worker/alerts.ts),
+-- signed up from /admin with the admin token. Notes up to `alerted_at` have
+-- been alerted about. The push says a note came in, never what it says.
+CREATE TABLE IF NOT EXISTS note_alerts (
+  endpoint   TEXT    PRIMARY KEY,
+  alerted_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
 -- The home screen's TOP 4 THIS WEEK (src/core/homePicks.ts), and what it is
 -- worked out from. Small key/value rows, read by GET /api/home:
 --   'pin'               a game id Justin pinned to Featured from /admin

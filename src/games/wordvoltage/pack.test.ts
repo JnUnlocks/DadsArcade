@@ -167,7 +167,7 @@ describe("the content pack", () => {
     }
   });
 
-  for (const released of ["1", "2", "3", "4"]) {
+  for (const released of ["1", "2", "3", "4", "5"]) {
     it(`keeps every puzzle, level and daily of pack v${released}, already on phones`, () => {
       // Saves, stars and rewards are keyed on these ids: a released pack's
       // content must come through every later pack exactly as it was.

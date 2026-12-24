@@ -1,4 +1,4 @@
-Word Voltage pack v5
+Word Voltage pack v6
 
 family: 100 campaign levels
   circuit 1: 4/5 letters, 3-5 words, boards up to 6 squares
@@ -33,7 +33,7 @@ challenge: 500 campaign levels
   circuit 24: 8 letters, 12-14 words, boards up to 11 squares
   circuit 25: 8 letters, 12-12 words, boards up to 11 squares
 
-daily: 100 dates, 2026-10-21 to 2027-01-28, both paths
+daily: 465 dates, 2026-10-21 to 2028-01-28, both paths
 
 first ten levels of each path (wheel: targets):
   f-001  ILTE: TILE LIE LIT  (+6 bonus)
@@ -57,64 +57,85 @@ first ten levels of each path (wheel: targets):
   c-009  WONBR: BROWN BORN WORN WON ORB BOW  (+7 bonus)
   c-010  UOTER: OUTER ROUTE TOUR TORE TRUE OUT  (+15 bonus)
 
-new in v5: 45 puzzles on top of v4's 861, kept unchanged
+new in v6: 730 puzzles on top of v5's 906, kept unchanged
 every tenth new level (wheel: targets):
-  christmas-01  RSKOHPWO: WORKSHOP WORKS WORK SHOP SWOOP SHOOK  (+67 bonus)
-  christmas-11  IOKOSCE: COOKIES COOKS COOKIE COOK ICES ICE  (+26 bonus)
-  christmas-21  FERSI: FIRES FIRE FRIES RISE FIRS FIR  (+26 bonus)
-  winter-06  TOSAC: COATS COAT TACOS COAST OATS TACO  (+24 bonus)
-  winter-16  OMTSSR: STORMS STORM ROTS MOST SORTS SORT  (+24 bonus)
+  fd-101  AKELS: LAKES LEAKS LEAK SALE SAKE  (+26 bonus)
+  fd-106  PYASR: PRAYS SPRAY RAYS YAPS PRAY  (+25 bonus)
+  fd-111  SEULUF: USEFUL FUELS SELF FUSE ELF USE  (+18 bonus)
+  fd-116  SAMPC: CAMPS SCAMP CAMP CAPS MAP  (+20 bonus)
+  fd-121  OSRUT: TOURS ROTS SOUR SORT RUST  (+22 bonus)
+  fd-126  SUMHOT: MOUTHS MOUTH SHOUT MOTHS SHOT HUM  (+44 bonus)
+  fd-131  ARGDE: GRADE DEAR RAGE AGED DRAG  (+23 bonus)
+  fd-136  RGNSU: RUNGS RUNS URNS SUNG RUNG  (+10 bonus)
+  fd-141  STCNIU: TUNICS TUNIC UNITS SUN NUTS SUIT  (+34 bonus)
+  fd-146  LSIPO: SPOIL LIPS SOIL OILS LIP  (+21 bonus)
+  fd-151  ERSAC: RACES CARES ACRES ACES ARCS  (+32 bonus)
+  fd-156  EUONHG: ENOUGH GONE HUNG HUG HUGE HUE  (+17 bonus)
+  fd-161  ILFES: FLIES FILES FILE ISLE LIE  (+17 bonus)
+  fd-166  RSAKC: RACKS ASK SCAR CARS RACK  (+14 bonus)
+  fd-171  TWDSIH: WIDTHS WISH HITS THIS ITS HIS  (+23 bonus)
+  fd-176  SRBAG: BRAGS GRABS BRAG GRAB BARS  (+19 bonus)
+  fd-181  IEDPS: SPIED DIPS SIDE PIES SIP  (+15 bonus)
+  fd-186  STOMEL: MOTELS MOLES ELMS MELT STEM SOME  (+54 bonus)
+  fd-191  RASIH: HAIRS HAIR ASH RASH HAS  (+13 bonus)
+  fd-196  DEARS: READS DARES DEAR READ ERAS  (+25 bonus)
+  fd-201  SMLPCU: CLUMPS CLUMP SLUMP LUMPS PLUM LUMP  (+24 bonus)
+  fd-206  NCEAR: CRANE CARE ACRE EARN NEAR  (+19 bonus)
+  fd-211  SROTT: TROTS TOTS ROTS SORT TROT  (+11 bonus)
+  fd-216  DSAPSE: SPADES SEAS PEAS SPADE SPAS PASS  (+34 bonus)
+  fd-221  EUGLB: BUGLE BLUE BUG GLUE LEG  (+9 bonus)
+  fd-226  LETEI: ELITE TILE LIE EEL TEE  (+11 bonus)
+  fd-231  GURSDO: GOURDS GOURD RUGS DOGS ROD RUG  (+31 bonus)
+  fd-236  RWEOM: MOWER MEOW MOW WORM WORE  (+11 bonus)
+  fd-241  AIRTS: STAIR STIR AIRS ARTS RATS  (+28 bonus)
+  fd-246  ABLOLG: GLOBAL GOAL BALL ALL LAB AGO  (+19 bonus)
+  fd-251  REFAS: FARES FEARS ERAS SAFE EARS  (+26 bonus)
+  fd-256  AENRA: ARENA NEAR AREA EARN EAR  (+8 bonus)
+  fd-261  GIRVES: GIVERS GIVER GIVES GIVE RIGS RISE  (+35 bonus)
+  fd-266  RHACI: CHAIR ARCH RICH ARC CAR  (+9 bonus)
+  fd-271  SSGAE: SAGES GASES SAGE AGES SEAS  (+11 bonus)
+  fd-276  LLYWSO: SLOWLY OWLS SLOW SOW SLY OWL  (+10 bonus)
+  fd-281  EEKLS: SLEEK ELSE ELKS SEEK SEE  (+18 bonus)
+  fd-286  ASGUR: SUGAR RUGS RAGS GAS SAG  (+14 bonus)
+  fd-291  LOSAMN: SALMON SALON LOANS ALSO LOAN SLAM  (+40 bonus)
+  fd-296  NLKIS: LINKS INKS INK SILK SINK  (+16 bonus)
+  fd-301  BIERT: TRIBE BITE TIRE TIE BET  (+12 bonus)
+  fd-306  LORLDA: DOLLAR DOLL ROLL LAD LOAD OLD  (+20 bonus)
+  fd-311  GSEAM: GAMES GEMS SEAM GAME SAGE  (+22 bonus)
+  fd-316  OGHTS: GHOST SHOT HOGS HOST HOT  (+12 bonus)
+  fd-321  RHGSTI: RIGHTS SHIRT SIGHT RIGHT HITS SIGH  (+32 bonus)
+  fd-326  SMAER: MARES RAMS SEAM SAME MARE  (+32 bonus)
+  fd-331  NSTDE: DENTS SEND DENT TENDS NETS  (+16 bonus)
+  fd-336  MEASTL: METALS MATES LEAST STEAM MAST SALE  (+99 bonus)
+  fd-341  DREFE: FREED REED REEF FREE DEER  (+15 bonus)
+  fd-346  SLPSA: SLAPS LAPS PASS SLAP SPA  (+18 bonus)
+  fd-351  DBSRAO: BOARDS BOARD ROADS BROAD BARS RODS  (+66 bonus)
+  fd-356  STACS: CASTS CAST CATS ACTS SAT  (+8 bonus)
+  fd-361  AISNP: PAINS SPIN SNAP NIPS PANS  (+31 bonus)
+  fd-366  CALISL: LILACS LILAC CALLS SILL SAIL ALL  (+24 bonus)
+  fd-371  WSROM: WORMS ROWS WORM MOWS ROW  (+10 bonus)
+  fd-376  USNER: NURSE URNS RUNS SURE USE  (+20 bonus)
+  fd-381  TEDASE: SEDATE SEATED TEAS SEAT DATES EATS  (+43 bonus)
+  fd-386  IPTNR: PRINT PINT TRIP TIP RIP  (+7 bonus)
+  fd-391  AGRSD: DRAGS RAGS DRAG SAD SAG  (+15 bonus)
+  fd-396  RSKAED: DRAKES READS RAKES DARES EARS DEAR  (+51 bonus)
+  fd-401  SHNAG: HANGS NAGS SANG NAG HANG  (+14 bonus)
+  fd-406  TEMOP: TEMPO POET MOP PET POT  (+15 bonus)
+  fd-411  ATSSNL: SLANTS LASTS SALT SLANT SALTS LAST  (+19 bonus)
+  fd-416  LUTNI: UNTIL UNLIT LINT NUT TIN  (+10 bonus)
+  fd-421  UECBS: CUBES CUBE CUBS CUES BUS  (+8 bonus)
+  fd-426  IOSNUC: COUSIN COINS SONIC ICONS COIN ICON  (+26 bonus)
+  fd-431  AYNWS: YAWNS WAYS YAWN SWAN WAY  (+22 bonus)
+  fd-436  OHNTR: THORN NORTH TORN HORN ROT  (+12 bonus)
+  fd-441  EPSESL: SLEEPS PEELS SLEEP EELS ELSE SEES  (+20 bonus)
+  fd-446  SRRAE: REARS ERAS EARS SEA EAR  (+17 bonus)
+  fd-451  SENLD: LENDS ENDS SEND SLED LEND  (+14 bonus)
+  fd-456  RADINE: RAINED DRAIN DINER DARE DINE RIDE  (+52 bonus)
+  fd-461  TEIMD: TIMED ITEM TIDE DIME EDIT  (+15 bonus)
 
 themes (* marks a theme word):
-Christmas: 25 levels
-  christmas-01  Santa's Workshop  RSKOHPWO: *WORKSHOP *WORKS *WORK *SHOP SWOOP SHOOK
-  christmas-02  Reindeer Games  RDEINERE: *REINDEER *DEER *REIN DINER RIDER EERIE
-  christmas-03  Deck the Halls  COEETRAD: *DECORATE *DECOR TRACED CREATE RATED REACT
-  christmas-04  Garland  DGAARSNL: *GARLANDS *GARLAND SLANG SALAD DRAGS GRANDS
-  christmas-05  Twinkle Lights  NWLETIK: *TWINKLE *WINK TWINE NEWT KNELT KNEW
-  christmas-06  String of Lights  LISTHG: *LIGHTS *LIGHT SIGHT LIST SIGH THIS
-  christmas-07  Sparkle and Shine  SAPSLREK: *SPARKLES *SPARKLE *SPARKS *SPARK SPEAKS SPARES
-  christmas-08  Wreath on the Door  WREATSH: *WREATHS *WREATH *HEARTS *HEART WASHER HARES
-  christmas-09  Snow Globe  GOLBSE: *GLOBES *GLOBE LOGS LEGS LOSE GELS
-  christmas-10  Candy Canes  AEINSDC: *CANDIES *CANES DANCES SINCE ASIDE SAND
-  christmas-11  Cookies for Santa  IOKOSCE: *COOKIES *COOKS *COOKIE *COOK ICES ICE
-  christmas-12  Christmas Pudding  DINGPSDU: *PUDDINGS *PUDDING PINS PIGS SPUN PUGS
-  christmas-13  Carolers  ROLSCERA: *CAROLERS *CAROLS *CAROL CORALS SOLAR SCALE
-  christmas-14  Jingle Bells  ILJNGES: *JINGLES *JINGLE *SING SINGLE LIES ISLE
-  christmas-15  Silent Night  LSTENI: *LISTEN *TINSEL *SILENT ENLIST TILES NEST
-  christmas-16  Wrapping Paper  GNAWPRIP: *WRAPPING *WRAP GRAIN PRAWN RANG RAW
-  christmas-17  Ribbons  RNBISOB: *RIBBONS *RIBBON ROBINS ROBIN BISON BIBS
-  christmas-18  Gifts for Everyone  IFSGT: *GIFTS *GIFT SIFT FIGS SIT FIG
-  christmas-19  Stockings  KISOTCNG: *STOCKING *SOCK *STOCK STICK INKS KNITS
-  christmas-20  Chimney  HSECYNMI: *CHIMNEYS *CHIMNEY INCHES MINCES CHIMES CHIME
-  christmas-21  By the Fireside  FERSI: *FIRES *FIRE FRIES RISE FIRS FIR
-  christmas-22  Christmas Eve  NVNEGEI: *EVENING *EVEN *EVE ENGINE GENIE GIVEN
-  christmas-23  Sleigh Ride  LSEHIGS: *SLEIGHS *SLEIGH SIGHS ISLES GELS LEGS
-  christmas-24  Pajama Morning  AAPMSAJ: *PAJAMAS *PAJAMA MAPS JAMS MAP SPA
-  christmas-25  Under the Tree  ERETS: *TREES *TREE REST STEER TEES SET
-Winter Wonderland: 20 levels
-  winter-01  Snowflakes  LAEKSF: *FLAKES *FLAKE FALSE SELF FLEA SEAL
-  winter-02  Building a Snowman  MOAWNNS: *SNOWMAN *SNOW WOMAN MOWS MAN SOW
-  winter-03  Snowball Fun  LWSANLOB: *SNOWBALL *SNOW *BALL *BOWL ALLOWS ALLOW
-  winter-04  Snow Fort  ROTSF: *FORTS *FORT FROST SOFT ROTS FOR
-  winter-05  Snowdrifts  ITSDRF: *DRIFTS *DRIFT FITS SIFT FIRST STIR
-  winter-06  Winter Coats  TOSAC: *COATS *COAT TACOS COAST OATS TACO
-  winter-07  Mittens  EMITNT: *MITTEN *MITT TINT MINT ITEM TENT
-  winter-08  Colder and Colder  ELCROD: *COLDER *COLD DECOR ROLE RODE CODE
-  winter-09  Chilly Wind  CHLLYI: *CHILLY *CHILL HILLY HILL LILY ILL
-  winter-10  Frosty Morning  TYOSRF: *FROSTY *FROST STORY FORTY SOFT TOY
-  winter-11  Frost on the Window  WISNOWD: *WINDOWS *WINDOW *SNOW WINDS DOWNS DOWN
-  winter-12  Icicles  ELCISIC: *ICICLES *ICICLE *ICES *ICE SLICE LIES
-  winter-13  Sledding Hill  DIDLEGNS: *SLEDDING *SLIDE *SLED GLIDES SINGLE DESIGN
-  winter-14  Ice Skating  TAEKSS: *SKATES *SKATE STAKES STEAKS STAKE TASKS
-  winter-15  Frozen Pond  SPODN: *PONDS *POND NODS PODS SON NOD
-  winter-16  Snowstorm  OMTSSR: *STORMS *STORM ROTS MOST SORTS SORT
-  winter-17  Shoveling Snow  SHSEOLV: *SHOVELS *SHOVEL *SHOVE SOLVES SOLVE LOVES
-  winter-18  Snowshoes  WOOSENHS: *SNOWSHOE *SNOW *SHOE SHONE WHOSE SHOES
-  winter-19  Penguin Parade  NNPUIGSE: *PENGUINS *PENGUIN PINES INNS PUNS SPIN
-  winter-20  Northern Lights  OERTNNHR: *NORTHERN *NORTH THRONE HORNET OTHER TORN
 
-add-on challenge-501 (/word-voltage/challenge-501-760.json): levels 501-760
+add-on challenge-501 (/word-voltage/challenge-501-760.json): levels 501-760, released, kept unchanged
   circuit 26: 7 letters, 12-12 words, shortest word 4
   circuit 27: 8 letters, 12-12 words, shortest word 4
   circuit 28: 8 letters, 12-12 words, shortest word 4
@@ -145,4 +166,5 @@ add-on challenge-501 (/word-voltage/challenge-501-760.json): levels 501-760
 every new level was made at its full spec
 
 candidates rejected on the way (a base word can be tried by many levels):
-  12819  too few common words in the wheel
+  72687  too few common words in the wheel
+  4  too like a neighbouring level

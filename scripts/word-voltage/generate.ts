@@ -25,7 +25,8 @@
  * scratch by the build further down; v2 (Oct 24, 2026) added Challenge
  * levels 101-200 on top of it, and v3 (Oct 25, 2026) levels 201-500 on top
  * of v2, and v4 (Oct 25, 2026) the first three themes, and v5 (Dec 2026)
- * Christmas and Winter Wonderland. To add more, freeze the current pack by
+ * Christmas and Winter Wonderland, and v6 (Dec 2026) another year of Daily
+ * Charge, to January 28, 2028 (DAILY_MORE). To add more, freeze the current pack by
  * adding it to RELEASED, bump PACK_VERSION, and add to EXTENSIONS.
  *
  * Levels past the end of a path go in a downloadable add-on instead (see
@@ -67,7 +68,10 @@ export const DAILY_START = "2026-10-21";
 export const DAILY_DAYS = 100;
 
 /** The newest pack already on phones. Everything in it is kept as it is. */
-const RELEASED = "4";
+const RELEASED = "5";
+
+/** Days of Daily Charge this pack adds, carrying on from RELEASED's last. */
+const DAILY_MORE = 365;
 
 /** What this pack adds on top of RELEASED: levels from..to of one path. */
 const EXTENSIONS: ReadonlyArray<{ difficulty: Difficulty; from: number; to: number }> = [];
@@ -84,7 +88,7 @@ const THEME_LEVELS_FOR: Readonly<Record<string, number>> = { christmas: 25 };
  * level before them. Like a pack, an add-on file is frozen once released;
  * list it in RELEASED_ADDONS and it's read back instead of made again.
  */
-const RELEASED_ADDONS: readonly string[] = [];
+const RELEASED_ADDONS: readonly string[] = ["challenge-501"];
 
 interface Spec {
   letters: number;
@@ -379,7 +383,12 @@ const { targets, bonus: bonusWords, deny: denied } = loadWordLists();
  * boards: a kids' board can do without them. They still count as bonus
  * words.
  */
-const NOT_ON_NEW_BOARDS: ReadonlySet<string> = new Set(["HATERS", "LIARS", "SNARES"]);
+const NOT_ON_NEW_BOARDS: ReadonlySet<string> = new Set([
+  "HATERS", "LIARS", "SNARES",
+  // Odd plurals and a word nobody knows, struck while reading pack v6's boards.
+  "SELLES", "DEWS", "HAYS", "WOOLS", "YEASTS", "GRAVELS", "RELIEFS", "FOUNDS", "GROWTHS", "BRANS",
+  "LUSHES", "SLANGS", "LINTS",
+]);
 const targetList = [...targets].filter((w) => !NOT_ON_NEW_BOARDS.has(w)).sort();
 const bonusList = [...bonusWords].sort();
 
@@ -449,6 +458,14 @@ function readings(order: string): string[] {
   return out;
 }
 
+/** The board words each base's wheel spells: every level asks again from the top. */
+const boardWords = new Map<string, string[]>();
+function boardWordsFor(base: string): string[] {
+  let words = boardWords.get(base);
+  if (!words) boardWords.set(base, (words = spellable(targetList, base)));
+  return words;
+}
+
 function makePuzzle(id: string, difficulty: Difficulty, spec: Spec, recent: readonly Puzzle[]): Puzzle {
   const pool = basesBySize.get(spec.letters)!;
   const maxSide = Math.min(spec.maxSide ?? LIMITS[difficulty].maxSide, LIMITS[difficulty].maxSide);
@@ -457,7 +474,7 @@ function makePuzzle(id: string, difficulty: Difficulty, spec: Spec, recent: read
     if (hasRepeat(base) && !spec.repeats) continue;
     const wheel = letterSignature(base);
     if (usedWheels.has(wheel)) continue;
-    const candidates = spellable(targetList, base).filter((w) => w.length >= (spec.minLength ?? 3));
+    const candidates = boardWordsFor(base).filter((w) => w.length >= (spec.minLength ?? 3));
     if (!candidates.includes(base)) continue;
     // A margin over the word count, so the board has choices to make.
     if (candidates.length < spec.words + 2) {
@@ -628,6 +645,28 @@ for (const addon of ADDONS) {
   if (!RELEASED_ADDONS.includes(addon.id)) continue;
   const released = JSON.parse(readFileSync(new URL(`../../public${addon.url}`, import.meta.url), "utf8")) as AddonFile;
   for (const p of decodeAddon(released).puzzles) usedWheels.add(letterSignature(p.letters));
+}
+
+// ----- More days of Daily Charge -----
+
+{
+  const dates = Object.keys(daily).sort();
+  const latest = (difficulty: Difficulty) =>
+    dates.slice(-(NEAR_WINDOW - 1)).map((d) => puzzles.find((p) => p.id === daily[d]![difficulty])!);
+  const recent: Record<Difficulty, Puzzle[]> = { family: latest("family"), challenge: latest("challenge") };
+  let date = dates[dates.length - 1]!;
+  for (let day = dates.length; day < dates.length + DAILY_MORE; day += 1) {
+    date = nextDate(date);
+    const entry = {} as Record<Difficulty, string>;
+    for (const difficulty of ["family", "challenge"] as const) {
+      const id = `${difficulty[0]}d-${String(day + 1).padStart(3, "0")}`;
+      const puzzle = makePuzzle(id, difficulty, dailySpec(difficulty, day), recent[difficulty].slice(-(NEAR_WINDOW - 1)));
+      puzzles.push(puzzle);
+      recent[difficulty].push(puzzle);
+      entry[difficulty] = id;
+    }
+    daily[date] = entry;
+  }
 }
 
 // ----- Themes -----

@@ -121,3 +121,6 @@ had about 200 good wheels left, with them over 1,000. `generate.ts` also
 keeps HATERS, LIARS and SNARES off new boards (`NOT_ON_NEW_BOARDS`); they
 stay on the target list only because released levels use them.
 
+`pack-v6.json` (v0.70.0, Dec 2026) is v5 unchanged plus 365 more days of
+Daily Charge, January 29, 2027 to January 28, 2028, at the same difficulty as
+the first hundred and with no wheel used before. The word lists are the same.

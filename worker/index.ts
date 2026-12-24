@@ -18,6 +18,7 @@
 
 import { handleCrew } from "./crew";
 import { ADMIN_PAGE_HTML } from "./admin-page";
+import { type AlertKeys, handleAlerts, sendNoteAlerts } from "./alerts";
 import { dueForReminder, isPushEndpoint, isTimeZone, localTime, vapidAuthorization } from "./push";
 import { contentRunway } from "./runway";
 import { deleteAdminPin, getAdminHome, getHome, postAdminPin } from "./home";
@@ -128,7 +129,7 @@ export const FREE_PLAN = {
 } as const;
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     // Not part of the built SPA and not asset-served: the Worker answers this
@@ -143,16 +144,18 @@ export default {
     }
 
     try {
-      return await route(request, env, url);
+      return await route(request, env, url, ctx);
     } catch (error) {
       console.error("Unhandled API error", error);
       return json({ error: "internal_error" }, 500);
     }
   },
 
-  // Hourly (wrangler.jsonc "triggers"): send the reminders that are due.
+  // Hourly (wrangler.jsonc "triggers"): send the reminders that are due, and
+  // any feedback alert that had to wait.
   async scheduled(controller, env, ctx): Promise<void> {
     ctx.waitUntil(sendReminders(env, controller.scheduledTime));
+    ctx.waitUntil(sendNoteAlerts(env.DB, alertKeys(env), Date.now()));
   },
 } satisfies ExportedHandler<Env>;
 
@@ -181,7 +184,7 @@ function adminPage(): Response {
   });
 }
 
-async function route(request: Request, env: Env, url: URL): Promise<Response> {
+async function route(request: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = url;
 
   // Every write goes through the per-IP limiter first. The per-device limits
@@ -226,7 +229,7 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     return getMyScores(env, url);
   }
   if (pathname === "/api/feedback" && request.method === "POST") {
-    return postFeedback(request, env);
+    return postFeedback(request, env, ctx);
   }
   if (pathname === "/api/ghosts/times" && request.method === "GET") {
     return getGhostTimes(env, url);
@@ -247,6 +250,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     if (!isAuthorizedAdmin(request, env)) return json({ error: "forbidden" }, 403);
     if (pathname === "/api/admin/overview" && request.method === "GET") {
       return getAdminOverview(env, url);
+    }
+    if (pathname === "/api/admin/alerts" || pathname === "/api/admin/alerts/test") {
+      return request.method === "GET" ? json({ error: "method_not_allowed" }, 405) : alertsRoute(request, env, url);
     }
     if (pathname === "/api/admin/mine" && request.method === "POST") {
       return postMine(request, env);
@@ -490,7 +496,7 @@ async function postScore(request: Request, env: Env): Promise<Response> {
  * through `npm run feedback`, which uses your existing Wrangler login. That
  * means no admin token to leak and no endpoint to secure.
  */
-async function postFeedback(request: Request, env: Env): Promise<Response> {
+async function postFeedback(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   let body: unknown;
   try {
     body = await request.json();
@@ -538,6 +544,9 @@ async function postFeedback(request: Request, env: Env): Promise<Response> {
   )
     .bind(deviceId, initials, message, context, Date.now())
     .run();
+
+  // After the answer goes back, so the sender never waits on it.
+  ctx.waitUntil(sendNoteAlerts(env.DB, alertKeys(env), Date.now()));
 
   return json({ ok: true });
 }
@@ -908,7 +917,29 @@ async function recordGeo(request: Request, env: Env, deviceId: string): Promise<
 /** Who identifies the sender to the push services (RFC 8292 "sub"). */
 const PUSH_SUBJECT = "https://play.hyperdrive-arcade.workers.dev";
 /** The Workers free plan allows 50 outgoing requests per run; keep clear of it. */
-const PUSHES_PER_RUN = 45;
+const PUSHES_PER_RUN = 40;
+
+/** What a push to an admin phone is signed with, or null before the secrets are set. */
+function alertKeys(env: Env): AlertKeys | null {
+  return env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+    ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: PUSH_SUBJECT }
+    : null;
+}
+
+async function alertsRoute(request: Request, env: Env, url: URL): Promise<Response> {
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+  if (typeof input !== "object" || input === null) return json({ error: "invalid_body" }, 400);
+  const action = url.pathname.slice("/api/admin/alerts".length).replace(/^\//, "");
+  const { status, body } = await handleAlerts(
+    env.DB, alertKeys(env), request.method, action, input as Record<string, unknown>, Date.now(),
+  );
+  return json(body, status);
+}
 
 /**
  * Turn reminders on for a device, or change its hour. Body: deviceId, the

@@ -20,7 +20,7 @@
 
 import type { Difficulty, Orientation, Pack, Placement, Puzzle } from "./types.ts";
 
-export const PACK_VERSION = "5";
+export const PACK_VERSION = "6";
 export const PACK_URL = `/word-voltage/pack-v${PACK_VERSION}.json`;
 
 /** One word as stored: [WORD, row, col, "A" | "D"]. */

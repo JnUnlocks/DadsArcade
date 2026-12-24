@@ -8,7 +8,7 @@
  * Bump CACHE_VERSION on any release that changes the shell.
  */
 
-const CACHE_VERSION = "dads-arcade-v65";
+const CACHE_VERSION = "dads-arcade-v66";
 
 /**
  * Word Voltage's add-ons (levels 501 and up) are fetched only by a player
@@ -25,7 +25,7 @@ const isAddon = (url) => /^\/word-voltage\/challenge-\d+-\d+\.json$/.test(url.pa
  *
  * Word Voltage's puzzle pack is here too, so every level and every Daily
  * Charge plays offline even on a phone that never opened the cabinet while it
- * had signal. Its name carries its version (pack-v5.json) and it never
+ * had signal. Its name carries its version (pack-v6.json) and it never
  * changes once released, so caching it for good is safe. Its add-ons are
  * not here: see ADDON_CACHE.
  */
@@ -34,7 +34,7 @@ const APP_SHELL = [
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
-  "/word-voltage/pack-v5.json",
+  "/word-voltage/pack-v6.json",
 ];
 
 self.addEventListener("install", (event) => {
