@@ -16,6 +16,7 @@
  * genuine personal best is a much worse outcome here than admitting a fake one.
  */
 
+import { handleCrew } from "./crew";
 import { ADMIN_PAGE_HTML } from "./admin-page";
 import { dueForReminder, isPushEndpoint, isTimeZone, localTime, vapidAuthorization } from "./push";
 import { contentRunway } from "./runway";
@@ -155,6 +156,21 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+async function crewRoute(request: Request, env: Env, url: URL): Promise<Response> {
+  let input: unknown = Object.fromEntries(url.searchParams);
+  if (request.method === "POST") {
+    try {
+      input = await request.json();
+    } catch {
+      return json({ error: "invalid_json" }, 400);
+    }
+  }
+  if (typeof input !== "object" || input === null) return json({ error: "invalid_body" }, 400);
+  const action = url.pathname.slice("/api/crew".length).replace(/^\//, "");
+  const { status, body } = await handleCrew(env.DB, request.method, action, input as Record<string, unknown>, Date.now());
+  return json(body, status);
+}
+
 function adminPage(): Response {
   return new Response(ADMIN_PAGE_HTML, {
     headers: {
@@ -182,6 +198,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
 
   if (pathname === "/api/home" && request.method === "GET") {
     return getHome(env);
+  }
+  if (pathname === "/api/crew" || pathname.startsWith("/api/crew/")) {
+    return crewRoute(request, env, url);
   }
   if (pathname === "/api/plays" && request.method === "POST") {
     return postPlay(request, env);

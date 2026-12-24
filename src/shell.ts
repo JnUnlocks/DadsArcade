@@ -23,6 +23,8 @@ import {
   type Challenge,
 } from "./core/challenge";
 import { shareButton } from "./ui/shareButton";
+import { loadCrewCard, reportCrewDay } from "./core/crew";
+import { buildCrewScreen, buildCrewStrip } from "./ui/crew";
 import {
   countPlay,
   createDeviceId,
@@ -262,6 +264,7 @@ export class Shell implements GameHost {
     this.loop.start();
     this.showMenu();
     this.openLinkedGame();
+    this.openLinkedCrew();
     // Anything recorded while offline gets another chance on every launch and
     // whenever the connection comes back.
     if (this.player) void flushQueue(this.player);
@@ -302,6 +305,36 @@ export class Shell implements GameHost {
     window.addEventListener("pointerdown", () => this.audio.unlock(), { once: true });
     countPlay(game.id);
     this.startGame(game);
+  }
+
+  /** `?crew=<code>`: an invitation to a Family Crew. */
+  private openLinkedCrew(): void {
+    const url = new URL(location.href);
+    const code = url.searchParams.get("crew")?.toUpperCase().replace(/[^0-9A-Z]/g, "") ?? "";
+    if (!url.searchParams.has("crew")) return;
+    url.searchParams.delete("crew");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    if (code.length === 8) this.showCrew(code);
+  }
+
+  showCrew(invite: string | null = null): void {
+    this.clearUi();
+    this.ui.append(
+      buildCrewScreen({
+        invite,
+        onBack: () => this.showMenu(),
+        onTap: () => {
+          this.audio.unlock();
+          this.audio.play("uiSelect");
+        },
+        onInitials: (initials) => {
+          // Their first initials anywhere in the arcade become their initials everywhere.
+          if (this.player) return;
+          this.player = { initials, deviceId: createDeviceId() };
+          savePlayer(this.player);
+        },
+      }),
+    );
   }
 
   /** What a score's board is called, when it isn't the game's only one. */
@@ -542,6 +575,17 @@ export class Shell implements GameHost {
         this.showStreak();
       }),
     );
+
+    // The crew's streak under their own. Offered once they've played something.
+    if (loadCrewCard() || triedCount(loadPlayCounts()) > 0) {
+      screen.append(
+        buildCrewStrip(() => {
+          this.audio.unlock();
+          this.audio.play("uiSelect");
+          this.showCrew();
+        }),
+      );
+    }
 
     // Someone back for another day who has just finished a daily: offer the
     // reminder, once (core/reminderOffer.ts). Most players never open the
@@ -1081,6 +1125,7 @@ export class Shell implements GameHost {
     this.hitStopRemaining = 0;
     this.instance = module.create(this, { again });
     reportPlay(module.id);
+    void reportCrewDay();
     this.input.reset();
     this.screen = "playing";
     this.clearUi();

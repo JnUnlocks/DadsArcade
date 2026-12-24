@@ -212,3 +212,30 @@ CREATE TABLE IF NOT EXISTS home_state (
   value      TEXT    NOT NULL,
   updated_at INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- Family Crews (worker/crew.ts): a private group joined by a link. The code in
+-- the link is the only key to it, so it's random and long enough not to be
+-- guessed. A crew keeps initials and which days they played, and nothing that
+-- ties them to a phone. The last one out deletes the crew.
+CREATE TABLE IF NOT EXISTS crews (
+  code       TEXT    PRIMARY KEY,
+  streak     INTEGER NOT NULL DEFAULT 0,  -- days in a row with two or more playing
+  best       INTEGER NOT NULL DEFAULT 0,
+  last_day   TEXT,                        -- the last day that counted, YYYY-MM-DD
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS crew_members (
+  code      TEXT    NOT NULL,
+  initials  TEXT    NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (code, initials)
+) WITHOUT ROWID;
+
+-- One row per member per day they opened a game. The day is the player's own.
+CREATE TABLE IF NOT EXISTS crew_days (
+  code     TEXT NOT NULL,
+  day      TEXT NOT NULL,
+  initials TEXT NOT NULL,
+  PRIMARY KEY (code, day, initials)
+) WITHOUT ROWID;

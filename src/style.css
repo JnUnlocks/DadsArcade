@@ -3543,3 +3543,67 @@ img.tile-art {
   color: var(--ink);
   font-size: calc(11px * var(--ui-scale));
 }
+
+/* ---------- Family Crew (ui/crew.ts) ---------- */
+
+.screen p.crew-lead {
+  color: var(--ink);
+  font-size: calc(14px * var(--ui-scale));
+}
+
+.screen p.crew-streak {
+  font-size: calc(54px * var(--ui-scale));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-warm);
+}
+
+.screen p.crew-status:empty {
+  display: none;
+}
+
+.screen p.crew-status {
+  color: var(--accent-warm);
+}
+
+.screen p.crew-code {
+  letter-spacing: 0.12em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.initials-input.crew-code-input {
+  width: calc(250px * var(--ui-scale));
+  font-size: calc(22px * var(--ui-scale));
+  letter-spacing: 0.1em;
+}
+
+.crew-week {
+  border-spacing: 6px 4px;
+  font-size: calc(14px * var(--ui-scale));
+}
+
+.crew-week th {
+  color: var(--dim);
+  font-weight: 700;
+  min-width: calc(26px * var(--ui-scale));
+}
+
+.crew-week th.crew-today {
+  color: var(--accent);
+}
+
+.crew-week th.crew-name {
+  color: var(--ink);
+  text-align: left;
+  padding-right: 8px;
+}
+
+.crew-dot {
+  text-align: center;
+  color: var(--dim);
+}
+
+.crew-dot--on {
+  color: var(--accent-warm);
+}

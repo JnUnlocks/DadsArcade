@@ -914,6 +914,14 @@ BEAT MY SCORE (`src/core/challenge.ts`) puts the whole dare in the link:
 `?play=<game>&beat=<score>&by=<initials>&on=<board>`. Nothing is stored on the
 server, so a dare is a friendly claim, not a record.
 
+## Family Crew
+
+A private group with one shared streak (`worker/crew.ts`, `src/core/crew.ts`,
+`src/ui/crew.ts`). A day counts once two members have opened any game. There
+are no accounts: the 8-character code in the invite link (`?crew=<code>`) is
+the only key. The server keeps initials and the days they played, never a
+device id, and the last member to leave deletes the crew.
+
 ## Versions and release notes
 
 Every release is recorded in [`src/releases.ts`](src/releases.ts), which feeds
