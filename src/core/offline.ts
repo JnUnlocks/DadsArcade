@@ -94,6 +94,8 @@ export async function saveForOffline(registration: ServiceWorkerRegistration): P
     const work = async () => {
       for (let file = waiting.shift(); file; file = waiting.shift()) {
         const response = await fetch(file.url, { priority: "low" } as RequestInit);
+        // A page where a file should be: the release is still going out (public/sw.js).
+        if ((response.headers.get("content-type") ?? "").includes("text/html")) throw new Error(`${file.url}: not there yet`);
         if (!response.ok) throw new Error(`${file.url}: ${response.status}`);
         // All of it has to arrive before the service worker can have kept it.
         await response.arrayBuffer();

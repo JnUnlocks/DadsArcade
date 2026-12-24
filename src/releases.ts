@@ -34,6 +34,12 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.69.1",
+    date: "2026-12-24",
+    title: "Smoother updates",
+    notes: ["Opening the arcade at the very moment an update goes out can't leave it stuck any more."],
+  },
+  {
     version: "0.69.0",
     date: "2026-12-24",
     title: "Ready for the party, even offline",

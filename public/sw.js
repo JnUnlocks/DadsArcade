@@ -8,7 +8,7 @@
  * Bump CACHE_VERSION on any release that changes the shell.
  */
 
-const CACHE_VERSION = "dads-arcade-v64";
+const CACHE_VERSION = "dads-arcade-v65";
 
 /**
  * Word Voltage's add-ons (levels 501 and up) are fetched only by a player
@@ -147,7 +147,12 @@ self.addEventListener("fetch", (event) => {
     caches.match(request, { ignoreVary: true }).then((hit) => {
       if (hit) return hit;
       return fetch(request).then((response) => {
-        if (response.ok && response.type === "basic") {
+        // While a release is going out, a file that isn't there yet is answered
+        // with the home page (wrangler.jsonc, single-page-application). Kept
+        // under the file's name, that would break the arcade until the next
+        // release, so a page is never kept here.
+        const isPage = (response.headers.get("content-type") ?? "").includes("text/html");
+        if (response.ok && response.type === "basic" && !isPage) {
           const copy = response.clone();
           caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
         }
