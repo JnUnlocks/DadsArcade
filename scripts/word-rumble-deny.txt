@@ -1,0 +1,9 @@
+# More words Word Rumble leaves out, on top of word-voltage/data/bonus-deny.txt.
+# This game lists every word on the tray, so underwear and the like would come
+# up on screen by themselves. Run node scripts/word-rumble-denied.mjs after a change.
+panties pantie panty scanties undies thong thongs corset corsets lingerie
+teat teats tit tits titties titty boob boobs boobies pecker peckers prick pricks
+turd turds poop poops fart farts farted piss pissed snot snots snotty puke puked pukes
+sex sexy sexes sexed sexier sexist sexists sext sexts randy horny lust lusts lusty erotic
+rape raped raper rapers rapes rapist slut sluts hussy harlot harlots
+rectal rectum rectums colon enema enemas semen sperm sperms testes scrotum

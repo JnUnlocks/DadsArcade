@@ -24,6 +24,15 @@ export function normalizePattern(typed: string): string {
     .slice(0, MAX_PATTERN);
 }
 
+/**
+ * The dictionary file as words. A checkout on Windows can hand every line a
+ * trailing carriage return, which went out live for a while: "cat" was four
+ * letters long, so C?T never found it.
+ */
+export function readWords(text: string): string[] {
+  return text.split(/\r?\n/).filter((word) => word.length > 0);
+}
+
 /** Words the same length as the pattern with its letters in the same places. */
 export function matchPattern(words: Iterable<string>, pattern: string): string[] {
   const found: string[] = [];

@@ -43,6 +43,8 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   "plasma-sort": { shelf: "puzzles", line: "Pour glowing colors into tubes", time: "1 min" },
   "letter-lock": { shelf: "puzzles", line: "Crack the daily secret word", time: "4 min" },
   sudoku: { shelf: "puzzles", line: "A daily number puzzle", time: "14 min" },
+  // New 2026-12-24: a three-minute timer, plus the shake and the word list.
+  "word-rumble": { shelf: "puzzles", line: "Shake the cubes, find the words", time: "4 min" },
   "prize-drop": { shelf: "puzzles", line: "Drop toys, match, win the prize", time: "12 min" },
   brickfall: { shelf: "puzzles", line: "Stack falling bricks, clear lines", time: "7 min" },
   crossword: { shelf: "puzzles", line: "A fresh crossword every day", time: "8 min" },

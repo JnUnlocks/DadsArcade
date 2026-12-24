@@ -1,0 +1,2 @@
+# Read a line at a time by the games: Windows line endings break every word.
+public/crossword-words.txt text eol=lf

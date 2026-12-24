@@ -36,6 +36,7 @@ import { cornerClashModule } from "./cornerclash";
 import { sketchPassModule } from "./sketchpass";
 import { musicStopsModule } from "./musicstops";
 import { emojiPartyModule } from "./emojiparty";
+import { wordRumbleModule } from "./wordrumble";
 
 export const GAMES: GameModule[] = [
   // Ordered on 2026-11-15 by how the arcade is actually played, from the
@@ -47,6 +48,8 @@ export const GAMES: GameModule[] = [
   plasmaSortModule,
   letterLockModule,
   sudokuModule,
+  // The family's own request (2026-12-24): a daily tray, and random ones.
+  wordRumbleModule,
   // Prize Drop is what most newcomers open first, and now has a daily too.
   prizeDropModule,
   // The newest cabinet (2026-11-14), up where it's seen.

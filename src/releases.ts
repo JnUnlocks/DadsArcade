@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.66.0",
+    date: "2026-12-24",
+    title: "New game: WORD RUMBLE",
+    notes: [
+      "WORD RUMBLE: shake the tray of letter cubes and find as many words as you can in three minutes. Swipe, tap or type.",
+      "TODAY'S TRAY is the same for everyone, with its own scoreboard. RANDOM TRAY is new every time, for the all-time high score.",
+      "PEN & PAPER: lay the phone or tablet on the table as the tray while everyone writes a list, then check any word and see all the ones you missed.",
+      "The WORD FINDER's pattern and letter searches find everyday words like CAT again.",
+    ],
+  },
+  {
     version: "0.65.1",
     date: "2026-12-24",
     title: "The HOLIDAY PARTY gets dressed up",

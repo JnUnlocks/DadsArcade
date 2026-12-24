@@ -123,6 +123,9 @@ export type SoundName =
   | "dropWarn"
   | "dropFull"
   // Word Voltage
+  // Word Rumble
+  | "cubeShake"
+  | "cubeLand"
   | "voltTick1"
   | "voltTick2"
   | "voltTick3"
@@ -758,6 +761,19 @@ export class AudioEngine {
       // One note per letter picked up, climbing a major scale, so a long
       // word sounds like it's charging. Short and quiet: a fast swipe plays
       // several in a row.
+      case "cubeShake":
+        // Wooden cubes rattling in a plastic tray, thinning out as they settle.
+        for (let i = 0; i < 22; i += 1) {
+          const at = t + i * 0.055 + Math.random() * 0.03;
+          this.burst(at, 0.035, 2600 + Math.random() * 1800, 700, 0.12 * (1 - i / 30));
+          if (i % 2 === 0) this.blip(at, "triangle", 300 + Math.random() * 260, 170, 0.04, 0.07);
+        }
+        break;
+      case "cubeLand":
+        this.burst(t, 0.07, 1600, 300, 0.16);
+        this.blip(t, "triangle", 190, 120, 0.09, 0.14);
+        this.arpeggio(t + 0.06, [523, 784], 0.07, "sine", 0.12);
+        break;
       case "voltTick1":
       case "voltTick2":
       case "voltTick3":

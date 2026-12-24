@@ -27,6 +27,7 @@ import { CLUES, clueEntry } from "./clues";
 import {
   anagrams,
   matchPattern,
+  readWords,
   normalizePattern,
   rankMatches,
   searchClues,
@@ -47,7 +48,7 @@ export function loadDictionary(): Promise<readonly string[]> {
       if (!response.ok) throw new Error(`dictionary: ${response.status}`);
       return response.text();
     })
-    .then((text) => text.split("\n").filter((word) => word.length > 0))
+    .then(readWords)
     .catch((error: unknown) => {
       dictionary = null;
       throw error;
@@ -56,7 +57,7 @@ export function loadDictionary(): Promise<readonly string[]> {
 }
 
 /** Everyday words, shown first: the clue bank and Letter Lock's answers. */
-const COMMON: ReadonlySet<string> = new Set([...CLUES.map((entry) => entry.word), ...ANSWERS]);
+export const COMMON: ReadonlySet<string> = new Set([...CLUES.map((entry) => entry.word), ...ANSWERS]);
 
 type Tab = "pattern" | "anagram" | "clue";
 
