@@ -37,6 +37,7 @@ import { sketchPassModule } from "./sketchpass";
 import { musicStopsModule } from "./musicstops";
 import { emojiPartyModule } from "./emojiparty";
 import { wordRumbleModule } from "./wordrumble";
+import { faceOffModule } from "./faceoff";
 
 export const GAMES: GameModule[] = [
   // Ordered on 2026-11-15 by how the arcade is actually played, from the
@@ -93,4 +94,6 @@ export const GAMES: GameModule[] = [
   // LEARN & PLAY (GameModule.section): listed under the arcade machines.
   factFrenzyModule,
   wordWorkshopModule,
+  // GAMES FOR HOSTS (GameModule.section): the last card on the screen.
+  faceOffModule,
 ];

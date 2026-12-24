@@ -914,6 +914,26 @@ BEAT MY SCORE (`src/core/challenge.ts`) puts the whole dare in the link:
 `?play=<game>&beat=<score>&by=<initials>&on=<board>`. Nothing is stored on the
 server, so a dare is a friendly claim, not a record.
 
+## Games for hosts, and Family Face-Off
+
+GAMES FOR HOSTS is the last card on the home screen: games one person runs for
+a room, from an iPad or a laptop. A module joins it with `section: "host"`.
+
+Family Face-Off (`src/games/faceoff`) is a survey-style game show. `rules.ts`
+is the whole game as pure functions from one state to the next, which is what
+makes UNDO and resuming after a reload simple. `board.ts` draws it.
+
+The host has to see the answers when nobody else can. An iPad mirrors its whole
+screen, so the answers go to the host's phone as a link or a QR code (`qr.ts`);
+a laptop can put the board in a second window for the TV (`tv.ts`). The answer
+sheet and shared question packs ride in the link after the `#`, which never
+reaches the server, and are checked on the way in like any stranger's
+(`codec.ts`). A host's own packs live only on their device.
+
+Our questions are in `builtin.ts`. Add new ones to the end of a pack: a
+question's place is its id, and answer sheet links carry ids. The points are
+made up, so nothing on screen may claim a survey was taken.
+
 ## Family Crew
 
 A private group with one shared streak (`worker/crew.ts`, `src/core/crew.ts`,

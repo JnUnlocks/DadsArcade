@@ -34,6 +34,19 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.67.0",
+    date: "2026-12-24",
+    title: "GAMES FOR HOSTS, starting with FAMILY FACE-OFF",
+    notes: [
+      "GAMES FOR HOSTS is a new card at the bottom of the arcade, for games one person runs for the whole room from an iPad or a laptop.",
+      "FAMILY FACE-OFF: be the host of your own game show. Two teams guess the most popular answers, three strikes and the other team can steal, and the last rounds are worth more.",
+      "Eight packs of questions are ready to go: Holiday Party, New Year's Eve, Around the House, Food and Drinks, Movies and TV, Kids and School, Sports and Games, and Work and Grown-Ups.",
+      "WRITE YOUR OWN QUESTIONS, or change a copy of ours. Send a pack to another device, so you can type on a laptop and play on an iPad.",
+      "Keep the answers to yourself: point your phone at the code for an answer sheet, or on a laptop, put the board on the TV in its own window.",
+      "Finish with a LIGHTNING ROUND: two players, five questions each against the clock, 200 points to win.",
+    ],
+  },
+  {
     version: "0.66.0",
     date: "2026-12-24",
     title: "New game: WORD RUMBLE",

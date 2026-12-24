@@ -1,0 +1,708 @@
+/**
+ * FAMILY FACE-OFF: a survey-style game show with a host, run from an iPad or a
+ * laptop. The host reads the question, taps the answers people shout, and
+ * marks the strikes.
+ *
+ * The one hard part of hosting on a single screen is that everyone can see
+ * it, so there are three ways to keep the answers: this screen turned toward
+ * the host only, the answer sheet on the host's phone, or (on a laptop) the
+ * board in a window of its own on the TV.
+ *
+ * rules.ts is the game, board.ts the picture of it, editor.ts the questions.
+ */
+
+import type { GameHost, GameInstance, GameModule, HudState } from "../../core/game";
+import { playLink, shareText } from "../../core/share";
+import { CHRISTMAS, inSeason } from "../../core/seasons";
+import { bigButton, buildStage, choiceRow, node, recallStrings, remember, showScene, tvHelp } from "../../ui/party";
+import { Board, TEAM_DOTS, type Scene } from "./board";
+import { readHash, sheetHash, type Sheet } from "./codec";
+import cover from "./cover.svg";
+import { Editor, field, GAME_ID } from "./editor";
+import { BUILT_IN, deal, dealOrder, type Pack, type Question } from "./packs";
+import { qrCode } from "./qr";
+import {
+  isLastRound, isTaken, leader, LIGHTNING_QUESTIONS, LIGHTNING_SECONDS, lightningDone, lightningPick, lightningTimeUp,
+  LIGHTNING_GOAL, lightningTotal, MAX_STRIKES, newGame, newLightning, nextRound, other, reveal, strike, takeControl, worth,
+  type GameState, type Lightning, type Team,
+} from "./rules";
+import { load, loadPacks, save } from "./store";
+import { canOpenTv, TvWindow } from "./tv";
+import "./faceoff.css";
+
+const TEAM_NAMES = ["BLUE TEAM", "RED TEAM"] as const;
+const MAX_NAME = 14;
+const ROUNDS = [3, 5, 7] as const;
+/** How many moves back UNDO goes. */
+const HISTORY = 40;
+
+interface Setup {
+  packs: string[];
+  rounds: number;
+  lightning: boolean;
+  names: [string, string];
+  /** True when only the host can see this screen, so the answers can be on it. */
+  peek: boolean;
+}
+
+type Step = "round" | "winner" | "lightning-ready" | "lightning-run" | "lightning-result";
+
+/** A game being played, whole: this is what UNDO goes back to, and what's saved. */
+interface Night {
+  readonly step: Step;
+  readonly names: readonly [string, string];
+  readonly state: GameState;
+  readonly lightning: readonly Question[];
+  readonly run: Lightning | null;
+  readonly team: Team;
+}
+
+function loadSetup(): Setup {
+  const raw = (load("setup") ?? {}) as Partial<Record<keyof Setup, unknown>>;
+  const names = Array.isArray(raw.names) ? raw.names.map((name) => String(name).slice(0, MAX_NAME)) : [];
+  const known = new Set([...BUILT_IN, ...loadPacks()].map((pack) => pack.id));
+  const packs = Array.isArray(raw.packs) ? raw.packs.filter((id): id is string => known.has(id as string)) : [];
+  return {
+    packs: packs.length > 0 ? packs : inSeason(CHRISTMAS) ? ["holiday", "home"] : ["home", "food"],
+    rounds: ROUNDS.find((n) => n === raw.rounds) ?? 5,
+    lightning: raw.lightning !== false,
+    names: [names[0] ?? "", names[1] ?? ""],
+    peek: raw.peek === true,
+  };
+}
+
+/** A game this device was in the middle of, if what's saved still makes sense. */
+function loadNight(): Night | null {
+  const night = load("night") as Night | null;
+  const { state, run } = night ?? {};
+  const question = state?.questions?.[state.round];
+  if (!night || !question || state!.shown?.length !== question.answers?.length || !Array.isArray(night.lightning)) return null;
+  if (night.step.startsWith("lightning") && !run?.questions?.length) return null;
+  return night;
+}
+
+class FaceOff implements GameInstance {
+  private readonly stage = buildStage("fo-stage");
+  private readonly board = new Board({ onAnswer: (index) => this.answer(index) });
+  private readonly controls = node("div", "fo-controls");
+  private readonly editor: Editor;
+  private setupChoice = loadSetup();
+  private night: Night | null = null;
+  private history: Night[] = [];
+  private onBoard = false;
+  private paused = false;
+  private timeLeft = 0;
+  private tv: TvWindow | null = null;
+  private notice = "";
+
+  constructor(private readonly host: GameHost) {
+    if (host.settings.reducedMotion) this.stage.classList.add("fo-still");
+    this.editor = new Editor(this.stage, host, (picked) => {
+      if (picked) this.setupChoice.packs = [picked.id];
+      this.setup();
+    });
+    // On the way down, because the party stage stops keys on the way back up.
+    window.addEventListener("keydown", this.onKey, true);
+    window.addEventListener("pagehide", this.closeTv);
+    this.openLink();
+  }
+
+  hud(): HudState {
+    return { lives: 0, progress: 0, progressLabel: "", hidden: true };
+  }
+  extraControls(): HTMLElement {
+    return this.stage;
+  }
+  /** Only the lightning round's clock needs saving, and clicking on the TV window isn't leaving. */
+  pausesWhenHidden(): boolean {
+    return this.night?.step === "lightning-run" && this.onBoard && !this.tv;
+  }
+  countsInItself(): boolean {
+    return !(this.night?.step === "lightning-run" && this.onBoard);
+  }
+  onPause(): void {
+    this.paused = true;
+  }
+  onResume(): void {
+    this.paused = false;
+  }
+  feedbackContext(): string {
+    return this.night ? `round ${this.night.state.round + 1}, ${this.night.step}` : "setup";
+  }
+  render(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = "#080d22";
+    ctx.fillRect(0, 0, this.host.view.w, this.host.view.h);
+  }
+  destroy(): void {
+    window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("pagehide", this.closeTv);
+    this.closeTv();
+  }
+
+  private readonly closeTv = (): void => {
+    this.tv?.close();
+    this.tv = null;
+  };
+
+  // ----- Before the game -----
+
+  /** A link can carry an answer sheet or a pack; anything else opens the front page. */
+  private openLink(): void {
+    const { hash } = location;
+    if (!/^#(sheet|pack)=/.test(hash)) return this.setup();
+    history.replaceState(history.state, "", location.pathname + location.search);
+    const opened = readHash(hash);
+    if (opened?.kind === "sheet") {
+      save("sheet", hash);
+      this.sheet(opened.sheet);
+    } else if (opened?.kind === "pack") this.editor.receive(opened.pack);
+    else {
+      this.notice = "That link is broken, or came from a newer version. Ask for it again.";
+      this.setup();
+    }
+  }
+
+  private setup(): void {
+    this.onBoard = false;
+    this.controls.replaceChildren();
+    const choice = this.setupChoice;
+    const go = bigButton("NEXT", () => {
+      this.host.sfx("uiSelect");
+      save("setup", choice);
+      this.dealNight();
+    }, "pt-btn--go");
+    const packs = node("div", "pt-choices");
+    const all = [...loadPacks().filter((pack) => pack.questions.length > 0), ...BUILT_IN];
+    choice.packs = choice.packs.filter((id) => all.some((pack) => pack.id === id));
+    const count = node("p", "pt-dim");
+    const recount = () => {
+      const total = this.pickedPacks().reduce((sum, pack) => sum + pack.questions.length, 0);
+      go.disabled = total === 0;
+      count.textContent = total === 0 ? "Pick at least one." : total < choice.rounds ? `Only ${total} question${total === 1 ? "" : "s"} there, so it'll be ${total} round${total === 1 ? "" : "s"}.` : "";
+    };
+    packs.append(...all.map((pack) => {
+      const button = bigButton(`${pack.emoji} ${pack.name}`, () => {
+        choice.packs = choice.packs.includes(pack.id) ? choice.packs.filter((id) => id !== pack.id) : [...choice.packs, pack.id];
+        button.setAttribute("aria-pressed", String(choice.packs.includes(pack.id)));
+        this.host.sfx("uiMove");
+        recount();
+      }, "pt-choice fo-small");
+      button.setAttribute("aria-pressed", String(choice.packs.includes(pack.id)));
+      return button;
+    }));
+    recount();
+
+    const names = node("div", "fo-names");
+    names.append(...TEAM_NAMES.map((fallback, i) => {
+      const { box, input } = field(`${TEAM_DOTS[i]} Team ${i + 1}`, choice.names[i]!, MAX_NAME, fallback);
+      input.addEventListener("input", () => (choice.names[i] = input.value));
+      return box;
+    }));
+
+    const saved = loadNight();
+    const resume = saved
+      ? bigButton(`▶ KEEP PLAYING: ${saved.names[0]} ${saved.state.scores[0]}, ${saved.names[1]} ${saved.state.scores[1]}`, () => {
+          this.host.sfx("uiSelect");
+          this.night = saved;
+          this.history = [];
+          // The clock wasn't saved, so a lightning turn starts over from its first question.
+          if (saved.step === "lightning-run") {
+            const run = saved.run!;
+            this.night = { ...saved, step: "lightning-ready", run: { ...run, picks: run.player === 0 ? [[], []] : [run.picks[0], []] } };
+          }
+          this.play();
+        }, "pt-btn--warm")
+      : null;
+    const oldSheet = readHash(String(load("sheet") ?? ""));
+
+    const art = node("img", "fo-cover");
+    art.src = cover;
+    art.alt = "";
+    const notice = this.notice ? node("p", "fo-notice", this.notice) : null;
+    this.notice = "";
+    showScene(
+      this.stage,
+      "fo-edit",
+      art,
+      node("h1", "", "FAMILY FACE-OFF"),
+      node("p", "", "You're the host. Two teams guess the most popular answers, and three strikes hands it to the other side."),
+      notice,
+      resume,
+      oldSheet?.kind === "sheet" ? bigButton("📱 Open the last answer sheet", () => this.sheet(oldSheet.sheet), "fo-small") : null,
+      node("h2", "", "Questions about"),
+      packs,
+      count,
+      bigButton("✏️ WRITE OR EDIT QUESTIONS", () => {
+        this.host.sfx("uiSelect");
+        save("setup", choice);
+        this.editor.list();
+      }, "pt-btn--warm"),
+      node("h2", "", "Teams"),
+      names,
+      node("h2", "", "Rounds"),
+      choiceRow("Rounds", ROUNDS.map((n) => ({ value: n as number, text: String(n) })), choice.rounds, (n) => {
+        choice.rounds = n;
+        recount();
+      }),
+      node("h2", "", "Lightning round at the end?"),
+      choiceRow("Lightning round", [{ value: true, text: "⚡ Yes" }, { value: false, text: "No" }], choice.lightning, (on) => (choice.lightning = on)),
+      node("h2", "", "Who can see this screen?"),
+      choiceRow("Who can see this screen", [{ value: false, text: "📺 Everyone" }, { value: true, text: "🤫 Just me, the host" }], choice.peek, (peek) => (choice.peek = peek)),
+      go,
+    );
+  }
+
+  private pickedPacks(): Pack[] {
+    return [...loadPacks(), ...BUILT_IN].filter((pack) => this.setupChoice.packs.includes(pack.id));
+  }
+
+  private dealNight(): void {
+    const { rounds, lightning } = this.setupChoice;
+    const dealt = deal(this.pickedPacks(), rounds, lightning ? LIGHTNING_QUESTIONS : 0, recallStrings("faceoff"), Math.random);
+    if (dealt.rounds.length === 0) return this.setup();
+    this.ready(dealt.rounds, dealt.lightning);
+  }
+
+  /** The host's last look, alone, before it goes on the TV: what's coming, and where the answers will be. */
+  private ready(rounds: Question[], lightning: readonly Question[]): void {
+    const { peek, names } = this.setupChoice;
+    const answers = node("div", "fo-get-answers");
+    const drawAnswers = () => {
+      const phone = this.phoneSheet({ rounds, lightning });
+      if (!peek) return answers.replaceChildren(node("h2", "", "Get the answers on your phone"), ...phone);
+      const more = node("details", "pt-tv");
+      more.append(node("summary", "", "📱 Want them on your phone too?"), ...phone);
+      answers.replaceChildren(node("p", "", "The answers will be on this screen, so keep it turned toward you."), more);
+    };
+    const list = node("ol", "fo-preview");
+    const drawList = () => list.replaceChildren(...rounds.map((question, i) => {
+      const row = node("li");
+      const swap = bigButton("↻ Swap", () => {
+        const used = new Set([...rounds, ...lightning].map((q) => q.id));
+        const pool = this.pickedPacks().flatMap((pack) => pack.questions).filter((q) => !used.has(q.id));
+        const next = dealOrder(pool, recallStrings("faceoff"), Math.random)[0];
+        if (!next) {
+          swap.textContent = "No more";
+          swap.disabled = true;
+          return;
+        }
+        this.host.sfx("uiMove");
+        rounds[i] = next;
+        drawList();
+        drawAnswers();
+      }, "fo-small");
+      swap.setAttribute("aria-label", `Swap question ${i + 1}`);
+      row.append(node("span", "", question.text), swap);
+      return row;
+    }));
+    drawList();
+    drawAnswers();
+    showScene(
+      this.stage,
+      "fo-edit",
+      node("h1", "", "HOST ONLY"),
+      peek ? null : node("p", "", "Don't put this screen on the TV yet!"),
+      answers,
+      bigButton("START THE SHOW", () => {
+        this.host.sfx("roundClear");
+        const dealt = [...rounds, ...lightning].map((q) => q.id);
+        remember("faceoff", [...recallStrings("faceoff").filter((id) => !dealt.includes(id)), ...dealt]);
+        this.night = {
+          step: "round",
+          names: [names[0].trim() || TEAM_NAMES[0], names[1].trim() || TEAM_NAMES[1]],
+          state: newGame(rounds.slice()),
+          lightning,
+          run: null,
+          team: 0,
+        };
+        this.history = [];
+        this.play();
+      }, "pt-btn--go"),
+      tvHelp(),
+      node("h2", "", "Tonight's questions"),
+      list,
+      bigButton("Back", () => {
+        this.host.sfx("uiSelect");
+        this.setup();
+      }, "pt-btn--quiet"),
+    );
+  }
+
+  /** The answers, by QR code or by message. */
+  private phoneSheet(sheet: Sheet): HTMLElement[] {
+    const link = playLink(GAME_ID) + sheetHash(sheet);
+    const parts: HTMLElement[] = [];
+    const dark = qrCode(link);
+    if (dark) {
+      const edge = dark.length + 8;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${edge} ${edge}`);
+      svg.setAttribute("shape-rendering", "crispEdges");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", dark.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+      svg.append(path);
+      const box = node("div", "fo-qr");
+      box.setAttribute("role", "img");
+      box.setAttribute("aria-label", "QR code for the answer sheet");
+      box.append(svg);
+      parts.push(node("p", "", "Point your phone's camera here:"), box);
+    }
+    const status = node("p", "fo-notice");
+    status.setAttribute("role", "status");
+    parts.push(
+      bigButton(dark ? "Or send it to yourself" : "SEND IT TO YOURSELF", () => {
+        void shareText(link).then((outcome) => {
+          status.textContent = outcome === "copied" ? "Link copied. Send it to your phone." : outcome === "failed" ? "Couldn't send it from here." : "";
+        });
+      }, "fo-small"),
+      status,
+    );
+    return parts;
+  }
+
+  /** The host's phone: every answer, in the order it'll be played. */
+  private sheet(sheet: Sheet): void {
+    this.onBoard = false;
+    const card = (title: string, question: Question) => {
+      const box = node("section", "fo-sheet");
+      const list = node("ol");
+      list.append(...question.answers.map((answer) => {
+        const row = node("li");
+        row.append(node("span", "", answer.text), node("b", "", String(answer.points)));
+        return row;
+      }));
+      box.append(node("small", "", title), node("h2", "", question.text), list);
+      return box;
+    };
+    showScene(
+      this.stage,
+      "fo-edit",
+      node("h1", "", "🤫 ANSWER SHEET"),
+      node("p", "pt-dim", "For the host's eyes only. The numbers match the numbers on the board."),
+      ...sheet.rounds.map((question, i) => card(`ROUND ${i + 1}`, question)),
+      ...sheet.lightning.map((question, i) => card(`⚡ LIGHTNING ${i + 1}`, question)),
+      bigButton("Close", () => {
+        this.host.sfx("uiSelect");
+        this.setup();
+      }, "pt-btn--quiet"),
+    );
+  }
+
+  // ----- The show -----
+
+  private play(): void {
+    this.onBoard = true;
+    const scene = showScene(this.stage, "fo-show");
+    scene.append(this.board.root, this.controls);
+    this.draw();
+  }
+
+  /** Every move of the host's comes through here, so every one can be undone. */
+  private move(next: Night, sound: Parameters<GameHost["sfx"]>[0]): void {
+    if (!this.night || next === this.night) return;
+    this.history = [...this.history.slice(1 - HISTORY), this.night];
+    this.night = next;
+    this.host.sfx(sound);
+    this.draw();
+  }
+
+  private moveState(state: GameState, sound: Parameters<GameHost["sfx"]>[0]): void {
+    if (this.night && state !== this.night.state) this.move({ ...this.night, state }, sound);
+  }
+
+  private undo(): void {
+    const back = this.history.pop();
+    if (!back) return;
+    this.night = back;
+    this.host.sfx("cardUndo");
+    this.draw();
+  }
+
+  private answer(index: number): void {
+    const night = this.night;
+    if (!night) return;
+    if (night.step === "lightning-run") return this.lightningAnswer(index);
+    if (night.step !== "round") return;
+    const next = reveal(night.state, index);
+    this.moveState(next, next.phase === "done" && night.state.phase !== "done" ? "levelClear" : index === 0 ? "perfectOrder" : "voltWord");
+  }
+
+  private miss(): void {
+    const night = this.night;
+    if (!night) return;
+    if (night.step === "lightning-run") return this.lightningAnswer(null);
+    if (night.step !== "round" || night.state.phase === "done") return;
+    const { phase } = night.state;
+    if (phase === "faceoff") this.host.sfx("discBuzz");
+    else this.moveState(strike(night.state), "discBuzz");
+    const count = phase === "play" ? this.night!.state.strikes : 1;
+    this.board.flash(count);
+    this.tv?.board.flash(count);
+  }
+
+  private pickTeam(team: Team): void {
+    const night = this.night;
+    if (night?.step === "round") this.moveState(takeControl(night.state, team), "uiSelect");
+  }
+
+  /** The way forward, whatever it is right now. */
+  private next(): void {
+    const night = this.night;
+    if (!night) return;
+    if (night.step === "round" && night.state.phase === "done") {
+      if (isLastRound(night.state)) this.move({ ...night, step: "winner" }, "levelClear");
+      else this.moveState(nextRound(night.state), "waveStart");
+    } else if (night.step === "lightning-ready") {
+      this.night = { ...night, step: "lightning-run" };
+      // The clock can't be wound back, so UNDO stops at the start of a turn.
+      this.history = [];
+      this.timeLeft = LIGHTNING_SECONDS[night.run!.player];
+      this.host.sfx("waveStart");
+      this.draw();
+    } else if (night.step === "lightning-result") {
+      this.history = [];
+      if (night.run!.player === 0) {
+        this.night = { ...night, step: "lightning-ready", run: { ...night.run!, player: 1 } };
+        this.host.sfx("uiSelect");
+        this.draw();
+      } else this.finish();
+    }
+  }
+
+  private lightning(team: Team): void {
+    const night = this.night!;
+    this.move({ ...night, step: "lightning-ready", team, run: newLightning(night.lightning) }, "uiSelect");
+  }
+
+  private lightningAnswer(index: number | null): void {
+    const night = this.night!;
+    const run = night.run!;
+    const at = run.picks[run.player].length;
+    if (index !== null && isTaken(run, at, index)) {
+      this.host.sfx("discBuzz");
+      return;
+    }
+    const next = lightningPick(run, index);
+    if (next === run) return;
+    if (lightningDone(next)) this.endTurn(next);
+    else this.move({ ...night, run: next }, index === null ? "cardDeny" : "voltWord");
+  }
+
+  private endTurn(run: Lightning): void {
+    this.history = [];
+    this.night = { ...this.night!, step: "lightning-result", run };
+    this.host.sfx(run.player === 1 && lightningTotal(run) >= LIGHTNING_GOAL ? "levelClear" : "roundClear");
+    this.draw();
+  }
+
+  /** The show's over: nothing left to come back to. */
+  private finish(): void {
+    save("night", null);
+    this.night = null;
+    this.history = [];
+    this.host.sfx("uiSelect");
+    this.tv?.board.show({ kind: "title" }, this.shownNames(), false);
+    this.setup();
+  }
+
+  private shownNames(): [string, string] {
+    return [this.setupChoice.names[0].trim() || TEAM_NAMES[0], this.setupChoice.names[1].trim() || TEAM_NAMES[1]];
+  }
+
+  update(dt: number): void {
+    if (this.tv?.closed) {
+      // The answers were safe while the TV had its own window. Now this screen may be the one on it.
+      this.tv = null;
+      this.setPeek(false);
+    }
+    this.tv?.checkMounted();
+    const night = this.night;
+    if (!this.onBoard || night?.step !== "lightning-run") return;
+    const before = Math.ceil(this.timeLeft);
+    this.timeLeft -= dt;
+    this.board.setClock(this.timeLeft);
+    this.tv?.board.setClock(this.timeLeft);
+    if (this.timeLeft <= 0) this.endTurn(lightningTimeUp(night.run!));
+    else if (this.timeLeft <= 5 && Math.ceil(this.timeLeft) !== before) this.host.sfx("discTick3");
+  }
+
+  private setPeek(peek: boolean): void {
+    this.setupChoice.peek = peek;
+    save("setup", this.setupChoice);
+    if (this.onBoard) this.draw();
+  }
+
+  private openTv(): void {
+    this.tv = TvWindow.open(this.onKey, this.host.settings.reducedMotion ? "fo-still" : "");
+    if (this.tv) this.setPeek(true);
+    else this.notice = "The browser blocked the TV window. Allow pop-ups for this site, then try again.";
+    this.draw();
+  }
+
+  private scene(night: Night): Scene {
+    const { step, state, run, team } = night;
+    if (step === "round" || step === "winner") return { kind: step, state };
+    if (step === "lightning-run") return { kind: step, run: run! };
+    return { kind: step, run: run!, team };
+  }
+
+  private draw(): void {
+    const night = this.night;
+    if (!night) return;
+    save("night", night);
+    const scene = this.scene(night);
+    this.board.show(scene, night.names, this.setupChoice.peek);
+    this.tv?.board.show(scene, night.names, false);
+    if (night.step === "lightning-run") {
+      this.board.setClock(this.timeLeft);
+      this.tv?.board.setClock(this.timeLeft);
+    }
+    this.drawControls(night);
+  }
+
+  /** A button with its key on it, for a host with a keyboard. */
+  private control(text: string, key: string, onTap: () => void, look = ""): HTMLButtonElement {
+    const button = bigButton(text, onTap, look);
+    if (key) {
+      const hint = node("kbd", "", key);
+      hint.setAttribute("aria-hidden", "true");
+      button.append(hint);
+    }
+    button.dataset.control = text;
+    return button;
+  }
+
+  private drawControls(night: Night): void {
+    const { names, state, step, run } = night;
+    const say = (team: Team) => `${TEAM_DOTS[team]} ${names[team]}`;
+    const next = (text: string) => this.control(text, "N", () => this.next(), "pt-btn--go");
+    const team = (which: Team, onTap: () => void, text = say(which)) => this.control(text, which === 0 ? "←" : "→", onTap, `fo-pick-team fo-team--${which}`);
+    let status = "";
+    const main: HTMLElement[] = [];
+
+    if (step === "round") {
+      const { phase, control } = state;
+      if (phase === "faceoff") {
+        status = "FACE-OFF! One player from each team. Turn over what they get, then tap who plays.";
+        main.push(this.control("✖ NOT UP THERE", "X", () => this.miss(), "fo-danger"), team(0, () => this.pickTeam(0)), team(1, () => this.pickTeam(1)));
+      } else if (phase === "play") {
+        status = `${say(control!)}: your board! Tap each answer they get.`;
+        main.push(this.control(`✖ STRIKE ${state.strikes + 1} OF ${MAX_STRIKES}`, "X", () => this.miss(), "fo-danger"));
+      } else if (phase === "steal") {
+        status = `${say(other(control!))} can steal ${worth(state)} points with one guess! Tap it if it's up there.`;
+        main.push(this.control("✖ NO STEAL", "X", () => this.miss(), "fo-danger"));
+      } else {
+        const left = state.shown.filter((shown) => !shown).length;
+        status = `${worth(state)} points to ${say(state.wonBy!)}!${left > 0 ? " Tap the rest to see what was missed." : ""}`;
+        main.push(next(isLastRound(state) ? "AND THE WINNER IS..." : "NEXT ROUND"));
+      }
+    } else if (step === "winner") {
+      const top = leader(state);
+      if (night.lightning.length > 0) {
+        status = top === null ? "Who plays the lightning round?" : `${say(top)} can play the lightning round.`;
+        const who: Team[] = top === null ? [0, 1] : [top];
+        main.push(...who.map((which) => team(which, () => this.lightning(which), top === null ? say(which) : "⚡ LIGHTNING ROUND")));
+      }
+      main.push(this.control("PLAY AGAIN", "", () => this.again(), night.lightning.length > 0 ? "" : "pt-btn--go"), this.control("FINISH", "", () => this.finish(), "pt-btn--quiet"));
+    } else if (step === "lightning-ready") {
+      status = "Read each question out. The clock starts when you tap.";
+      main.push(next("START THE CLOCK"));
+    } else if (step === "lightning-run") {
+      status = "Tap the answer they give, or pass.";
+      main.push(this.control("✖ NOT UP THERE / PASS", "X", () => this.miss(), "fo-danger"));
+    } else if (run!.player === 0) {
+      status = "Bring player 2 back in once this is off the screen!";
+      main.push(next("PLAYER 2'S TURN"));
+    } else {
+      main.push(this.control("PLAY AGAIN", "", () => this.again(), "pt-btn--go"), this.control("FINISH", "N", () => this.finish()));
+    }
+
+    const small: HTMLElement[] = [];
+    const undo = this.control("↩ Undo", "Z", () => this.undo(), "fo-small");
+    undo.disabled = this.history.length === 0;
+    small.push(undo);
+    const peek = this.setupChoice.peek;
+    if (step === "round" || step === "lightning-run") {
+      small.push(this.control(peek ? "🙈 Hide the answers" : "👁 Show me the answers", "H", () => this.setPeek(!peek), "fo-small"));
+    }
+    if (canOpenTv() && step !== "lightning-run") {
+      small.push(this.tv ? this.control("📺 Close the TV window", "", this.closeTvByHand, "fo-small") : this.control("📺 Board in its own window", "", () => this.openTv(), "fo-small"));
+    }
+
+    // Redrawing the buttons would drop a keyboard user back at the top of the page.
+    const focused = this.controls.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.control : undefined;
+    const line = node("p", "fo-status", this.notice || status);
+    line.setAttribute("role", "status");
+    this.notice = "";
+    const mainRow = node("div", "pt-choices");
+    mainRow.append(...main);
+    const smallRow = node("div", "pt-choices");
+    smallRow.append(...small);
+    this.controls.replaceChildren(line, mainRow, smallRow);
+    if (focused !== undefined) {
+      const same = [...this.controls.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.dataset.control === focused && !button.disabled);
+      (same ?? mainRow.querySelector("button"))?.focus();
+    }
+  }
+
+  private readonly closeTvByHand = (): void => {
+    this.closeTv();
+    this.setPeek(false);
+  };
+
+  private again(): void {
+    this.finish();
+    this.dealNight();
+  }
+
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (this.paused || !this.onBoard || !this.night || event.repeat || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key !== "z") return;
+    }
+    const { step, state } = this.night;
+    const which: Team | null = key === "arrowleft" ? 0 : key === "arrowright" ? 1 : null;
+    if (/^[1-8]$/.test(key)) this.answer(Number(key) - 1);
+    else if (key === "x") this.miss();
+    else if (key === "n") this.next();
+    else if (key === "z") this.undo();
+    else if (key === "h" && (step === "round" || step === "lightning-run")) this.setPeek(!this.setupChoice.peek);
+    else if (which !== null && step === "round") this.pickTeam(which);
+    else if (which !== null && step === "winner" && this.night.lightning.length > 0 && (leader(state) ?? which) === which) this.lightning(which);
+    else return;
+    event.preventDefault();
+  };
+}
+
+export const faceOffModule: GameModule = {
+  id: "family-face-off",
+  title: "FAMILY FACE-OFF",
+  shortTitle: "FACE-OFF",
+  blurb: "Host your own game show from an iPad or laptop. Two teams, top answers, three strikes. Write your own questions!",
+  accent: "#ffc14d",
+  section: "host",
+  tileImage: cover,
+  iconImage: cover,
+  newUntil: "2027-01-10",
+  noLeaderboard: true,
+  howToPlay: [
+    "One person hosts. On the first screen, get the answers on your phone, or keep this screen turned toward you.",
+    "Face-off: a player from each team, first hand up answers. Turn over what they get, then tap the team that plays.",
+    "That team guesses in turn. Tap an answer to turn it over, or tap STRIKE. Clear the board and they win the bank.",
+    "Three strikes and the other team gets one guess to steal the bank. The last rounds are worth more.",
+    "Lightning round: two players from the winning team, five quick questions each, 200 points to win.",
+    "Tapped the wrong thing? UNDO. On a keyboard: 1 to 8 for answers, X for a strike, N for next, Z to undo.",
+  ],
+  drawIcon(ctx, size) {
+    ctx.fillStyle = "#14255f";
+    ctx.fillRect(size * 0.06, size * 0.14, size * 0.88, size * 0.72);
+    ["#3f8cff", "#ffc14d", "#ffc14d", "#ff5468"].forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(size * (i % 2 ? 0.53 : 0.13), size * (i < 2 ? 0.24 : 0.54), size * 0.34, size * 0.22);
+    });
+  },
+  create(host) {
+    return new FaceOff(host);
+  },
+};

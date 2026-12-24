@@ -29,7 +29,7 @@ export const EXISTING = "existing";
  * Never suggested to a newcomer. Word Finder is a helper for the crossword,
  * not a game, and Pass the Disc needs a room full of people.
  */
-const NOT_SUGGESTED: ReadonlySet<string> = new Set(["word-finder", "black-disc"]);
+const NOT_SUGGESTED: ReadonlySet<string> = new Set(["word-finder", "black-disc", "family-face-off"]);
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 

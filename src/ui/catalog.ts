@@ -30,7 +30,7 @@ export const SHELVES: readonly Shelf[] = [
 ];
 
 export interface CatalogEntry {
-  /** Absent for the learning cabinets, which live on the LEARN AND PLAY card. */
+  /** Absent for the learning and hosting cabinets, which have cards of their own. */
   readonly shelf?: ShelfId;
   /** What it is, in a line. Short enough for one line on a tile. */
   readonly line: string;
@@ -83,6 +83,9 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   // ----- Learn and Play (their own card, not a shelf) -----
   "fact-frenzy": { line: "Two-minute math facts with Digit", time: "2 min" },
   "word-workshop": { line: "Build words and fix sentences", time: "5 min" },
+
+  // ----- Games for hosts (their own card too) -----
+  "family-face-off": { line: "Host a game show, your questions", time: "30 min" },
 };
 
 /** A cabinet missing from the list above still gets a tile, on Action. */

@@ -3444,6 +3444,18 @@ img.tile-art[src*="svg"] {
   max-width: none;
 }
 
+.home-host {
+  border-color: color-mix(in srgb, #7f9bff 55%, transparent);
+  background: rgba(80, 110, 255, 0.1);
+}
+
+.screen .home-host p {
+  max-width: none;
+  margin: 0 0 10px;
+  color: var(--dim);
+  font-size: calc(10px * var(--ui-scale));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tile {
     transition: none;

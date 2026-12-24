@@ -343,8 +343,11 @@ export interface GameModule {
    * "learn" puts the cabinet in the menu's LEARN & PLAY section, under the
    * arcade machines, on a wide tile of its own: games for practising
    * something, where a child should find their game quickly.
+   *
+   * "host" puts it on the GAMES FOR HOSTS card under that: games one person
+   * runs for a room, from an iPad or a laptop.
    */
-  readonly section?: "learn";
+  readonly section?: "learn" | "host";
   /**
    * A picture for the cabinet's tile, used in place of drawIcon there: a
    * learning cabinet's character, which a child spots before they can read

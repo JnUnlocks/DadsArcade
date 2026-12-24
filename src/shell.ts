@@ -716,6 +716,17 @@ export class Shell implements GameHost {
       screen.append(card);
     }
 
+    // GAMES FOR HOSTS: the last card, for whoever is running the party.
+    const hosting = this.games.filter((game) => game.section === "host");
+    if (hosting.length > 0) {
+      const card = el("section", "home-learn home-host");
+      card.append(el("h2", "menu-section", "GAMES FOR HOSTS"), el("p", "", "You run the show, from an iPad or a laptop."));
+      const tiles = el("div", "cabinets cabinets--learn");
+      tiles.append(...hosting.map((game) => this.buildCabinet(game)));
+      card.append(tiles);
+      screen.append(card);
+    }
+
     const board = el("button", "btn btn--ghost", "HIGH SCORES");
     board.addEventListener("click", () => {
       this.audio.unlock();
@@ -999,7 +1010,7 @@ export class Shell implements GameHost {
      */
     const hint = el("span", "cabinet-hint", game.blurb);
 
-    if (game.section === "learn") {
+    if (game.section) {
       button.classList.add("cabinet--wide");
       const words = el("span", "cabinet-words");
       words.append(name, hint);

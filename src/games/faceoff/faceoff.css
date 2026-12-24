@@ -1,0 +1,144 @@
+/* FAMILY FACE-OFF. Built on the party stage (ui/party.css), so sizes are in em. */
+.pt-stage.fo-stage { --fo-blue: #3f8cff; --fo-red: #ff5468; background: radial-gradient(circle at 50% 15%, #2a3f9e, #0c1238 70%); }
+
+/* ----- Setup, the editor and the answer sheet: a page that scrolls ----- */
+.pt-scene.fo-edit { justify-content: flex-start; }
+.fo-edit > h2 { margin-top: 0.4em; }
+.pt-scene.fo-edit > .pt-choices, .pt-scene.fo-edit > .fo-list, .pt-scene.fo-edit > .fo-answers { max-width: min(100%, 44em); }
+.fo-cover { width: min(40vw, 22vh, 11em); border-radius: 1.2em; }
+.pt-btn.fo-small { min-height: 44px; font-size: 0.85em; }
+.fo-danger, .pt-btn.fo-danger { border-color: var(--fo-red); background: rgba(255, 84, 104, 0.22); color: #fff; }
+.fo-notice { color: var(--pt-hot); font-weight: 700; }
+.fo-notice:empty { display: none; }
+.fo-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8em; }
+.fo-names .fo-field { flex: 1 1 11em; }
+.fo-field { display: flex; flex-direction: column; gap: 0.3em; width: 100%; text-align: left; }
+.fo-field > span { font-size: 0.85em; color: #b9c6e6; }
+/* 16px at least: any smaller and an iPad zooms in on the box. */
+.fo-input { width: 100%; min-height: 46px; padding: 0.45em 0.7em; border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 0.6em; background: rgba(0, 0, 0, 0.35);
+  color: #fff; font: 600 max(16px, 1em)/1.3 var(--font); touch-action: auto; resize: none; -webkit-user-select: text; user-select: text; }
+.fo-input:focus { outline: none; border-color: var(--pt-hot); }
+.fo-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.fo-answers { width: 34em; display: flex; flex-direction: column; gap: 0.45em; }
+.fo-answer-row { display: flex; align-items: center; gap: 0.5em; }
+.fo-answer-row > span { width: 1.2em; font-weight: 700; color: var(--pt-hot); }
+.fo-input--points { flex: 0 0 4.2em; width: 4.2em; text-align: center; }
+.fo-list { width: 44em; display: flex; flex-direction: column; gap: 0.5em; }
+.fo-row { appearance: none; display: flex; justify-content: space-between; align-items: center; gap: 1em; min-height: 52px; padding: 0.6em 1em; border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.8em; background: rgba(255, 255, 255, 0.07); color: #fff; font: 400 1em/1.35 var(--font); text-align: left; }
+button.fo-row { cursor: pointer; }
+.fo-row span { color: #b9c6e6; font-size: 0.85em; }
+.fo-row--question { flex-direction: column; align-items: flex-start; gap: 0.2em; }
+.fo-row:focus-visible, .fo-slot:focus-visible, .fo-pick:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pt-scene > .fo-preview { max-width: min(100%, 40em); padding-left: 1.6em; text-align: left; line-height: 1.4; }
+.fo-preview li { margin-bottom: 0.6em; padding-left: 0.3em; }
+.fo-preview li .pt-btn { margin-left: 0.7em; }
+.fo-get-answers { display: flex; flex-direction: column; align-items: center; gap: 0.7em; }
+.fo-qr { width: min(80vw, 36vh, 15em); min-width: 200px; padding: 0; background: #fff; border-radius: 0.8em; overflow: hidden; }
+.fo-qr svg { display: block; width: 100%; }
+.pt-tv .fo-qr { margin: 0.6em auto; }
+.pt-scene > .fo-sheet { width: 34em; padding: 0.9em 1em; border-radius: 1em; background: rgba(255, 255, 255, 0.09); text-align: left; }
+.fo-sheet small { color: var(--pt-hot); font-weight: 700; letter-spacing: 0.1em; }
+.fo-sheet h2 { font-size: 1.15em; margin: 0.2em 0 0.5em; }
+.fo-sheet ol { padding-left: 1.7em; }
+.fo-sheet li { padding: 0.25em 0; }
+.fo-sheet li span { display: inline-block; width: calc(100% - 2.6em); vertical-align: top; }
+.fo-sheet li b { display: inline-block; width: 2.4em; text-align: right; vertical-align: top; color: var(--pt-hot); }
+
+/* ----- The show ----- */
+.pt-scene.fo-show { justify-content: space-between; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.6em); gap: 0.5em; }
+.pt-scene > .fo-board { max-width: 100%; }
+.fo-board { position: relative; flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em; }
+.fo-plain { justify-content: center; gap: 0.8em; }
+.fo-top { display: flex; justify-content: center; align-items: stretch; gap: 0.8em; width: 100%; max-width: 50em; }
+/* Clear of the pause button. */
+.fo-show .fo-round > .fo-top { max-width: min(50em, 100% - 130px); }
+.fo-team { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.3em 0.5em; border: 3px solid var(--team); border-radius: 0.8em;
+  background: color-mix(in srgb, var(--team) 22%, transparent); opacity: 0.75; }
+.fo-team--0 { --team: var(--fo-blue); }
+.fo-team--1 { --team: var(--fo-red); }
+.fo-team--up { opacity: 1; background: color-mix(in srgb, var(--team) 62%, transparent); box-shadow: 0 0 1.4em var(--team); }
+.fo-team-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 0.85em; }
+.fo-team-score { font-size: 2em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fo-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.8em; color: #c9d4f2; white-space: nowrap; }
+.fo-bank { font-size: 2.6em; line-height: 1.05; color: var(--pt-hot); }
+.fo-times { color: var(--pt-hot); font-weight: 700; }
+.pt-scene .fo-question, .fo-tv .fo-question { max-width: 26em; font-size: 1.55em; line-height: 1.2; letter-spacing: 0; color: #fff; text-wrap: balance; }
+.fo-slots { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); grid-auto-flow: column; gap: 0.5em;
+  flex: 1 1 0; min-height: calc(var(--rows) * 2.9em); max-height: calc(var(--rows) * 5em); width: 100%; max-width: 50em; perspective: 60em; }
+.fo-slot { appearance: none; display: flex; align-items: center; gap: 0.6em; min-width: 0; min-height: 2.3em; padding: 0.15em 0.7em; border: 3px solid #ffd98a; border-radius: 0.6em;
+  background: linear-gradient(#24419f, #142a75); color: #fff; font: 700 1.15em/1.15 var(--font); text-align: left; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35); }
+button.fo-slot, .fo-pick { cursor: pointer; }
+.fo-number { margin: auto; width: 1.7em; height: 1.35em; display: grid; place-items: center; border-radius: 50%; background: #0c1a52; font-size: 1.3em; }
+.fo-place { font-size: 0.75em; opacity: 0.65; }
+.fo-answer { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fo-points { padding: 0.15em 0.4em; min-width: 2.2em; text-align: center; border-radius: 0.3em; background: rgba(0, 0, 0, 0.35); }
+.fo-slot[data-look="peek"] { border-style: dashed; border-color: rgba(255, 217, 138, 0.55); }
+.fo-slot[data-look="peek"] .fo-answer { color: #b9c9f5; font-weight: 400; }
+.fo-slot[data-look="shown"] { background: linear-gradient(#ffd261, #f5a623); border-color: #fff3cf; color: #1a1024; cursor: default; opacity: 1; animation: fo-flip 0.45s ease-out; }
+.fo-slot[data-look="shown"] .fo-points { background: #14255f; color: #fff; }
+@keyframes fo-flip { from { transform: rotateX(-90deg); } 60% { transform: rotateX(14deg); } }
+.fo-strikes { display: flex; gap: 0.5em; font-size: 1.3em; line-height: 1; }
+.fo-strikes i { font-style: normal; color: rgba(255, 255, 255, 0.18); }
+.fo-strikes .fo-on { color: var(--fo-red); text-shadow: 0 0 0.5em var(--fo-red); }
+.fo-flash { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-size: min(7em, 24vw); letter-spacing: 0.1em; color: var(--fo-red);
+  -webkit-text-stroke: 0.03em #fff; text-shadow: 0 0 0.3em rgba(0, 0, 0, 0.8); pointer-events: none; animation: fo-flash 1.1s ease-out both; }
+@keyframes fo-flash { 0% { transform: scale(2); opacity: 0; } 15%, 75% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+
+.fo-logo { font-size: 2.2em; font-weight: 700; line-height: 1.1; letter-spacing: 0.04em; color: var(--pt-hot); text-shadow: 0 0.06em 0 #7a3b00, 0 0.2em 0.6em rgba(0, 0, 0, 0.6); }
+.fo-trophy { font-size: 4.5em; line-height: 1; }
+.fo-big { font-size: 1.5em; font-weight: 700; }
+.fo-dim { color: #b9c6e6; }
+.fo-versus { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7em; font-size: 1.5em; }
+.fo-versus b { padding: 0.3em 0.8em; border-radius: 0.5em; background: var(--team); }
+.fo-plain > p { max-width: 34em; line-height: 1.4; }
+.fo-clock { display: grid; place-items: center; width: 2.2em; height: 2.2em; border: 0.09em solid var(--pt-hot); border-radius: 50%; font-size: 2.6em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fo-clock--low { border-color: var(--fo-red); color: var(--fo-red); }
+.fo-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; max-width: 46em; }
+.fo-pick { appearance: none; min-height: 3.2em; min-width: 3.6em; padding: 0.4em 1em; border: 3px solid #ffd98a; border-radius: 0.6em; background: linear-gradient(#24419f, #142a75); color: #fff; font: 700 1.05em/1.2 var(--font); }
+.fo-pick:active { transform: scale(0.97); }
+.fo-pick small { display: block; font-size: 0.7em; font-weight: 400; }
+.fo-pick--taken { opacity: 0.5; border-style: dashed; }
+.fo-table { width: 100%; max-width: 52em; border-collapse: collapse; line-height: 1.25; }
+.fo-table th { font-size: 0.8em; color: #b9c6e6; }
+.fo-table th, .fo-table td { padding: 0.4em 0.5em; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+.fo-table-q { text-align: left; font-size: 0.85em; color: #dbe4ff; }
+.fo-table b { color: var(--pt-hot); }
+
+.pt-scene > .fo-controls { width: 100%; max-width: 56em; display: flex; flex-direction: column; gap: 0.5em; padding-top: 0.5em; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.fo-status { font-size: 0.95em; line-height: 1.35; }
+.fo-pick-team { border-color: var(--team); background: color-mix(in srgb, var(--team) 40%, transparent); }
+.fo-controls kbd { display: none; margin-left: 0.6em; padding: 0.05em 0.4em; border: 1px solid currentColor; border-radius: 0.3em; font: 400 0.75em var(--font); opacity: 0.7; }
+@media (any-pointer: fine) { .fo-controls kbd { display: inline-block; } }
+
+/* ----- The window on the TV: no buttons, so everything can be bigger ----- */
+.pt-stage.fo-tv { display: flex; flex-direction: column; align-items: center; gap: 1em; justify-content: center; padding: 3vh 3vw; font-size: clamp(14px, min(1.95vw, 3.5vh), 60px); text-align: center; }
+.fo-tv .fo-board { flex: 1 1 0; min-height: 0; justify-content: center; gap: 0.9em; }
+.fo-tv .fo-round { justify-content: space-evenly; }
+.fo-tv .fo-slot { min-height: 3.1em; }
+.pt-btn.fo-full { flex: none; font-size: max(14px, 0.6em); background: #14204a; }
+:fullscreen .fo-full { display: none; }
+
+/* A short screen on its side (an iPad mini, a small laptop): the buttons share a row. */
+@media (orientation: landscape) and (max-height: 780px) {
+  .fo-controls { flex-flow: row wrap; justify-content: center; align-items: center; }
+  .fo-status { width: 100%; }
+  .fo-controls .pt-btn { min-height: 44px; font-size: 0.85em; }
+  .fo-controls .pt-btn--go { min-width: 9em; }
+}
+
+/* A phone upright: one column of answers. */
+@media (max-width: 620px) and (orientation: portrait) {
+  .fo-show .fo-slots { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; gap: 0.35em; flex: none; min-height: 0; max-height: none; }
+  .fo-slot { min-height: 44px; font-size: 1em; }
+  .pt-scene .fo-question { font-size: 1.25em; }
+  .fo-team-score { font-size: 1.5em; }
+  .fo-show .fo-round > .fo-top { max-width: none; width: calc(100% - 64px); margin-right: 64px; gap: 0.4em; }
+  .fo-table { font-size: 0.85em; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .fo-slot { min-height: 40px; font-size: 1em; }
+  .pt-scene .fo-question { font-size: 1.2em; }
+}
+.fo-still .fo-slot, .fo-still .fo-flash { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fo-slot[data-look="shown"], .fo-flash { animation: none; } }

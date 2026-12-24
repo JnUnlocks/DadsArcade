@@ -28,12 +28,14 @@ export const NEVER_FEATURED: ReadonlySet<string> = new Set(["sudoku"]);
 
 /**
  * Never in the top 4 at all: the learning cabinets, which have their own card
- * at the bottom of the screen, and the Word Finder, which is a tool.
+ * at the bottom of the screen, the games for hosts, which have theirs, and
+ * the Word Finder, which is a tool.
  */
 export const NOT_IN_TOP: ReadonlySet<string> = new Set([
   "fact-frenzy",
   "word-workshop",
   "word-finder",
+  "family-face-off",
 ]);
 
 /** How far back "most played" looks. */
