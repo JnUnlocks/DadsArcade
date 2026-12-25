@@ -44,7 +44,7 @@ export interface Girder {
  * next girder down reaches all the way under that gap, so falling junk always
  * has somewhere to land. level.test.ts holds both of those true.
  */
-export const GIRDERS: readonly Girder[] = [
+const NIGHT_GIRDERS: readonly Girder[] = [
   { x1: 12, x2: 348, y1: 582, y2: 570, open: "bin" }, // 0: floor, drains left into the bin
   { x1: 12, x2: 316, y1: 486, y2: 500, open: "right" }, // 1
   { x1: 44, x2: 348, y1: 416, y2: 402, open: "left" }, // 2
@@ -54,8 +54,25 @@ export const GIRDERS: readonly Girder[] = [
   { x1: 250, x2: 348, y1: 92, y2: 92, open: "none" }, // 6: the roof, where the dog waits
 ];
 
-export const ROOF = GIRDERS.length - 1;
+export const ROOF = NIGHT_GIRDERS.length - 1;
 export const TOP_GIRDER = ROOF - 1;
+
+/** A spot on a girder. */
+export interface Spot {
+  level: number;
+  x: number;
+}
+
+/** One building site: its steel, and what's lying about on it. */
+export interface Tower {
+  name: string;
+  girders: readonly Girder[];
+  ladders: readonly Ladder[];
+  /** The second one only turns up from stage 2 on. */
+  wrenches: readonly [Spot, Spot];
+  /** Dog bones, each a little out of the way of the quickest climb. */
+  bones: readonly Spot[];
+}
 
 /** Surface height of a girder at `x`, clamped to its ends. */
 export function girderY(level: number, x: number): number {
@@ -78,7 +95,7 @@ export interface Ladder {
   bottom: number;
 }
 
-export const LADDERS: readonly Ladder[] = [
+const NIGHT_LADDERS: readonly Ladder[] = [
   { x: 262, bottom: 0 },
   { x: 80, bottom: 0 },
   { x: 150, bottom: 1 },
@@ -92,6 +109,90 @@ export const LADDERS: readonly Ladder[] = [
   // The last climb: up from the robot's girder to the roof and the dog.
   { x: 300, bottom: 5 },
 ];
+
+/**
+ * The towers, a stage each, in turn. They share the floor, the robot's end of
+ * the top girder and the roof, and differ in where the ladders are and how far
+ * each girder reaches -- which is what decides the way up.
+ */
+export const TOWERS: readonly Tower[] = [
+  {
+    name: "NIGHT SHIFT",
+    girders: NIGHT_GIRDERS,
+    ladders: NIGHT_LADDERS,
+    wrenches: [{ level: 2, x: 120 }, { level: 4, x: 262 }],
+    bones: [{ level: 1, x: 212 }, { level: 3, x: 122 }, { level: 4, x: 330 }],
+  },
+  {
+    name: "SNOW DAY",
+    girders: [
+      { x1: 12, x2: 348, y1: 582, y2: 570, open: "bin" },
+      { x1: 12, x2: 286, y1: 486, y2: 499, open: "right" },
+      { x1: 74, x2: 348, y1: 415, y2: 402, open: "left" },
+      { x1: 12, x2: 300, y1: 318, y2: 331, open: "right" },
+      { x1: 60, x2: 348, y1: 247, y2: 234, open: "left" },
+      { x1: 12, x2: 316, y1: 150, y2: 164, open: "right" },
+      { x1: 250, x2: 348, y1: 92, y2: 92, open: "none" },
+    ],
+    ladders: [
+      { x: 150, bottom: 0 },
+      { x: 244, bottom: 0 },
+      { x: 100, bottom: 1 },
+      { x: 264, bottom: 1 },
+      { x: 120, bottom: 2 },
+      { x: 284, bottom: 2 },
+      { x: 80, bottom: 3 },
+      { x: 230, bottom: 3 },
+      { x: 150, bottom: 4 },
+      { x: 292, bottom: 4 },
+      { x: 272, bottom: 5 },
+    ],
+    wrenches: [{ level: 2, x: 192 }, { level: 4, x: 192 }],
+    bones: [{ level: 1, x: 36 }, { level: 2, x: 330 }, { level: 4, x: 112 }],
+  },
+  {
+    name: "SUNRISE",
+    girders: [
+      { x1: 12, x2: 348, y1: 582, y2: 570, open: "bin" },
+      { x1: 12, x2: 308, y1: 487, y2: 499, open: "right" },
+      { x1: 52, x2: 348, y1: 415, y2: 403, open: "left" },
+      { x1: 12, x2: 290, y1: 319, y2: 331, open: "right" },
+      { x1: 70, x2: 348, y1: 247, y2: 235, open: "left" },
+      { x1: 12, x2: 316, y1: 150, y2: 164, open: "right" },
+      { x1: 250, x2: 348, y1: 92, y2: 92, open: "none" },
+    ],
+    ladders: [
+      { x: 60, bottom: 0 },
+      { x: 200, bottom: 0 },
+      { x: 120, bottom: 1 },
+      { x: 250, bottom: 1 },
+      { x: 90, bottom: 2 },
+      { x: 270, bottom: 2 },
+      { x: 150, bottom: 3 },
+      { x: 236, bottom: 3 },
+      { x: 180, bottom: 4 },
+      { x: 304, bottom: 4 },
+      { x: 266, bottom: 5 },
+    ],
+    wrenches: [{ level: 2, x: 180 }, { level: 4, x: 210 }],
+    bones: [{ level: 1, x: 290 }, { level: 3, x: 34 }, { level: 5, x: 214 }],
+  },
+];
+
+export function towerFor(stage: number): number {
+  return (Math.max(1, stage) - 1) % TOWERS.length;
+}
+
+/** The tower being climbed. Only useTower() changes these. */
+export let GIRDERS: readonly Girder[] = NIGHT_GIRDERS;
+export let LADDERS: readonly Ladder[] = NIGHT_LADDERS;
+
+/** Switch everything in this file to another tower. */
+export function useTower(index: number): void {
+  const tower = TOWERS[index] ?? TOWERS[0]!;
+  GIRDERS = tower.girders;
+  LADDERS = tower.ladders;
+}
 
 export function ladderTop(ladder: Ladder): number {
   return ladder.bottom + 1;
@@ -115,10 +216,13 @@ export const START = { level: 0, x: 312 } as const;
 export const DOG = { level: ROOF, x: 322 } as const;
 
 /** Wrenches placed on each stage. More stages, more help. */
-export function wrenchSpots(stage: number): Array<{ level: number; x: number }> {
-  const spots = [{ level: 2, x: 120 }];
-  if (stage >= 2) spots.push({ level: 4, x: 262 });
-  return spots;
+export function wrenchSpots(stage: number): Spot[] {
+  const [first, second] = TOWERS[towerFor(stage)]!.wrenches;
+  return stage >= 2 ? [{ ...first }, { ...second }] : [{ ...first }];
+}
+
+export function boneSpots(stage: number): Spot[] {
+  return TOWERS[towerFor(stage)]!.bones.map((spot) => ({ ...spot }));
 }
 
 // ----- Difficulty -----
@@ -289,8 +393,8 @@ export function junkCentre(j: Junk): { x: number; y: number } {
 
 export const PLAYER_W = 10;
 export const PLAYER_H = 22;
-export const WALK_SPEED = 62;
-export const CLIMB_SPEED = 48;
+export const WALK_SPEED = 72;
+export const CLIMB_SPEED = 60;
 /**
  * The jump. Tuned so a jump from standing still clears the slowest junk (a
  * cable spool on stage 1) with time to spare, not only a running jump at a
@@ -517,4 +621,7 @@ export const POINTS = {
   jumpOver: 100,
   smash: 300,
   rescue: 1000,
+  bone: 200,
+  /** On top, for finding every bone on a stage. */
+  allBones: 500,
 } as const;

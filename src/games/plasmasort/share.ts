@@ -4,6 +4,7 @@
  *   Dad's Arcade · Plasma Sort · Oct 1
  *   🟥🟧🟨🟩🟦🟪⬛⬛⬛
  *   ⭐⭐ 17 pours, par 14 · 2:41
+ *   🏆 966 points
  *   🔥 5-day streak
  *   https://…/?play=plasma-sort
  *
@@ -20,6 +21,7 @@
 
 import { shortDate } from "../../core/rng.ts";
 import type { DailyResult } from "./progress.ts";
+import { weekTotal } from "./progress.ts";
 import { starsFor } from "./puzzle.ts";
 
 // Letter Lock dates its results the same way, so the helper lives in core now.
@@ -45,10 +47,32 @@ export function dailyShareText(
     `Dad's Arcade · Plasma Sort · ${shortDate(dateKey)}`,
     SORTED + tail,
     `${stars} ${result.pours} pours, par ${result.par} · ${clock(result.seconds)}`,
+    `🏆 ${result.score.toLocaleString("en-US")} points`,
   ];
   if (streak > 1) lines.push(`🔥 ${streak}-day streak`);
   lines.push(link);
   return lines.join("\n");
+}
+
+/**
+ * The week's three racks, one line each:
+ *
+ *   Dad's Arcade · Plasma Sort Weekly Triple · Dec 21
+ *   1️⃣ ⭐⭐⭐ 0:48
+ *   2️⃣ ⭐⭐ 1:20
+ *   3️⃣ ⭐⭐⭐ 1:52
+ *   🏆 3,412 points
+ */
+export function weeklyShareText(results: readonly DailyResult[], week: string, link: string): string {
+  const places = ["1️⃣", "2️⃣", "3️⃣"];
+  return [
+    `Dad's Arcade · Plasma Sort Weekly Triple · ${shortDate(week)}`,
+    ...results.map(
+      (r, i) => `${places[i] ?? "▪️"} ${"⭐".repeat(starsFor(r.pours, r.par))} ${clock(r.seconds)}`,
+    ),
+    `🏆 ${weekTotal(results).toLocaleString("en-US")} points`,
+    link,
+  ].join("\n");
 }
 
 function clock(seconds: number): string {

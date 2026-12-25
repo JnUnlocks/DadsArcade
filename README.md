@@ -19,12 +19,12 @@ leaderboard, a real pause button, and it plays with no signal.
 | --- | --- | --- |
 | **Starfighter** | Galaga | Bezier entry flights, dive attacks, only two shots on screen at once, and a cruiser that steals your fighter — shoot it down and you fly two abreast |
 | **Nathan's Mallard Challenge** | Duck Hunt | The dog's whole routine: walks the field, sniffs, flushes the birds, and rears up laughing when you miss |
-| **Miss Riley's Reef** | Ms. Pac-Man | Tile-snapped movement with buffered turns, scatter/chase waves, and four pursuers that each hunt differently |
+| **Miss Riley's Reef** | Ms. Pac-Man | Tile-snapped movement with buffered turns, scatter/chase waves, and four pursuers that each hunt differently, through four reefs that take turns |
 | **Highway Hop** | Frogger | Stepped movement you commit to, a river half where the rule inverts — empty water kills and the logs that save you also carry you off the edge — and five burrows to fill rather than one crossing |
 | **Brickfall** | Falling-block puzzles | A shuffled bag so you never wait twenty pieces for a straight one, a lock delay so a piece that lands beside a gap can still be slid into it, and twenty-five levels that are each measurably faster than the last. Its second game, BRICK BLAST, has nothing falling at all: three pieces wait under an eight-by-eight board, you tap to turn them and drag them on, a hint shows a spot if you wait, and full rows and columns shatter. From v0.54.0 some pieces carry a power brick (a bomb clears the squares around it, a bolt its row and column, a star doubles the points) and the levels go to 30, with a power brick gifted every fifth. It keeps its own board |
-| **JB's Tower Trouble** | Donkey Kong | Junk that rolls downhill, drops off the open end of each girder and sometimes takes a ladder down instead; jumps you commit to at take-off; and a wrench that smashes junk but stops you climbing while you hold it |
+| **JB's Tower Trouble** | Donkey Kong | Junk that rolls downhill, drops off the open end of each girder and sometimes takes a ladder down instead; jumps you commit to at take-off; and a wrench that smashes junk but stops you climbing while you hold it. Three towers take turns |
 | **Riley's Slime Shop** | Slime-mixing toys, by way of a diner order queue | Bottles that mix like paint rather than like pixels, so blue and yellow make green — plus a painted stall, slime that stretches toward your finger and snaps back, MAGIC finishes, and prizes you have to physically squish out of the slime |
-| **Plasma Sort** | Colour-sort (water-sort) puzzles | One puzzle a day, the same for everyone, with a par found by search — so the day's board ranks who saw the solution, not who got a kind shuffle |
+| **Plasma Sort** | Colour-sort (water-sort) puzzles | One puzzle a day, the same for everyone, with a par found by search — so the day's board ranks who saw the solution, not who got a kind shuffle. Plus a weekly three-rack challenge and a hundred levels |
 | **Letter Lock** | Five-letter word-guessing games | Six tries, three answers per letter — right spot, wrong spot, not in the word — and one word a day that's the same for everyone, so a grid of coloured squares in the family chat means something |
 | **Pass the Disc** (was Black Disc) | Electronic pass-the-disc party games | A category pick, a disc that never shows you the clock — just a bar and a tick that speeds up and gets louder as it closes in — rule breaks that end a round on the spot, two named teams playing to 5, 7 or 10 with no leaderboard entry at all |
 | **JB's Hyper Snake** | The snake on a late-90s phone | Two games on one cabinet. CLASSIC is the original on its green screen: one life, solid walls, a snake that moves a square at a time. HYPER opens the edges so you leave by one side and return by the other, and adds stages, crates, lasers that warn before they fire, and a BOOST that doubles what you eat. Both keep the two things that made it fair — turns are buffered two deep, and you can follow your tail into the square it's leaving |
@@ -438,6 +438,18 @@ and the first game built around one.
 FREE PLAY deals a random six-colour puzzle onto the all-time board, WARM-UP is
 four colours and unranked, and a solved daily on consecutive days keeps a
 streak in `hyperdrive.plasmasort.streak`.
+
+The speed bonus is `400 × 100 / (100 + seconds)`: it never goes flat, so two
+solves at the same number of pours only tie if they took the same time to
+within a second or so.
+
+[`levels.ts`](src/games/plasmasort/levels.ts) deals the other two games from
+fixed seeds. The **weekly triple** is three racks (6, 7 and 8 colors) added into
+one score on the board `weekly-<Monday>`; first solves count, and the racks are
+kept in `hyperdrive.plasmasort.week`. The hundred **levels** aren't ranked:
+stars and best times are in `hyperdrive.plasmasort.levels`. Racks of seven and
+eight colors get their par from `solveBig()`, an A* search; the daily deal keeps
+the plain search, because which deals it rejects decides what a date is dealt.
 
 ### Sharing a result
 

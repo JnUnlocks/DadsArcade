@@ -34,6 +34,18 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.72.0",
+    date: "2026-12-24",
+    title: "More Plasma Sort, and two games made new",
+    notes: [
+      "PLASMA SORT has 100 LEVELS, from three colors up to eight, with stars to collect. On the ? levels, colors stay hidden until you uncover them.",
+      "PLASMA SORT also has a WEEKLY TRIPLE: three racks added into one score, the same for everyone, new every Monday. Find it under TRIPLE on the high scores.",
+      "Quicker Plasma Sort solves now score more, up to 400 bonus points that drop every second, so ties are rare. There's a clock while you play.",
+      "MISS RILEY'S REEF has four reefs, new treasures, extra lives and a gentler start. Riley turns around the moment you swipe, and jellyfish only bump her when they really touch.",
+      "JB'S TOWER TROUBLE has three towers: Night Shift, Snow Day and Sunrise. JB walks and climbs faster, and there are dog bones to find on the way up.",
+    ],
+  },
+  {
     version: "0.71.0",
     date: "2026-12-24",
     title: "State Facts in Pass the Disc",

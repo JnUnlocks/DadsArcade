@@ -51,17 +51,122 @@ export const PALETTE = {
   lamp: "#ffd27a",
 } as const;
 
-// ----- The static scene -----
-
-let sceneCache: HTMLCanvasElement | null = null;
-
-/** Sky, skyline, tower wall, signs, ladders and girders, painted once. */
-export function drawScene(ctx: CanvasRenderingContext2D): void {
-  if (!sceneCache) sceneCache = paintScene();
-  ctx.drawImage(sceneCache, 0, 0, WORLD_W, WORLD_H);
+/** What changes from tower to tower, in the order of TOWERS. */
+interface Theme {
+  sky: readonly [string, string, string];
+  mountain: string;
+  caps: string;
+  wall: string;
+  girder: string;
+  girderLight: string;
+  girderDark: string;
+  snow: boolean;
+  sun: boolean;
+  /** Signs on the back wall, clear of that tower's ladders. */
+  signs: ReadonlyArray<{ x: number; y: number; w: number; lines: string[] }>;
 }
 
-function paintScene(): HTMLCanvasElement {
+const THEMES: readonly Theme[] = [
+  {
+    sky: [PALETTE.skyTop, PALETTE.skyMid, PALETTE.skyGlow],
+    mountain: PALETTE.mountain,
+    caps: "rgba(210,225,255,0.35)",
+    wall: PALETTE.wall,
+    girder: PALETTE.girder,
+    girderLight: PALETTE.girderLight,
+    girderDark: PALETTE.girderDark,
+    snow: false,
+    sun: false,
+    signs: [
+      { x: 196, y: 432, w: 62, lines: ["WORK HARDER", "PLAY HIGHER"] },
+      { x: 36, y: 262, w: 72, lines: ["LADDERS LEAD", "TO BETTER", "PLACES"] },
+      { x: 120, y: 516, w: 100, lines: ["SMALL FIXES", "BIG ADVENTURES"] },
+    ],
+  },
+  {
+    sky: ["#0a1c3a", "#234a78", "#8fb6d8"],
+    mountain: "#2a466b",
+    caps: "rgba(240,248,255,0.9)",
+    wall: "#14294a",
+    girder: "#2f6fb0",
+    girderLight: "#7fc0f2",
+    girderDark: "#163c66",
+    snow: true,
+    sun: false,
+    signs: [
+      { x: 148, y: 432, w: 72, lines: ["HOT COCOA", "AT 3 O'CLOCK"] },
+      { x: 112, y: 262, w: 80, lines: ["WATCH FOR", "FLYING", "SNOWBALLS"] },
+      { x: 28, y: 516, w: 96, lines: ["BUNDLE UP", "BUTTERCUP"] },
+    ],
+  },
+  {
+    sky: ["#3a2a6b", "#e0668a", "#ffc46b"],
+    mountain: "#6b3a6e",
+    caps: "rgba(255,225,190,0.6)",
+    wall: "#2c1f49",
+    girder: "#1f8a7a",
+    girderLight: "#5fe0c4",
+    girderDark: "#0d4a44",
+    snow: false,
+    sun: true,
+    signs: [
+      { x: 146, y: 432, w: 84, lines: ["EARLY BIRD", "GETS THE WRENCH"] },
+      { x: 28, y: 262, w: 84, lines: ["RISE AND SHINE", "IT'S CLIMB TIME"] },
+      { x: 82, y: 516, w: 96, lines: ["GOOD MORNING", "GOOD BOY"] },
+    ],
+  },
+];
+
+// ----- The static scene -----
+
+let sceneCache: { tower: number; canvas: HTMLCanvasElement } | null = null;
+/** The theme being painted; set by paintScene() for the helpers below it. */
+let theme: Theme = THEMES[0]!;
+
+/** Sky, skyline, tower wall, signs, ladders and girders, painted once. */
+export function drawScene(ctx: CanvasRenderingContext2D, tower: number): void {
+  if (sceneCache?.tower !== tower) sceneCache = { tower, canvas: paintScene(tower) };
+  ctx.drawImage(sceneCache.canvas, 0, 0, WORLD_W, WORLD_H);
+}
+
+/** Snow, on the snowy tower. A few dozen flakes, placed by the clock alone. */
+export function drawWeather(ctx: CanvasRenderingContext2D, tower: number, time: number): void {
+  if (!THEMES[tower]?.snow) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  for (let i = 0; i < 44; i += 1) {
+    const fall = 16 + (i % 5) * 7;
+    const x = (i * 83 + Math.sin(time * 0.8 + i) * 9 + WORLD_W) % WORLD_W;
+    const y = (i * 131 + time * fall) % WORLD_H;
+    const size = 1 + (i % 3) * 0.5;
+    ctx.fillRect(x, y, size, size);
+  }
+  ctx.restore();
+}
+
+/** A dog bone waiting on a girder. */
+export function drawBone(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.35);
+  // The dark outline first, so it shows against every wall.
+  for (const [grow, color] of [[1.3, "rgba(8,10,24,0.85)"], [0, "#fff3d6"]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.rect(-5 - grow, -1.6 - grow, 10 + grow * 2, 3.2 + grow * 2);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        ctx.moveTo(side * 5.4 + 2.5 + grow, end * 2);
+        ctx.arc(side * 5.4, end * 2, 2.5 + grow, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function paintScene(tower: number): HTMLCanvasElement {
+  theme = THEMES[tower] ?? THEMES[0]!;
   const canvas = document.createElement("canvas");
   const resolution = 2;
   canvas.width = WORLD_W * resolution;
@@ -83,11 +188,20 @@ function paintScene(): HTMLCanvasElement {
 
 function paintSky(c: CanvasRenderingContext2D): void {
   const sky = c.createLinearGradient(0, 0, 0, WORLD_H);
-  sky.addColorStop(0, PALETTE.skyTop);
-  sky.addColorStop(0.55, PALETTE.skyMid);
-  sky.addColorStop(1, PALETTE.skyGlow);
+  sky.addColorStop(0, theme.sky[0]);
+  sky.addColorStop(0.55, theme.sky[1]);
+  sky.addColorStop(1, theme.sky[2]);
   c.fillStyle = sky;
   c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+  if (theme.sun) {
+    const glow = c.createRadialGradient(214, 420, 10, 214, 420, 170);
+    glow.addColorStop(0, "rgba(255,240,190,0.95)");
+    glow.addColorStop(0.2, "rgba(255,214,120,0.75)");
+    glow.addColorStop(1, "rgba(255,196,107,0)");
+    c.fillStyle = glow;
+    c.fillRect(0, 240, WORLD_W, 360);
+  }
 
   // A few stars, fixed by a seed so they don't reshuffle between builds.
   const rng = new Rng(7);
@@ -97,7 +211,7 @@ function paintSky(c: CanvasRenderingContext2D): void {
   }
 
   // Mountains behind the city.
-  c.fillStyle = PALETTE.mountain;
+  c.fillStyle = theme.mountain;
   c.beginPath();
   c.moveTo(0, 470);
   const peaks = [[40, 400], [90, 440], [150, 380], [210, 430], [270, 390], [330, 445], [360, 420]];
@@ -108,7 +222,7 @@ function paintSky(c: CanvasRenderingContext2D): void {
   c.fill();
 
   // Snow caps.
-  c.fillStyle = "rgba(210,225,255,0.35)";
+  c.fillStyle = theme.caps;
   for (const [x, y] of [[150, 380], [270, 390], [40, 400]]) {
     c.beginPath();
     c.moveTo(x! - 9, y! + 10);
@@ -154,8 +268,9 @@ function paintSky(c: CanvasRenderingContext2D): void {
 
 function paintTowerWall(c: CanvasRenderingContext2D): void {
   // The tower's dark back wall, framed between its outer columns.
-  c.fillStyle = PALETTE.wall;
-  c.globalAlpha = 0.86;
+  c.fillStyle = theme.wall;
+  // Thinner at sunrise, or there'd be no sunrise to see.
+  c.globalAlpha = theme.sun ? 0.58 : 0.86;
   c.fillRect(6, 70, WORLD_W - 12, 530);
   c.globalAlpha = 1;
 
@@ -169,9 +284,9 @@ function paintTowerWall(c: CanvasRenderingContext2D): void {
 
   // Outer columns, the tower's frame.
   for (const col of [2, WORLD_W - 10]) {
-    c.fillStyle = PALETTE.girderDark;
+    c.fillStyle = theme.girderDark;
     c.fillRect(col, 60, 8, 540);
-    c.fillStyle = PALETTE.girder;
+    c.fillStyle = theme.girder;
     c.fillRect(col + 1, 60, 3, 540);
   }
 }
@@ -193,9 +308,7 @@ function sign(c: CanvasRenderingContext2D, x: number, y: number, w: number, line
 
 function paintSigns(c: CanvasRenderingContext2D): void {
   // Placed in the open space between girders, clear of every ladder.
-  sign(c, 196, 432, 62, ["WORK HARDER", "PLAY HIGHER"]);
-  sign(c, 36, 262, 72, ["LADDERS LEAD", "TO BETTER", "PLACES"]);
-  sign(c, 120, 516, 100, ["SMALL FIXES", "BIG ADVENTURES"]);
+  for (const s of theme.signs) sign(c, s.x, s.y, s.w, s.lines);
 
   // The arcade's own neon, in place of the mockup's old name.
   c.save();
@@ -310,17 +423,17 @@ function paintGirder(c: CanvasRenderingContext2D, level: number): void {
   c.lineTo(g.x2, g.y2 + depth);
   c.lineTo(g.x1, g.y1 + depth);
   c.closePath();
-  c.fillStyle = PALETTE.girder;
+  c.fillStyle = theme.girder;
   c.fill();
 
-  c.strokeStyle = PALETTE.girderLight;
+  c.strokeStyle = theme.girderLight;
   c.lineWidth = 1.5;
   c.beginPath();
   c.moveTo(g.x1, g.y1 + 0.75);
   c.lineTo(g.x2, g.y2 + 0.75);
   c.stroke();
 
-  c.strokeStyle = PALETTE.girderDark;
+  c.strokeStyle = theme.girderDark;
   c.lineWidth = 1;
   c.beginPath();
   c.moveTo(g.x1, g.y1 + depth - 0.5);
@@ -328,7 +441,7 @@ function paintGirder(c: CanvasRenderingContext2D, level: number): void {
   c.stroke();
 
   // Cross-bracing along the web, like the mockup's riveted steel.
-  c.strokeStyle = "rgba(110,31,22,0.9)";
+  c.strokeStyle = theme.girderDark;
   c.lineWidth = 1;
   const panel = 16;
   for (let x = g.x1; x + panel <= g.x2; x += panel) {
@@ -348,6 +461,27 @@ function paintGirder(c: CanvasRenderingContext2D, level: number): void {
     const y = girderY(level, x);
     c.fillRect(x - 0.5, y + 2, 1.5, 1.5);
     c.fillRect(x - 0.5, y + depth - 3, 1.5, 1.5);
+  }
+
+  if (!theme.snow) return;
+  // A line of snow along the top, and icicles underneath.
+  c.strokeStyle = "#f2f8ff";
+  c.lineWidth = 2.4;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(g.x1 + 1, g.y1);
+  c.lineTo(g.x2 - 1, g.y2);
+  c.stroke();
+  c.lineCap = "butt";
+  c.fillStyle = "rgba(210,235,255,0.85)";
+  for (let x = g.x1 + 10; x < g.x2 - 4; x += 23) {
+    const y = girderY(level, x) + depth;
+    c.beginPath();
+    c.moveTo(x - 1.8, y);
+    c.lineTo(x + 1.8, y);
+    c.lineTo(x, y + 4 + (x % 4));
+    c.closePath();
+    c.fill();
   }
 }
 

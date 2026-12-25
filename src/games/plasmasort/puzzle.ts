@@ -173,6 +173,79 @@ export function solve(board: Board): number | null {
   return null;
 }
 
+/** The big-rack search gives up past this many positions opened. */
+const BIG_SEARCH_LIMIT = 60_000;
+
+/**
+ * The same answer as solve(), found far sooner on seven and eight colors.
+ *
+ * Every pour can join at most one pair of runs, so the runs still to be joined
+ * are a floor on the pours still to come. Positions are opened in order of
+ * pours so far plus that floor (A*), which skips nearly all of what the
+ * breadth-first search wades through.
+ *
+ * The daily deal keeps using solve(): which deals it gives up on is part of
+ * which board a date gets, and yesterday's boards shouldn't change.
+ */
+export function solveBig(board: Board): number | null {
+  const floor = (b: Board): number => {
+    let runs = 0;
+    const colours = new Set<number>();
+    for (const tube of b) {
+      for (let i = 0; i < tube.length; i += 1) {
+        colours.add(tube[i]!);
+        if (i === 0 || tube[i] !== tube[i - 1]) runs += 1;
+      }
+    }
+    return runs - colours.size;
+  };
+
+  const best = new Map<string, number>([[boardKey(board), 0]]);
+  const queue: Array<Array<{ board: Board; pours: number }>> = [];
+  const push = (b: Board, pours: number) => {
+    const at = pours + floor(b);
+    (queue[at] ??= []).push({ board: b, pours });
+  };
+  push(board, 0);
+  let opened = 0;
+
+  for (let at = 0; at < queue.length; at += 1) {
+    const bucket = queue[at];
+    if (!bucket) continue;
+    // The floor never drops by more than a pour, so nothing is ever added to
+    // a bucket already passed.
+    while (bucket.length > 0) {
+      const { board: current, pours } = bucket.pop()!;
+      if ((best.get(boardKey(current)) ?? 0) < pours) continue;
+      if (isSolved(current)) return pours;
+      opened += 1;
+      if (opened > BIG_SEARCH_LIMIT) return null;
+
+      for (let from = 0; from < current.length; from += 1) {
+        const src = current[from]!;
+        if (src.length === 0 || isComplete(src)) continue;
+        const wholeTube = topRun(src) === src.length;
+        let triedEmpty = false;
+        for (let to = 0; to < current.length; to += 1) {
+          if (pourCount(current, from, to) === 0) continue;
+          if (current[to]!.length === 0) {
+            if (triedEmpty || wholeTube) continue;
+            triedEmpty = true;
+          }
+          const child = cloneBoard(current);
+          pour(child, from, to);
+          const key = boardKey(child);
+          const known = best.get(key);
+          if (known !== undefined && known <= pours + 1) continue;
+          best.set(key, pours + 1);
+          push(child, pours + 1);
+        }
+      }
+    }
+  }
+  return null;
+}
+
 // ----- Generator -----
 
 /**
@@ -229,7 +302,7 @@ export function generatePuzzle(seed: number, colours: number): Puzzle {
     const board = deal(rng, colours);
     const picky = attempt < PICKY_DEALS;
     if (picky && givesTooMuchAway(board)) continue;
-    const par = solve(board);
+    const par = colours > 6 ? solveBig(board) : solve(board);
     if (par === null || par === 0) continue;
     if (picky && par < minPar) continue;
     return { board, par };
@@ -244,26 +317,36 @@ export const POINTS_PER_EXTRA_POUR = 50;
 /** However many pours it took, a solved puzzle is always worth something. */
 export const MIN_SOLVE_POINTS = 100;
 
-/** The speed bonus only ever adds: full inside FAST, gone by SLOW. */
-export const SPEED_POINTS = 200;
-const FAST_SECONDS = 45;
-const SLOW_SECONDS = 300;
+/**
+ * The speed bonus: SPEED_POINTS at the very start, half of it gone by
+ * SPEED_HALF_SECONDS, and always still falling.
+ *
+ * It used to be a flat 200 for anything under 45 seconds, and past five
+ * minutes it was nothing, so the two quickest solves of a day could tie to the
+ * point. This curve never goes flat. It is also never lower than the old one,
+ * so a new solve always holds its own against a score already on the boards.
+ */
+export const SPEED_POINTS = 400;
+export const SPEED_HALF_SECONDS = 100;
 
 export function speedBonus(seconds: number): number {
-  const t = (SLOW_SECONDS - seconds) / (SLOW_SECONDS - FAST_SECONDS);
-  return Math.round(SPEED_POINTS * Math.max(0, Math.min(1, t)));
+  return Math.round((SPEED_POINTS * SPEED_HALF_SECONDS) / (SPEED_HALF_SECONDS + Math.max(0, seconds)));
+}
+
+/** The part of a score that is about pours alone. */
+export function pourPoints(pours: number, par: number): number {
+  const over = Math.max(0, pours - par);
+  return Math.max(MIN_SOLVE_POINTS, SOLVE_POINTS - over * POINTS_PER_EXTRA_POUR);
 }
 
 /**
  * Points for a solve.
  *
- * Pours dominate on purpose: one wasted pour costs more than a minute of
- * thinking, so the board rewards planning rather than fast fingers.
+ * Pours still matter most: a wasted pour costs about what forty seconds of
+ * thinking does, so the board rewards planning first and fast fingers second.
  */
 export function scoreSolve(pours: number, par: number, seconds: number): number {
-  const over = Math.max(0, pours - par);
-  const base = Math.max(MIN_SOLVE_POINTS, SOLVE_POINTS - over * POINTS_PER_EXTRA_POUR);
-  return base + speedBonus(seconds);
+  return pourPoints(pours, par) + speedBonus(seconds);
 }
 
 /** Three stars for par, two for coming close, one for getting it sorted. */

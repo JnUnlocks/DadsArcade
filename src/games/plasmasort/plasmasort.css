@@ -56,6 +56,21 @@
   background: color-mix(in srgb, #35d6ff 10%, rgba(8, 14, 30, 0.92));
 }
 
+.plasma-mode--week {
+  border-color: #d96bff;
+  background: color-mix(in srgb, #d96bff 13%, rgba(8, 14, 30, 0.92));
+}
+
+.plasma-mode--level {
+  border-color: rgba(61, 220, 132, 0.65);
+  background: color-mix(in srgb, #3ddc84 10%, rgba(8, 14, 30, 0.92));
+}
+
+.plasma-daily-row > .plasma-mode--free,
+.plasma-daily-row > .plasma-mode--warmup {
+  flex-basis: 0;
+}
+
 .plasma-mode-name {
   font-size: calc(13px * var(--ui-scale));
   font-weight: 700;
@@ -87,6 +102,12 @@
 .plasma-act:active {
   transform: scale(0.97);
   background: rgba(70, 224, 255, 0.18);
+}
+
+/* The one to press next: NEXT RACK, NEXT. */
+.plasma-act--go {
+  border-color: #3ddc84;
+  background: color-mix(in srgb, #3ddc84 24%, rgba(8, 14, 30, 0.92));
 }
 
 /* Disabled stays legible: with nothing to undo the buttons are still the
@@ -168,6 +189,72 @@
 .plasma-help-done {
   flex: none;
   width: 100%;
+}
+
+/* ----- Levels ----- */
+
+.plasma-levels-card {
+  max-height: 100%;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.plasma-levels-card .plasma-mode-hint {
+  text-align: center;
+}
+
+.plasma-level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.plasma-level {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: calc(52px * var(--ui-scale));
+  padding: 0;
+  border-radius: 12px;
+  border: 1.5px solid rgba(142, 163, 200, 0.34);
+  background: rgba(20, 28, 52, 0.9);
+  color: var(--ink);
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+.plasma-level.is-solved {
+  border-color: rgba(61, 220, 132, 0.6);
+}
+
+.plasma-level.is-next {
+  border-color: var(--accent-warm);
+  background: color-mix(in srgb, var(--accent-warm) 20%, rgba(8, 14, 30, 0.92));
+}
+
+.plasma-level:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.plasma-level-number {
+  font-size: calc(15px * var(--ui-scale));
+  font-weight: 700;
+}
+
+.plasma-level-stars {
+  min-height: 1.1em;
+  font-size: calc(10px * var(--ui-scale));
+  line-height: 1.1;
+  color: var(--accent-warm);
 }
 
 /* ----- Share ----- */

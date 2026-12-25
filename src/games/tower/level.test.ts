@@ -11,7 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 
 import { Rng } from "../../core/rng.ts";
 import {
@@ -40,6 +40,8 @@ import {
   stepJunk,
   stepPlayer,
   touchesRobot,
+  TOWERS,
+  useTower,
   WALK_SPEED,
   WORLD_W,
   type Intent,
@@ -49,7 +51,28 @@ import {
 
 const IDLE: Intent = { x: 0, y: 0, jump: false };
 
-describe("the tower", () => {
+TOWERS.forEach((tower, index) => describe(`the tower ${tower.name}`, () => {
+  before(() => useTower(index));
+  after(() => useTower(0));
+
+  it("puts every bone and wrench on a girder, clear of the robot", () => {
+    assert.equal(tower.bones.length, 3);
+    for (const spot of [...tower.bones, ...tower.wrenches]) {
+      const g = GIRDERS[spot.level]!;
+      assert.ok(spot.x - 6 >= g.x1 && spot.x + 6 <= g.x2, `${spot.level}/${spot.x} is off the girder`);
+      if (spot.level === ROBOT.level) assert.ok(spot.x - 12 > ROBOT.x2);
+    }
+  });
+
+  it("leaves headroom to stand on every girder", () => {
+    for (let i = 0; i < ROBOT.level; i += 1) {
+      const over = GIRDERS[i + 1]!;
+      for (let x = over.x1; x <= over.x2; x += 4) {
+        assert.ok(girderY(i, x) - girderY(i + 1, x) > 60, `girders ${i} and ${i + 1} pinch at ${x}`);
+      }
+    }
+  });
+
   it("slopes every girder down toward its open end", () => {
     for (let i = 0; i < GIRDERS.length; i += 1) {
       const g = GIRDERS[i]!;
@@ -117,9 +140,12 @@ describe("the tower", () => {
       }
     }
   });
-});
+}));
 
-describe("junk", () => {
+TOWERS.forEach((tower, index) => describe(`junk on ${tower.name}`, () => {
+  before(() => useTower(index));
+  after(() => useTower(0));
+
   const kinds: JunkKind[] = ["tire", "spool", "paint", "toolbox"];
 
   it("always makes it down the tower and into the bin", () => {
@@ -178,7 +204,7 @@ describe("junk", () => {
     assert.ok(difficulty(100).junkSpeed <= 96);
     assert.ok(difficulty(100).ladderChance <= 0.42);
   });
-});
+}));
 
 describe("jumping", () => {
   it("jumps high enough to clear any junk", () => {

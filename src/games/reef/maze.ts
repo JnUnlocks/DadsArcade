@@ -14,10 +14,12 @@
  *   ' ' open water with nothing in it (den interior, tunnel mouths)
  */
 
+import type { Dir } from "./types.ts";
+
 export const COLS = 19;
 export const ROWS = 21;
 
-const LAYOUT: readonly string[] = [
+const CORAL_GARDEN: readonly string[] = [
   "###################",
   "#........#........#",
   "#o##.###.#.###.##o#",
@@ -41,6 +43,90 @@ const LAYOUT: readonly string[] = [
   "#.##.###.#.###.##.#",
   "#.................#",
   "###################",
+];
+
+const KELP_FOREST: readonly string[] = [
+  "###################",
+  "#.................#",
+  "#o##.#.#####.#.##o#",
+  "#.#..#...#...#..#.#",
+  "#.#.####.#.####.#.#",
+  "#.................#",
+  "##.#.###.#.###.#.##",
+  "##.#...........#.##",
+  "##.#.#.##-##.#.#.##",
+  ".......#   #.......",
+  "##.#.#.#####.#.#.##",
+  "##.#..... .....#.##",
+  "##.#.###.#.###.#.##",
+  "#........#........#",
+  "#.##.###.#.###.##.#",
+  "#o.#...........#.o#",
+  "##.#.#.#####.#.#.##",
+  "#....#...#...#....#",
+  "#.######.#.######.#",
+  "#.................#",
+  "###################",
+];
+
+const PEARL_CAVE: readonly string[] = [
+  "###################",
+  "#...#.........#...#",
+  "#o#.#.##.#.##.#.#o#",
+  "#.#...#..#..#...#.#",
+  "#.###.#.###.#.###.#",
+  "#.................#",
+  "#.##.###.#.###.##.#",
+  "#.#.............#.#",
+  "#.#.##.##-##.##.#.#",
+  ".......#   #.......",
+  "#.#.##.#####.##.#.#",
+  "#.#...... ......#.#",
+  "#.##.###.#.###.##.#",
+  "#.....#..#..#.....#",
+  "###.#.#.###.#.#.###",
+  "#o..#.........#..o#",
+  "#.###.##.#.##.###.#",
+  "#.....#..#..#.....#",
+  "#.###.#.###.#.###.#",
+  "#.................#",
+  "###################",
+];
+
+const SUNKEN_SHIP: readonly string[] = [
+  "###################",
+  "#.................#",
+  "#.##.###.#.###.##.#",
+  "#o#..#...#...#..#o#",
+  "#.#.##.#.#.#.##.#.#",
+  "#......#...#......#",
+  "##.#.#.#####.#.#.##",
+  "#..#.#.......#.#..#",
+  "#.##.#.##-##.#.##.#",
+  ".......#   #.......",
+  "#.##.#.#####.#.##.#",
+  "#..#.#... ...#.#..#",
+  "##.#.#.#####.#.#.##",
+  "#.................#",
+  "#.#.##.#.#.#.##.#.#",
+  "#.#....#.#.#....#.#",
+  "#o##.###.#.###.##o#",
+  "#.................#",
+  "#.##.#.#####.#.##.#",
+  "#....#.......#....#",
+  "###################",
+];
+
+/**
+ * The reefs, in the order they're played. All four share the den in the
+ * middle, the tunnel row and Riley's starting tile, so everything below that
+ * names a tile holds for every one of them.
+ */
+export const MAZES: ReadonlyArray<{ name: string; layout: readonly string[] }> = [
+  { name: "CORAL GARDEN", layout: CORAL_GARDEN },
+  { name: "KELP FOREST", layout: KELP_FOREST },
+  { name: "PEARL CAVE", layout: PEARL_CAVE },
+  { name: "SUNKEN SHIP", layout: SUNKEN_SHIP },
 ];
 
 export type Tile = "wall" | "gate" | "open";
@@ -67,19 +153,25 @@ export const SCATTER_CORNERS = [
 ] as const;
 
 export class Maze {
+  readonly index: number;
   /** Static geometry -- never mutated once built. */
   private readonly tiles: Tile[][];
   /** What's left to collect. Mutated as Riley eats. */
   private readonly items: Array<Array<"bubble" | "pearl" | null>>;
 
   private _remaining = 0;
+  /** From each tile, the way toward the den. Worked out the first time it's asked. */
+  private home: Map<string, Dir> | null = null;
 
-  constructor() {
+  /** `index` is a place in MAZES. */
+  constructor(index = 0) {
+    this.index = index;
+    const layout = MAZES[index]?.layout ?? CORAL_GARDEN;
     this.tiles = [];
     this.items = [];
 
     for (let row = 0; row < ROWS; row += 1) {
-      const line = LAYOUT[row] ?? "";
+      const line = layout[row] ?? "";
       const tileRow: Tile[] = [];
       const itemRow: Array<"bubble" | "pearl" | null> = [];
       for (let col = 0; col < COLS; col += 1) {
@@ -136,6 +228,34 @@ export class Maze {
     return tile === "open" || tile === "gate";
   }
 
+  /** Which way to swim from a tile to get to the den soonest. */
+  wayHome(col: number, row: number): Dir | null {
+    if (!this.home) {
+      this.home = new Map();
+      const seen = new Set([`${DEN_TILE.col},${DEN_TILE.row}`]);
+      const queue: Array<{ col: number; row: number }> = [{ ...DEN_TILE }];
+      // Outward from the den; a tile reached by stepping up is left by going down.
+      const steps: ReadonlyArray<[number, number, Dir]> = [
+        [0, -1, "down"],
+        [0, 1, "up"],
+        [-1, 0, "right"],
+        [1, 0, "left"],
+      ];
+      for (let i = 0; i < queue.length; i += 1) {
+        const at = queue[i]!;
+        for (const [dc, dr, back] of steps) {
+          const next = { col: this.wrapCol(at.col + dc), row: at.row + dr };
+          const key = `${next.col},${next.row}`;
+          if (seen.has(key) || !this.isOpenForGhost(next.col, next.row)) continue;
+          seen.add(key);
+          this.home.set(key, back);
+          queue.push(next);
+        }
+      }
+    }
+    return this.home.get(`${this.wrapCol(col)},${row}`) ?? null;
+  }
+
   /** Horizontal wrap-around for the tunnel row. */
   wrapCol(col: number): number {
     return ((col % COLS) + COLS) % COLS;
@@ -157,7 +277,7 @@ export class Maze {
    * bubble is unwinnable, and you'd only find out by playing a whole level and
    * having it never end -- exactly the kind of bug worth catching statically.
    */
-  static validate(): {
+  static validate(index = 0): {
     ok: boolean;
     problems: string[];
     pellets: number;
@@ -165,16 +285,17 @@ export class Maze {
   } {
     const problems: string[] = [];
 
-    if (LAYOUT.length !== ROWS) {
-      problems.push(`expected ${ROWS} rows, found ${LAYOUT.length}`);
+    const layout = MAZES[index]?.layout ?? [];
+    if (layout.length !== ROWS) {
+      problems.push(`expected ${ROWS} rows, found ${layout.length}`);
     }
-    LAYOUT.forEach((line, i) => {
+    layout.forEach((line, i) => {
       if (line.length !== COLS) {
         problems.push(`row ${i} is ${line.length} wide, expected ${COLS}`);
       }
     });
 
-    const maze = new Maze();
+    const maze = new Maze(index);
     if (!maze.isOpenForPlayer(START_TILE.col, START_TILE.row)) {
       problems.push("start tile is not open water");
     }

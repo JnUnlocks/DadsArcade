@@ -21,6 +21,8 @@ export const FEATURED_ROTATION: readonly string[] = [
   "circuit-climb",
   "forest-dash",
   "beat-bolt",
+  "riley-reef",
+  "tower-trouble",
 ];
 
 /** Never in spot 1, whatever the rotation or a pin says. */

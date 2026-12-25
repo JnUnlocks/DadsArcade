@@ -317,6 +317,28 @@ export function drawCell(
   ctx.restore();
 }
 
+/** A covered cell on a mystery level: a dim capsule with a question mark. */
+export function drawMysteryCell(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = "#26304f";
+  ctx.strokeStyle = "rgba(185,205,245,0.45)";
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 2.5]);
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2 + 0.6, y - h / 2 + 0.6, w - 1.2, h - 1.2, Math.min(w, h) * 0.32);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+  drawText(ctx, "?", x, y, h * 0.62, "#b9cdf5", { bold: true });
+}
+
 // ----- Tubes -----
 
 export interface TubeStyle {

@@ -16,6 +16,8 @@
  * The theme is pitched for a younger player: nothing dies, Riley just gets
  * bumped back to her starting spot, and the jellyfish look startled rather
  * than menacing when you turn the tables on them.
+ *
+ * Four reefs take turns, a level each, each with its own colors and treasure.
  */
 
 import type {
@@ -23,19 +25,20 @@ import type {
   GameInstance,
   GameModule,
   HudState,
-} from "../../core/game";
-import type { InputSnapshot } from "../../core/input";
-import { Particles } from "../../core/particles";
-import { Rng } from "../../core/rng";
+} from "../../core/game.ts";
+import type { InputSnapshot } from "../../core/input.ts";
+import { Particles } from "../../core/particles.ts";
+import { Rng } from "../../core/rng.ts";
 import {
   COLS,
   DEN_EXIT_TILE,
   DEN_TILE,
   Maze,
+  MAZES,
   ROWS,
   SCATTER_CORNERS,
   START_TILE,
-} from "./maze";
+} from "./maze.ts";
 import {
   PALETTE,
   drawItems,
@@ -44,11 +47,26 @@ import {
   drawPopup,
   drawRiley,
   drawRileyIcon,
-  drawShell,
+  drawTreasure,
   drawWater,
   tileToPixel,
   type Layout,
-} from "./render";
+} from "./render.ts";
+import {
+  EXTRA_LIFE_EVERY,
+  MAX_LIVES,
+  PERFECT_SWIM_POINTS,
+  PLAYER_SPEED,
+  START_LIVES,
+  TOUCH,
+  TREASURES_PER_LEVEL,
+  difficulty,
+  gap,
+  inTunnel,
+  mazeFor,
+  treasureFor,
+  turnAround,
+} from "./rules.ts";
 import {
   DIR_VECTORS,
   OPPOSITE,
@@ -56,24 +74,19 @@ import {
   type Jelly,
   type JellyKind,
   type Player,
-} from "./types";
+} from "./types.ts";
 
-const PLAYER_SPEED = 5.6; // tiles per second
-const JELLY_SPEED = 4.7;
 const FRIGHTENED_SPEED = 3.2;
 const EATEN_SPEED = 11;
-/** Slower through the tunnel, the way the original punished hiding there. */
+/** Jellyfish are slow through the tunnel; Riley isn't, so it's a way out. */
 const TUNNEL_SPEED_FACTOR = 0.55;
 
 const BUBBLE_POINTS = 10;
 const PEARL_POINTS = 50;
-const SHELL_POINTS = 300;
 /** Chain values for eating jellyfish during one pearl. */
 const CHAIN_POINTS = [200, 400, 800, 1600];
 
-const FRIGHTENED_TIME = 7;
 const FRIGHTENED_WARN = 2;
-const START_LIVES = 3;
 const READY_TIME = 1.9;
 const BUMPED_TIME = 1.6;
 const CLEARED_TIME = 2.0;
@@ -107,7 +120,8 @@ interface Popup {
 
 type Phase = "ready" | "playing" | "bumped" | "cleared";
 
-class RileysReef implements GameInstance {
+export class RileysReef implements GameInstance {
+  private readonly host: GameHost;
   private readonly rng = new Rng((Math.random() * 0xffffffff) >>> 0);
   private readonly particles = new Particles();
 
@@ -128,6 +142,10 @@ class RileysReef implements GameInstance {
   private phaseIndex = 0;
   private phaseClock = 0;
   private frightenedFor = 0;
+  private score = 0;
+  private bumpedThisLevel = false;
+  private treasuresLeft = TREASURES_PER_LEVEL;
+  private perfect = false;
   private chainIndex = 0;
 
   /** Accumulated swipe, so a flick in one direction turns her. */
@@ -142,7 +160,8 @@ class RileysReef implements GameInstance {
   /** View size the current layout was built for, so we can spot a resize. */
   private layoutFor = { w: 0, h: 0 };
 
-  constructor(private readonly host: GameHost) {
+  constructor(host: GameHost) {
+    this.host = host;
     this.layout = this.computeLayout();
     this.resetActors();
   }
@@ -179,12 +198,12 @@ class RileysReef implements GameInstance {
     this.player = freshPlayer();
     this.jellies = KINDS.map((kind, i) => ({
       kind,
-      col: DEN_TILE.col + (i - 1.5) * 0 + (i === 0 ? 0 : i === 1 ? -1 : i === 2 ? 0 : 1),
+      col: DEN_TILE.col + (i === 1 ? -1 : i === 3 ? 1 : 0),
       row: i === 0 ? DEN_EXIT_TILE.row : DEN_TILE.row,
       offset: 0,
       dir: i === 0 ? "left" : "up",
       mode: i === 0 ? "scatter" : "den",
-      denTimer: DEN_DELAYS[kind],
+      denTimer: DEN_DELAYS[kind] * difficulty(this.level).denWait,
       phase: i * 1.3,
     }));
     this.phaseIndex = 0;
@@ -221,6 +240,8 @@ class RileysReef implements GameInstance {
     if (this.maze.remaining === 0) {
       this.phase = "cleared";
       this.phaseTimer = CLEARED_TIME;
+      this.perfect = !this.bumpedThisLevel;
+      if (this.perfect) this.earn(PERFECT_SWIM_POINTS);
       this.host.sfx("roundClear");
     }
   }
@@ -241,12 +262,27 @@ class RileysReef implements GameInstance {
       this.phaseTimer = READY_TIME;
     } else if (this.phase === "cleared") {
       this.level += 1;
-      this.maze = new Maze();
+      this.maze = new Maze(mazeFor(this.level));
+      this.bumpedThisLevel = false;
+      this.treasuresLeft = TREASURES_PER_LEVEL;
       this.resetActors();
       this.shell = null;
       this.shellTimer = 12;
       this.phase = "ready";
       this.phaseTimer = READY_TIME;
+    }
+  }
+
+  /** Score, with another life every EXTRA_LIFE_EVERY points. */
+  private earn(points: number): void {
+    const before = Math.floor(this.score / EXTRA_LIFE_EVERY);
+    this.score += points;
+    this.host.addScore(points);
+    if (Math.floor(this.score / EXTRA_LIFE_EVERY) > before && this.lives < MAX_LIVES) {
+      this.lives += 1;
+      this.host.sfx("extraLife");
+      const { x, y } = tileToPixel(this.layout, this.player.col, this.player.row);
+      this.popups.push({ x, y: y - 14, text: "EXTRA LIFE!", life: 1.6 });
     }
   }
 
@@ -282,23 +318,22 @@ class RileysReef implements GameInstance {
     else if (input.axisY < 0) this.player.wanted = "up";
   }
 
-  private speedAt(row: number, base: number): number {
-    return row === DEN_TILE.row ? base * TUNNEL_SPEED_FACTOR : base;
-  }
-
   private movePlayer(dt: number): void {
     const p = this.player;
-    // Turning is allowed only at a tile centre, but the *wanted* direction is
+    // Turning back the way she came needs no junction, so it happens at once.
+    if (p.wanted === OPPOSITE[p.dir] && p.offset > 0) {
+      turnAround(p, (col) => this.maze.wrapCol(col));
+    }
+    // Any other turn is allowed only at a tile centre, but the *wanted* direction is
     // remembered indefinitely, which is what makes early swipes feel right.
     if (p.offset === 0 && this.canPlayerGo(p.col, p.row, p.wanted)) {
       p.dir = p.wanted;
     }
-    if (!this.canPlayerGo(p.col, p.row, p.dir)) {
-      p.offset = 0;
+    if (p.offset === 0 && !this.canPlayerGo(p.col, p.row, p.dir)) {
       return;
     }
 
-    p.offset += this.speedAt(p.row, PLAYER_SPEED) * dt;
+    p.offset += PLAYER_SPEED * dt;
     while (p.offset >= 1) {
       p.offset -= 1;
       const v = DIR_VECTORS[p.dir];
@@ -307,10 +342,10 @@ class RileysReef implements GameInstance {
 
       const item = this.maze.take(p.col, p.row);
       if (item === "bubble") {
-        this.host.addScore(BUBBLE_POINTS);
+        this.earn(BUBBLE_POINTS);
         this.host.sfx("uiMove");
       } else if (item === "pearl") {
-        this.host.addScore(PEARL_POINTS);
+        this.earn(PEARL_POINTS);
         this.eatPearl();
       }
 
@@ -329,12 +364,12 @@ class RileysReef implements GameInstance {
   }
 
   private eatPearl(): void {
-    this.frightenedFor = FRIGHTENED_TIME;
+    this.frightenedFor = difficulty(this.level).frightened;
     this.chainIndex = 0;
     for (const jelly of this.jellies) {
       if (jelly.mode === "chase" || jelly.mode === "scatter") {
         jelly.mode = "frightened";
-        jelly.dir = OPPOSITE[jelly.dir];
+        turnAround(jelly, (col) => this.maze.wrapCol(col));
       }
     }
     this.host.sfx("captureBeam");
@@ -362,7 +397,7 @@ class RileysReef implements GameInstance {
           jelly.mode = mode;
           // Reversing on a phase change is the original's tell that the mood
           // has shifted -- it reads clearly and gives the player a cue.
-          jelly.dir = OPPOSITE[jelly.dir];
+          turnAround(jelly, (col) => this.maze.wrapCol(col));
         }
       }
     }
@@ -377,7 +412,12 @@ class RileysReef implements GameInstance {
   private moveJelly(jelly: Jelly, dt: number): void {
     if (jelly.mode === "den") {
       jelly.denTimer -= dt;
-      if (jelly.denTimer <= 0) jelly.mode = "leaving";
+      if (jelly.denTimer <= 0) {
+        jelly.mode = "leaving";
+        // Out by the gate: the outer two swim to the middle first. They used
+        // to go straight up, through the wall.
+        this.pickJellyDirection(jelly);
+      }
       return;
     }
 
@@ -386,8 +426,8 @@ class RileysReef implements GameInstance {
         ? EATEN_SPEED
         : jelly.mode === "frightened"
           ? FRIGHTENED_SPEED
-          : JELLY_SPEED + (this.level - 1) * 0.18;
-    const speed = jelly.mode === "eaten" ? base : this.speedAt(jelly.row, base);
+          : difficulty(this.level).jellySpeed;
+    const speed = jelly.mode !== "eaten" && inTunnel(jelly) ? base * TUNNEL_SPEED_FACTOR : base;
 
     jelly.offset += speed * dt;
     while (jelly.offset >= 1) {
@@ -406,9 +446,18 @@ class RileysReef implements GameInstance {
       jelly.dir = "up";
       return;
     }
-    // Fully out of the den: join whatever the group is doing.
+    // Fully out of the den: join whatever the group is doing. One that has
+    // been eaten comes back brave even while the pearl lasts, so the same
+    // jellyfish can't be eaten over and over on one pearl.
     if (jelly.mode === "leaving" && jelly.row <= DEN_EXIT_TILE.row) {
-      jelly.mode = this.frightenedFor > 0 ? "frightened" : this.currentPhaseMode();
+      jelly.mode = this.currentPhaseMode();
+    }
+
+    // Going home is the one trip that has to arrive, so it follows the real
+    // way there rather than heading roughly toward it.
+    if (jelly.mode === "eaten") {
+      jelly.dir = this.maze.wayHome(jelly.col, jelly.row) ?? jelly.dir;
+      return;
     }
 
     const target = this.targetFor(jelly);
@@ -422,13 +471,7 @@ class RileysReef implements GameInstance {
       const r = jelly.row + v.dr;
       if (!this.maze.isOpenForGhost(c, r)) continue;
       // Only the den traffic may use the gate.
-      if (
-        this.maze.tileAt(c, r) === "gate" &&
-        jelly.mode !== "leaving" &&
-        jelly.mode !== "eaten"
-      ) {
-        continue;
-      }
+      if (this.maze.tileAt(c, r) === "gate" && jelly.mode !== "leaving") continue;
       options.push(dir);
     }
 
@@ -459,7 +502,7 @@ class RileysReef implements GameInstance {
 
   /** The four personalities. */
   private targetFor(jelly: Jelly): { col: number; row: number } {
-    if (jelly.mode === "eaten" || jelly.mode === "leaving") return DEN_TILE;
+    if (jelly.mode === "leaving") return DEN_EXIT_TILE;
 
     const corner = SCATTER_CORNERS[KINDS.indexOf(jelly.kind)] ?? SCATTER_CORNERS[0];
     if (jelly.mode === "scatter") return corner;
@@ -505,8 +548,10 @@ class RileysReef implements GameInstance {
       if (this.shell.life <= 0) this.shell = null;
       return;
     }
+    if (this.treasuresLeft <= 0) return;
     this.shellTimer -= dt;
     if (this.shellTimer <= 0) {
+      this.treasuresLeft -= 1;
       this.shellTimer = this.rng.range(18, 28);
       // Drop it somewhere open and away from the den.
       for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -525,10 +570,11 @@ class RileysReef implements GameInstance {
   private checkCollisions(): void {
     const p = this.player;
 
-    if (this.shell && this.shell.col === p.col && this.shell.row === p.row) {
-      this.host.addScore(SHELL_POINTS);
+    if (this.shell && gap(p, { ...this.shell, offset: 0, dir: "up" }) < TOUCH) {
+      const { points } = treasureFor(this.level);
+      this.earn(points);
       const { x, y } = tileToPixel(this.layout, p.col, p.row);
-      this.popups.push({ x, y, text: `+${SHELL_POINTS}`, life: 0.9 });
+      this.popups.push({ x, y, text: `+${points}`, life: 0.9 });
       this.particles.burst(x, y, "#ffc9de", 14, 70);
       this.host.sfx("extraLife");
       this.shell = null;
@@ -536,15 +582,15 @@ class RileysReef implements GameInstance {
 
     for (const jelly of this.jellies) {
       if (jelly.mode === "den" || jelly.mode === "eaten") continue;
-      // Same tile is close enough at this scale, and it avoids the
-      // pixel-perfect near-misses that feel unfair.
-      if (jelly.col !== p.col || jelly.row !== p.row) continue;
+      if (gap(jelly, p) >= TOUCH) continue;
 
       if (jelly.mode === "frightened") {
         const points = CHAIN_POINTS[Math.min(this.chainIndex, CHAIN_POINTS.length - 1)]!;
         this.chainIndex += 1;
-        this.host.addScore(points);
+        this.earn(points);
         jelly.mode = "eaten";
+        // Part-way to a tile it may be facing the wrong way for home; it turns
+        // at the next one.
         const { x, y } = tileToPixel(this.layout, jelly.col, jelly.row);
         this.popups.push({ x, y, text: `+${points}`, life: 0.9 });
         this.particles.burst(x, y, PALETTE.frightened, 16, 90);
@@ -559,6 +605,7 @@ class RileysReef implements GameInstance {
 
   private bump(): void {
     this.lives -= 1;
+    this.bumpedThisLevel = true;
     this.phase = "bumped";
     this.phaseTimer = BUMPED_TIME;
     const { x, y } = tileToPixel(this.layout, this.player.col, this.player.row);
@@ -586,13 +633,16 @@ class RileysReef implements GameInstance {
     const { w, h } = this.host.view;
     const { tile } = this.layout;
 
-    drawWater(ctx, w, h, this.time);
+    drawWater(ctx, w, h, this.time, this.maze.index);
     drawMaze(ctx, this.maze, this.layout);
     drawItems(ctx, this.maze, this.layout, this.time);
 
     if (this.shell) {
       const { x, y } = tileToPixel(this.layout, this.shell.col, this.shell.row);
-      drawShell(ctx, x, y, tile * 0.32);
+      // Blinks for its last two seconds, so nobody sets off for one too late.
+      if (this.shell.life > 2 || Math.floor(this.time * 8) % 2 === 0) {
+        drawTreasure(ctx, treasureFor(this.level).kind, x, y + Math.sin(this.time * 4) * tile * 0.08, tile * 0.42);
+      }
     }
 
     if (this.phase !== "bumped") {
@@ -620,8 +670,12 @@ class RileysReef implements GameInstance {
       drawPopup(ctx, popup.x, popup.y, popup.text, Math.min(1, popup.life * 2));
     }
 
-    if (this.phase === "ready") this.banner(ctx, "GET READY!");
-    if (this.phase === "cleared") this.banner(ctx, "REEF CLEARED!");
+    if (this.phase === "ready") {
+      this.banner(ctx, MAZES[this.maze.index]?.name ?? "", "GET READY!");
+    }
+    if (this.phase === "cleared") {
+      this.banner(ctx, "REEF CLEARED!", this.perfect ? `PERFECT SWIM +${PERFECT_SWIM_POINTS}` : "");
+    }
     if (this.phase === "bumped") this.banner(ctx, "OOPS!");
   }
 
@@ -640,17 +694,29 @@ class RileysReef implements GameInstance {
     };
   }
 
-  private banner(ctx: CanvasRenderingContext2D, text: string): void {
+  private banner(ctx: CanvasRenderingContext2D, text: string, under = ""): void {
     const { w } = this.host.view;
     const y = this.layout.originY + this.layout.tile * (ROWS * 0.62);
     ctx.save();
-    ctx.font = '700 20px ui-monospace, "SF Mono", Menlo, monospace';
     ctx.textAlign = "center";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#04182a";
-    ctx.strokeText(text, w / 2, y);
+    ctx.textBaseline = "middle";
+    ctx.font = '700 20px ui-monospace, "SF Mono", Menlo, monospace';
+    const wide = Math.max(ctx.measureText(text).width, under.length * 8.5) + 36;
+    const tall = under ? 58 : 38;
+    ctx.fillStyle = "rgba(4,24,42,0.9)";
+    ctx.strokeStyle = PALETTE.riley;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect((w - wide) / 2, y - 19, wide, tall, 14);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = PALETTE.riley;
-    ctx.fillText(text, w / 2, y);
+    ctx.fillText(text, w / 2, y + 1);
+    if (under) {
+      ctx.fillStyle = PALETTE.bubble;
+      ctx.font = '700 13px ui-monospace, "SF Mono", Menlo, monospace';
+      ctx.fillText(under, w / 2, y + 24);
+    }
     ctx.restore();
   }
 
@@ -681,11 +747,12 @@ export const reefModule: GameModule = {
   progressShort: "LV",
   blurb: "Swipe to swim. Eat the bubbles, dodge the jellyfish.",
   howToPlay: [
-    "Swipe to turn. Riley keeps swimming the way she's facing.",
-    "Swipe a little early and she takes the turn when she gets to it.",
-    "Eat the bubbles. The four jellyfish chase you, each in its own way.",
-    "Bump into a jellyfish and Riley goes back to her starting spot and loses a life. Three lives.",
+    "Swipe to turn. Swipe a little early and Riley takes the turn when she gets to it. Swipe back and she turns around at once.",
+    "Eat every bubble to clear the reef. There are four reefs, and each level is a little faster.",
+    "Bump into a jellyfish and Riley loses a life. You start with three, and get another every 10,000 points (up to five).",
     "Eat a pearl and the jellyfish get scared. Now you can eat them: 200, 400, 800, then 1,600 points.",
+    "Jellyfish are slow in the side tunnels and Riley isn't. Use them to get away.",
+    "Grab the treasure before it floats off. Clear a reef without a bump for a 1,000-point PERFECT SWIM.",
   ],
   accent: "#4f96ff",
 

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { dailyShareText, shortDate } from "./share.ts";
+import { dailyShareText, shortDate, weeklyShareText } from "./share.ts";
 
 const LINK = "https://example.test/?play=plasma-sort";
 
@@ -20,6 +20,7 @@ describe("dailyShareText", () => {
         "Dad's Arcade · Plasma Sort · Oct 1",
         "🟥🟧🟨🟩🟦🟪",
         "⭐⭐⭐ 14 pours, par 14 · 2:41",
+        "🏆 1,180 points",
         LINK,
       ].join("\n"),
     );
@@ -46,6 +47,23 @@ describe("dailyShareText", () => {
   it("ends with the link, so chat apps preview it", () => {
     const text = dailyShareText({ score: 1000, pours: 15, par: 14, seconds: 90 }, "2026-10-01", 3, LINK);
     assert.ok(text.endsWith(`\n${LINK}`));
+  });
+});
+
+describe("weeklyShareText", () => {
+  it("has a line for each rack, the total and the link", () => {
+    const rack = (score: number, pours: number, seconds: number) => ({ score, pours, par: 20, seconds });
+    assert.equal(
+      weeklyShareText([rack(1200, 20, 48), rack(1090, 22, 80), rack(1122, 20, 112)], "2026-12-21", LINK),
+      [
+        "Dad's Arcade · Plasma Sort Weekly Triple · Dec 21",
+        "1️⃣ ⭐⭐⭐ 0:48",
+        "2️⃣ ⭐⭐ 1:20",
+        "3️⃣ ⭐⭐⭐ 1:52",
+        "🏆 3,412 points",
+        LINK,
+      ].join("\n"),
+    );
   });
 });
 

@@ -18,14 +18,17 @@
  *     and each pour over it costs points. A pour taken back still counts, so
  *     the board rewards seeing the solution rather than feeling for it.
  *
- * Three modes, one engine:
+ * Five modes, one engine:
  *   TODAY     six colours seeded from the date, ranked on that day's own board
+ *   WEEKLY    the week's three racks, six then seven then eight colours, added
+ *             up into one score on that week's own board
+ *   LEVELS    a hundred fixed puzzles from easy to hard, for stars
  *   FREE PLAY a random six-colour puzzle, ranked on the all-time board
  *   WARM-UP   four colours, no score
  *
  * TODAY ranks the first solve only. The puzzle is identical on a second go, so
  * a board of best attempts would just be a board of people who replayed until
- * they'd memorised it. The attempt is saved after every pour (progress.ts), so
+ * they'd memorised it. The week's racks work the same way. The attempt is saved after every pour (progress.ts), so
  * quitting or restarting picks it back up rather than wiping the counter.
  */
 
@@ -44,12 +47,30 @@ import { dailyKey, dailySeed } from "../../core/rng";
 import { loadDailySeen, markDailyDone, markDailySeen } from "../../core/storage";
 import { shareButton } from "../../ui/shareButton";
 import {
+  LEVEL_COUNT,
+  WEEKLY_COLOURS,
+  coverBoard,
+  isMystery,
+  isUnlocked,
+  levelPuzzle,
+  mondayKey,
+  uncover,
+  weeklyBoardId,
+  weeklyPuzzle,
+} from "./levels";
+import {
   advanceStreak,
   liveStreak,
   loadDailyAttempt,
+  loadLevels,
   loadStreak,
+  loadWeek,
   saveDailyAttempt,
+  saveLevels,
   saveStreak,
+  saveWeek,
+  weekTotal,
+  withSolve,
   type DailyAttempt,
   type DailyResult,
 } from "./progress";
@@ -62,12 +83,15 @@ import {
   isStuck,
   pour,
   pourCount,
+  pourPoints,
   scoreSolve,
+  speedBonus,
   starsFor,
   topRun,
   unpour,
   type Board,
   type Pour,
+  type Puzzle,
 } from "./puzzle";
 import {
   ACCENT,
@@ -78,6 +102,7 @@ import {
   computeLayout,
   drawBackdrop,
   drawCell,
+  drawMysteryCell,
   drawPlasmaIcon,
   drawRack,
   drawStar,
@@ -89,12 +114,12 @@ import {
   tubeAt,
   type Layout,
 } from "./render";
-import { dailyShareText } from "./share";
+import { dailyShareText, weeklyShareText } from "./share";
 
-type Mode = "daily" | "free" | "warmup";
+type Mode = "daily" | "week" | "level" | "free" | "warmup";
 type Phase = "choosing" | "playing" | "solved";
 
-const COLOURS: Record<Mode, number> = { daily: 6, free: 6, warmup: 4 };
+const COLOURS = { daily: 6, free: 6, warmup: 4 } as const;
 
 /** Salts this game's daily seed so two daily challenges never correlate. */
 const SEED_SALT = 0x504c41;
@@ -146,6 +171,14 @@ export class PlasmaSort implements GameInstance {
   private boardId: string | undefined;
   private dateKey = "";
   private dateLabel = "";
+  /** The level being played, in LEVELS. */
+  private level = 1;
+  /** Which of the week's racks this is, 0 to 2, and how the earlier ones went. */
+  private rack = 0;
+  private weekResults: DailyResult[] = [];
+  /** Cells still covered at the bottom of each tube, on a mystery level. */
+  private covered: number[] = [];
+  private colours = 6;
 
   private selected: number | null = null;
   private flights: Flight[] = [];
@@ -170,10 +203,12 @@ export class PlasmaSort implements GameInstance {
   private resultTime = 0;
   private streak = 0;
   /**
-   * True on the card for the day's ranked solve: the result is offered for
-   * sharing, so the card waits for SHARE or DONE instead of timing out.
+   * True on a card with buttons of its own (SHARE, NEXT LEVEL): it waits for
+   * one of them instead of timing out or taking a tap anywhere.
    */
-  private offerShare = false;
+  private cardHasButtons = false;
+  /** A ranked result that hasn't reached the shell's score screen yet. */
+  private unsent = false;
   /** The streak going into today, read once for the title card. */
   private readonly titleStreak = liveStreak(loadStreak(), dailyKey(), yesterdayKey());
 
@@ -202,6 +237,7 @@ export class PlasmaSort implements GameInstance {
     this.watchPanelHeight();
     // pointerdown, not click: the tube should answer the instant it's touched.
     host.view.canvas.addEventListener("pointerdown", this.onPointerDown);
+    document.addEventListener("visibilitychange", this.onHidden);
   }
 
   extraControls(): HTMLElement {
@@ -247,7 +283,8 @@ export class PlasmaSort implements GameInstance {
     }
 
     if (this.phase === "playing") {
-      if (!this.helpOpen) this.seconds += dt;
+      // The clock stops with the last pour, not when its splash lands.
+      if (!this.helpOpen && !isSolved(this.board)) this.seconds += dt;
       const settled = this.flights.length === 0 && this.sealIn.every((s) => s < 0);
       // A last pour can still be in the air when the rules are opened. The
       // result waits for them to close rather than swapping the panel out
@@ -257,7 +294,7 @@ export class PlasmaSort implements GameInstance {
     }
 
     this.resultTime += dt;
-    if (this.offerShare) {
+    if (this.cardHasButtons) {
       // Held back until the stars have landed, so a tap meant for the card
       // can't land on SHARE.
       if (this.resultTime >= RESULT_MIN_SECONDS) this.root.style.visibility = "";
@@ -288,7 +325,17 @@ export class PlasmaSort implements GameInstance {
     this.saveAttempt();
     this.panelObserver?.disconnect();
     this.host.view.canvas.removeEventListener("pointerdown", this.onPointerDown);
+    document.removeEventListener("visibilitychange", this.onHidden);
   }
+
+  /**
+   * Leaving the app from the result card -- to paste the result into a chat,
+   * or for good -- used to leave the score behind with it, because the score
+   * is only filed once the card is closed. So leaving closes the card.
+   */
+  private onHidden = (): void => {
+    if (document.hidden && this.phase === "solved" && this.unsent) this.leave();
+  };
 
   // ----- Input -----
 
@@ -299,7 +346,7 @@ export class PlasmaSort implements GameInstance {
     const y = view.toWorldY(event.clientY);
 
     if (this.phase === "solved") {
-      if (this.resultTime >= RESULT_MIN_SECONDS) this.leave();
+      if (this.resultTime >= RESULT_MIN_SECONDS && !this.cardHasButtons) this.leave();
       return;
     }
     if (this.phase !== "playing") return;
@@ -370,6 +417,7 @@ export class PlasmaSort implements GameInstance {
 
     this.history.push(move);
     this.pours += 1;
+    this.covered = uncover(this.board, this.covered);
     this.selected = null;
     this.lift[from] = 0;
 
@@ -495,30 +543,41 @@ export class PlasmaSort implements GameInstance {
 
   // ----- Starting and finishing -----
 
-  private begin(mode: Mode): void {
+  private begin(mode: Mode, level = 1): void {
     this.mode = mode;
+    this.level = level;
     this.host.sfx("uiSelect");
 
     // One reading of the clock for the seed, the board id and the saved
     // attempt, so they cannot disagree however long the puzzle takes.
     const now = new Date();
-    this.dateKey = dailyKey(now);
+    this.dateKey = mode === "week" ? mondayKey(now) : dailyKey(now);
     this.dateLabel = `${MONTHS[now.getMonth()]} ${now.getDate()}`;
+    this.boardId = undefined;
+    this.ranked = mode === "daily" || mode === "week" || mode === "free";
+
+    if (mode === "week") {
+      const saved = loadWeek(this.dateKey);
+      // All three in already: going round again is practice.
+      this.ranked = saved.results.length < WEEKLY_COLOURS.length;
+      this.boardId = weeklyBoardId(this.dateKey);
+      this.weekResults = this.ranked ? saved.results : [];
+      this.dealRack();
+      return;
+    }
+
+    if (mode === "level") {
+      this.deal(levelPuzzle(level));
+      if (isMystery(level)) this.covered = coverBoard(this.board);
+      this.startPlaying();
+      return;
+    }
 
     const seed =
       mode === "daily"
         ? (dailySeed(now) ^ SEED_SALT) >>> 0
         : (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
-    const puzzle = generatePuzzle(seed, COLOURS[mode]);
-
-    this.initial = cloneBoard(puzzle.board);
-    this.board = cloneBoard(puzzle.board);
-    this.par = puzzle.par;
-    this.pours = 0;
-    this.seconds = 0;
-    this.history = [];
-    this.ranked = mode !== "warmup";
-    this.boardId = undefined;
+    this.deal(generatePuzzle(seed, COLOURS[mode]));
 
     if (mode === "daily") {
       // Clears the cabinet's "TODAY" badge -- for actually opening the day's
@@ -527,17 +586,42 @@ export class PlasmaSort implements GameInstance {
       this.boardId = `daily-${this.dateKey}`;
 
       const saved = loadDailyAttempt(this.dateKey);
-      if (saved?.result) {
-        // Already on today's board. Playing it again is practice.
-        this.ranked = false;
-      } else if (saved && sameCells(saved.board, puzzle.board)) {
-        this.board = cloneBoard(saved.board);
-        this.pours = saved.pours;
-        this.seconds = saved.seconds;
-        this.history = saved.history.slice();
-      }
+      // Already on today's board. Playing it again is practice.
+      if (saved?.result) this.ranked = false;
+      else if (saved) this.resume(saved);
     }
+    this.startPlaying();
+  }
 
+  /** The next of the week's racks, picked up where it was left. */
+  private dealRack(): void {
+    this.rack = this.weekResults.length;
+    this.deal(weeklyPuzzle(this.dateKey, this.rack));
+    const saved = this.ranked ? loadWeek(this.dateKey).attempt : null;
+    if (saved) this.resume(saved);
+    this.startPlaying();
+  }
+
+  private deal(puzzle: Puzzle): void {
+    this.initial = cloneBoard(puzzle.board);
+    this.board = cloneBoard(puzzle.board);
+    this.par = puzzle.par;
+    this.pours = 0;
+    this.seconds = 0;
+    this.history = [];
+    this.covered = [];
+    this.colours = new Set(puzzle.board.flat()).size;
+  }
+
+  private resume(saved: Pick<DailyAttempt, "board" | "pours" | "seconds" | "history">): void {
+    if (!sameCells(saved.board, this.initial)) return;
+    this.board = cloneBoard(saved.board);
+    this.pours = saved.pours;
+    this.seconds = saved.seconds;
+    this.history = saved.history.slice();
+  }
+
+  private startPlaying(): void {
     const count = this.board.length;
     this.selected = null;
     this.flights = [];
@@ -551,6 +635,8 @@ export class PlasmaSort implements GameInstance {
     this.warnedAboutUndo = false;
 
     this.phase = "playing";
+    this.cardHasButtons = false;
+    this.streak = 0;
     this.root.style.visibility = "";
     this.buildPlayControls();
     this.saveAttempt();
@@ -561,46 +647,95 @@ export class PlasmaSort implements GameInstance {
     this.selected = null;
     this.resultTime = 0;
     this.toastTimer = 0;
-    this.offerShare = false;
+    this.cardHasButtons = false;
     this.stars = starsFor(this.pours, this.par);
     this.finalScore = scoreSolve(this.pours, this.par, this.seconds);
     // Hidden, not removed: the rack is fitted to the space above this panel,
     // and taking it out would slide every tube down at the moment of winning.
     this.root.style.visibility = "hidden";
 
-    if (this.ranked) this.host.addScore(this.finalScore);
+    const result: DailyResult = {
+      score: this.finalScore,
+      pours: this.pours,
+      par: this.par,
+      seconds: Math.round(this.seconds),
+    };
+
+    if (this.mode === "week") {
+      this.weekResults = [...this.weekResults, result];
+      const last = this.weekResults.length === WEEKLY_COLOURS.length;
+      if (this.ranked) {
+        saveWeek({ week: this.dateKey, results: this.weekResults, attempt: null });
+        if (last) this.file(weekTotal(this.weekResults));
+      }
+      if (last) this.buildShareControls(() => this.weekMessage(this.weekResults, this.dateKey));
+      else {
+        this.buildCardControls(
+          actionButton("LATER", () => this.backToMenu()),
+          actionButton("NEXT RACK", () => this.dealRack(), true),
+        );
+      }
+    } else if (this.mode === "level") {
+      saveLevels(
+        withSolve(loadLevels(), this.level, { stars: this.stars, seconds: result.seconds }),
+      );
+      const buttons = [
+        actionButton("LEVELS", () => {
+          this.backToMenu();
+          this.openLevels();
+        }),
+        actionButton("AGAIN", () => this.begin("level", this.level)),
+      ];
+      if (this.level < LEVEL_COUNT) {
+        buttons.push(actionButton("NEXT", () => this.begin("level", this.level + 1), true));
+      }
+      this.buildCardControls(...buttons);
+    } else if (this.ranked) {
+      this.file(this.finalScore);
+    }
 
     if (this.mode === "daily" && this.ranked) {
-      saveDailyAttempt({
-        ...this.attempt(),
-        result: {
-          score: this.finalScore,
-          pours: this.pours,
-          par: this.par,
-          seconds: Math.round(this.seconds),
-        },
-      });
+      saveDailyAttempt({ ...this.attempt(), result });
       const next = advanceStreak(loadStreak(), this.dateKey, yesterdayKey());
       saveStreak(next);
       this.streak = next.count;
       markDailyDone(plasmaSortModule.id, this.dateKey);
-      this.offerShare = true;
-      this.buildResultControls();
+      this.buildShareControls(() => this.shareMessage(result, this.dateKey, this.streak));
     }
 
     this.host.sfx(this.stars === 3 ? "plasmaPerfect" : "plasmaSolved");
     if (!this.host.settings.reducedMotion) {
       const { w, h } = this.host.view;
-      for (let colour = 1; colour <= COLOURS[this.mode]; colour += 1) {
+      for (let colour = 1; colour <= this.colours; colour += 1) {
         this.particles.burst(w / 2, h * 0.4, plasmaColour(colour), 10, 190);
       }
     }
   }
 
+  /** Put a score up, to be filed when the card closes. */
+  private file(score: number): void {
+    this.host.addScore(score);
+    this.unsent = true;
+  }
+
+  /** Back to the list of modes, from a card that isn't the end of a run. */
+  private backToMenu(): void {
+    this.phase = "choosing";
+    this.cardHasButtons = false;
+    this.root.style.visibility = "";
+    this.buildModeChooser();
+  }
+
   /** Hand over to the shell's result screen. */
   private leave(): void {
+    this.unsent = false;
     this.host.gameOver({
-      progress: Math.max(1, this.pours),
+      progress: Math.max(
+        1,
+        this.mode === "week"
+          ? this.weekResults.reduce((sum, r) => sum + r.pours, 0)
+          : this.pours,
+      ),
       progressLabel: "Pours",
       ranked: this.ranked,
       headline: !this.ranked ? "NICELY SORTED" : this.stars === 3 ? "PERFECT SORT" : "SORTED",
@@ -619,10 +754,18 @@ export class PlasmaSort implements GameInstance {
     };
   }
 
-  /** Only the ranked daily is worth keeping; everything else is disposable. */
+  /** Only the ranked daily and weekly are worth keeping; the rest is disposable. */
   private saveAttempt(): void {
-    if (this.phase !== "playing" || this.mode !== "daily" || !this.ranked) return;
-    saveDailyAttempt(this.attempt());
+    if (this.phase !== "playing" || !this.ranked) return;
+    if (this.mode === "daily") saveDailyAttempt(this.attempt());
+    if (this.mode === "week") {
+      const { board, pours, seconds, history } = this;
+      saveWeek({
+        week: this.dateKey,
+        results: this.weekResults,
+        attempt: { board, pours, seconds, history },
+      });
+    }
   }
 
   // ----- Rendering -----
@@ -677,6 +820,10 @@ export class PlasmaSort implements GameInstance {
       const drawSlot = (slot: number, lifted: boolean) => {
         if (inFlight.has(i * CAPACITY + slot)) return;
         const centre = cellCentre(layout, i, slot);
+        if (slot < (this.covered[i] ?? 0)) {
+          drawMysteryCell(ctx, centre.x + style.offsetX, centre.y, layout.cellW, layout.cellH);
+          return;
+        }
         drawCell(
           ctx,
           centre.x + style.offsetX,
@@ -760,12 +907,19 @@ export class PlasmaSort implements GameInstance {
   private renderLabel(ctx: CanvasRenderingContext2D): void {
     const { view, settings } = this.host;
     const scale = settings.largeText ? 1.2 : 1;
-    const label =
+    const practice = this.ranked ? "" : " · PRACTICE";
+    const name =
       this.mode === "daily"
-        ? `${this.ranked ? "TODAY'S PUZZLE" : "TODAY'S PUZZLE · PRACTICE"} · ${this.dateLabel}`
-        : this.mode === "free"
-          ? "FREE PLAY"
-          : "WARM-UP";
+        ? `TODAY${practice} · ${this.dateLabel}`
+        : this.mode === "week"
+          ? `WEEKLY TRIPLE${practice} · RACK ${this.rack + 1} OF ${WEEKLY_COLOURS.length}`
+          : this.mode === "level"
+            ? `LEVEL ${this.level}${isMystery(this.level) ? " · MYSTERY" : ""}`
+            : this.mode === "free"
+              ? "FREE PLAY"
+              : "WARM-UP";
+    // WARM-UP promises no hurry, so it shows no clock.
+    const label = this.mode === "warmup" ? name : `${name} · ${formatClock(Math.floor(this.seconds))}`;
     drawText(ctx, label, view.w / 2, view.insetTop + 76, 10 * scale, DIM, { spacing: 1.5 });
   }
 
@@ -816,6 +970,13 @@ export class PlasmaSort implements GameInstance {
 
     this.particles.render(ctx);
 
+    const place =
+      this.mode === "level"
+        ? `LEVEL ${this.level}`
+        : this.mode === "week"
+          ? `WEEKLY TRIPLE · RACK ${this.rack + 1} OF ${WEEKLY_COLOURS.length}`
+          : "";
+    if (place) drawText(ctx, place, cx, cy - 104, 11, DIM, { bold: true, spacing: 2 });
     const headline = this.stars === 3 ? "PERFECT SORT" : "SORTED";
     drawText(ctx, headline, cx, cy - 74, 24, this.stars === 3 ? WARM : INK, {
       bold: true,
@@ -839,7 +1000,7 @@ export class PlasmaSort implements GameInstance {
     });
     drawText(
       ctx,
-      over <= 0 ? "NOT A POUR WASTED" : `${over} OVER PAR  ·  ${formatClock(this.seconds)}`,
+      `${over <= 0 ? "NOT A POUR WASTED" : `${over} OVER PAR`}  ·  ${formatClock(this.seconds)}`,
       cx,
       cy + 62,
       10,
@@ -852,7 +1013,19 @@ export class PlasmaSort implements GameInstance {
         bold: true,
         spacing: 2,
       });
-      drawText(ctx, "POINTS", cx, cy + 128, 9, DIM, { spacing: 2 });
+      const sorted = pourPoints(this.pours, this.par).toLocaleString("en-US");
+      drawText(ctx, `${sorted} SORT  +  ${speedBonus(this.seconds)} SPEED`, cx, cy + 130, 10, WARM, {
+        bold: true,
+        spacing: 1,
+      });
+      if (this.mode === "week" && this.weekResults.length > 1) {
+        const total = weekTotal(this.weekResults).toLocaleString("en-US");
+        const done = this.weekResults.length === WEEKLY_COLOURS.length;
+        drawText(ctx, `${done ? "WEEK TOTAL" : "SO FAR"}  ${total}`, cx, cy + 158, 15, INK, {
+          bold: true,
+          spacing: 1.5,
+        });
+      }
     }
     if (this.streak > 1) {
       drawText(ctx, `${this.streak}-DAY STREAK`, cx, cy + 156, 11, WARM, {
@@ -862,7 +1035,7 @@ export class PlasmaSort implements GameInstance {
     }
 
     // With SHARE and DONE on screen, the buttons are the prompt.
-    if (t >= RESULT_MIN_SECONDS && !this.offerShare) {
+    if (t >= RESULT_MIN_SECONDS && !this.cardHasButtons) {
       const blink = reduced ? 1 : 0.55 + 0.45 * Math.sin(this.time * 4);
       ctx.globalAlpha = fade * blink;
       drawText(ctx, "TAP TO CONTINUE", cx, view.h - view.insetBottom - 44, 10, INK, {
@@ -902,17 +1075,105 @@ export class PlasmaSort implements GameInstance {
       );
     }
 
+    const week = mondayKey();
+    const triple = loadWeek(week);
+    const racks = WEEKLY_COLOURS.length;
+    const weekDone = triple.results.length === racks;
+    const weekHint = weekDone
+      ? `Done: ${weekTotal(triple.results).toLocaleString("en-US")} pts. New racks on Monday.`
+      : triple.results.length > 0 || (triple.attempt?.pours ?? 0) > 0
+        ? `Rack ${triple.results.length + 1} of ${racks} is next. ${weekTotal(triple.results).toLocaleString("en-US")} pts so far.`
+        : "Three racks, one total. 6, 7, then 8 colors.";
+    const weekly = modeButton("WEEKLY TRIPLE", weekHint, "week", () => this.begin("week"));
+    let weeklyRow: HTMLElement = weekly;
+    if (weekDone) {
+      weeklyRow = div("plasma-daily-row");
+      weeklyRow.append(
+        weekly,
+        shareButton("plasma-share plasma-share--tile", () => this.weekMessage(triple.results, week)),
+      );
+    }
+
+    const records = Object.values(loadLevels());
+    const stars = records.reduce((sum, r) => sum + r.stars, 0);
+    const levelHint = records.length
+      ? `${records.length} of ${LEVEL_COUNT} solved · ${stars} ★`
+      : `${LEVEL_COUNT} puzzles, easy to tricky. Collect the stars.`;
+
+    const last = div("plasma-daily-row");
+    last.append(
+      modeButton("FREE PLAY", "Six colors. Ranked.", "free", () => this.begin("free")),
+      modeButton("WARM-UP", "Four colors. No clock.", "warmup", () => this.begin("warmup")),
+    );
+
     const panel = div("plasma-panel plasma-panel--modes");
     panel.append(
       dailyRow,
-      modeButton("FREE PLAY", "A fresh six-color puzzle. Ranked.", "free", () =>
-        this.begin("free"),
-      ),
-      modeButton("WARM-UP", "Four colors. No score, no hurry.", "warmup", () =>
-        this.begin("warmup"),
-      ),
+      weeklyRow,
+      modeButton("LEVELS", levelHint, "level", () => {
+        this.host.sfx("uiSelect");
+        this.openLevels();
+      }),
+      last,
     );
     this.root.replaceChildren(panel);
+  }
+
+  /** The hundred levels on a card of their own, over the list of modes. */
+  private openLevels(): void {
+    const records = loadLevels();
+    const solved = Object.keys(records).length;
+
+    const overlay = div("plasma-help plasma-levels");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-label", "Levels");
+    const card = div("plasma-help-card plasma-levels-card");
+    const title = document.createElement("h2");
+    title.textContent = "LEVELS";
+    const note = div("plasma-mode-hint");
+    note.textContent = "Match par for three stars. On a ? level, colors stay hidden until you uncover them.";
+
+    const grid = div("plasma-level-grid");
+    let next: HTMLElement | null = null;
+    for (let n = 1; n <= LEVEL_COUNT; n += 1) {
+      const record = records[String(n)];
+      const open = Boolean(record) || isUnlocked(n, solved);
+      const cell = document.createElement("button");
+      cell.className = `plasma-level${record ? " is-solved" : ""}`;
+      cell.disabled = !open;
+      const number = document.createElement("span");
+      number.className = "plasma-level-number";
+      number.textContent = String(n);
+      const under = document.createElement("span");
+      under.className = "plasma-level-stars";
+      under.textContent = record
+        ? "★".repeat(record.stars) + "☆".repeat(Math.max(0, 3 - record.stars))
+        : isMystery(n)
+          ? "?"
+          : "";
+      cell.setAttribute(
+        "aria-label",
+        `Level ${n}${record ? `, ${record.stars} of 3 stars` : open ? "" : ", locked"}`,
+      );
+      cell.append(number, under);
+      cell.addEventListener("click", () => this.begin("level", n));
+      if (!record && open && !next) {
+        next = cell;
+        cell.classList.add("is-next");
+      }
+      grid.append(cell);
+    }
+
+    const back = actionButton("BACK", () => overlay.remove());
+    back.classList.add("plasma-help-done");
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) overlay.remove();
+    });
+    card.append(title, note, grid, back);
+    overlay.append(card);
+    this.root.append(overlay);
+    // Open at the level that's next, not at level 1 every time.
+    if (next) grid.scrollTop = next.offsetTop - grid.offsetTop - grid.clientHeight / 2;
   }
 
   private buildPlayControls(): void {
@@ -922,7 +1183,15 @@ export class PlasmaSort implements GameInstance {
     this.resetButton = actionButton("RESET", () => this.reset());
     panel.append(this.undoButton, this.resetButton);
 
-    if (this.mode !== "daily") {
+    if (this.mode === "level") {
+      panel.append(
+        actionButton("LEVELS", () => {
+          this.backToMenu();
+          this.openLevels();
+        }),
+      );
+    }
+    if (this.mode === "free" || this.mode === "warmup") {
       panel.append(actionButton("NEW PUZZLE", () => this.begin(this.mode)));
     }
 
@@ -959,6 +1228,7 @@ export class PlasmaSort implements GameInstance {
       ["3", "Sort every tube down to a single color and the puzzle's done."],
       ["↶", "UNDO takes back your last pour. RESET starts the puzzle over. You can't lose -- only not finish yet."],
       ["★", "PAR is the fewest pours it can be done in. Match it for three stars. Undone pours still count, so look before you pour."],
+      ["⚡", "Quicker solves score more. The speed bonus drops every second, so a tie is rare."],
     ] as const) {
       const row = div("howto-row");
       const glyph = document.createElement("span");
@@ -988,31 +1258,33 @@ export class PlasmaSort implements GameInstance {
     done.focus();
   }
 
-  /**
-   * SHARE and DONE under the day's result card. Same height as the UNDO row it
-   * replaces, so the rack behind the card doesn't move. Kept hidden until the
-   * card has settled (update()).
-   */
-  private buildResultControls(): void {
-    const panel = div("plasma-panel plasma-panel--play");
-    const result = {
-      score: this.finalScore,
-      pours: this.pours,
-      par: this.par,
-      seconds: Math.round(this.seconds),
-    };
-    panel.append(
-      shareButton("plasma-act plasma-share", () =>
-        this.shareMessage(result, this.dateKey, this.streak),
-      ),
+  /** SHARE and DONE, under a card whose score is going on a board. */
+  private buildShareControls(text: () => string): void {
+    this.buildCardControls(
+      shareButton("plasma-act plasma-share", text),
       actionButton("DONE", () => this.leave()),
     );
+  }
+
+  /**
+   * Buttons under the result card. Same height as the UNDO row they replace,
+   * so the rack behind the card doesn't move. Kept hidden until the card has
+   * settled (update()).
+   */
+  private buildCardControls(...buttons: HTMLElement[]): void {
+    const panel = div("plasma-panel plasma-panel--play");
+    panel.append(...buttons);
     // Holds the room the HOW TO PLAY link took, for the same reason.
     const spacer = div("plasma-help-link");
     spacer.style.visibility = "hidden";
     spacer.setAttribute("aria-hidden", "true");
     this.root.replaceChildren(panel, spacer);
     this.root.style.visibility = "hidden";
+    this.cardHasButtons = true;
+  }
+
+  private weekMessage(results: readonly DailyResult[], week: string): string {
+    return weeklyShareText(results, week, playLink(plasmaSortModule.id));
   }
 
   private shareMessage(result: DailyResult, dateKey: string, streak?: number): string {
@@ -1101,9 +1373,9 @@ function modeButton(
   return button;
 }
 
-function actionButton(label: string, onPick: () => void): HTMLButtonElement {
+function actionButton(label: string, onPick: () => void, primary = false): HTMLButtonElement {
   const button = document.createElement("button");
-  button.className = "plasma-act";
+  button.className = primary ? "plasma-act plasma-act--go" : "plasma-act";
   button.textContent = label;
   button.addEventListener("click", onPick);
   return button;
@@ -1120,18 +1392,22 @@ export const plasmaSortModule: GameModule = {
   title: "PLASMA SORT",
   progressShort: "P",
   blurb: "Tap a tube, tap another to pour. One color each.",
-  // The same five points as the HOW TO PLAY card on the title screen, above.
-  // Change one and change the other.
+  // The same points as the HOW TO PLAY card, above. Change one and change the
+  // other.
   howToPlay: [
     "Tap a tube to pick up the color on top. Tap another tube to pour it in.",
-    "You can only pour onto the same color, or into an empty tube. A tube holds four.",
-    "Sort every tube down to a single color and the puzzle's done.",
+    "Pour onto the same color or into an empty tube. A tube holds four. Get every tube down to one color.",
     "UNDO takes back your last pour. RESET starts the puzzle over. You can't lose, only not finish yet.",
     "PAR is the fewest pours it can be done in. Match it for three stars. Undone pours still count, so look before you pour.",
+    "Quicker solves score more: the speed bonus drops every second. WEEKLY TRIPLE adds up three racks, new every Monday.",
     "Today's puzzle counts toward the arcade's daily streak: finish any two dailies a day.",
   ],
   accent: "#d96bff",
   hasDailyChallenge: true,
+  // This week's board, so the id moves on with the calendar.
+  get extraBoard() {
+    return { id: weeklyBoardId(mondayKey()), label: "TRIPLE" };
+  },
 
   drawIcon(ctx, size) {
     drawPlasmaIcon(ctx, size);

@@ -4,7 +4,8 @@
  * The Scrap King has taken over a half-built tower and the good boy is stuck on
  * the roof. JB climbs the girders while the robot rolls tyres, cable spools,
  * paint cans and toolboxes down at him. Grab a wrench to smash junk for a few
- * seconds, jump junk for points, and reach the roof to rescue the dog.
+ * seconds, jump junk for points, and reach the roof to rescue the dog. Three
+ * towers take turns, each with bones to find along the way.
  *
  * Kept from the genre (see level.ts for the rules themselves):
  *   - Junk rolls downhill, drops off the open ends, and sometimes takes a
@@ -28,6 +29,7 @@ import { Particles } from "../../core/particles.ts";
 import { Rng } from "../../core/rng.ts";
 import { DPad } from "./dpad.ts";
 import {
+  boneSpots,
   difficulty,
   girderY,
   jumpedOver,
@@ -41,6 +43,9 @@ import {
   stepJunk,
   stepPlayer,
   touchesRobot,
+  towerFor,
+  TOWERS,
+  useTower,
   wrenchReaches,
   wrenchSpots,
   WORLD_H,
@@ -51,6 +56,7 @@ import {
   type Player,
 } from "./level.ts";
 import {
+  drawBone,
   drawDog,
   drawHeartIcon,
   drawJunk,
@@ -59,6 +65,7 @@ import {
   drawScene,
   drawSpeech,
   drawTowerIcon,
+  drawWeather,
   drawWrench,
   type RobotPose,
 } from "./render.ts";
@@ -68,6 +75,8 @@ const MAX_LIVES = 5;
 
 /** Seconds of wrench power from one pickup. */
 const WRENCH_SECONDS = 7;
+/** Its bar flashes for the last of them, so running out isn't a surprise. */
+const WRENCH_WARN = 2;
 /** Seconds of safety after a hit, while JB blinks. */
 const INVULNERABLE_SECONDS = 2.2;
 const HURT_SECONDS = 1.1;
@@ -127,6 +136,7 @@ export class TowerTrouble implements GameInstance {
   private junk: Junk[] = [];
   private nextJunkId = 1;
   private wrenches: Array<{ level: number; x: number }> = wrenchSpots(1);
+  private bones = boneSpots(1);
   /** Where JB last stepped off a ladder: where he restarts after a hit. */
   private checkpoint: { level: number; x: number } = { level: START.level, x: START.x };
 
@@ -159,6 +169,7 @@ export class TowerTrouble implements GameInstance {
 
   constructor(host: GameHost) {
     this.host = host;
+    useTower(0);
     this.say("RESCUE THE GOOD BOY!", READY_SECONDS + 0.8);
   }
 
@@ -208,7 +219,11 @@ export class TowerTrouble implements GameInstance {
     ctx.rect(0, 0, WORLD_W, WORLD_H);
     ctx.clip();
 
-    drawScene(ctx);
+    drawScene(ctx, towerFor(this.stage));
+
+    for (const spot of this.bones) {
+      drawBone(ctx, spot.x, girderY(spot.level, spot.x) - 11 + Math.sin(this.time * 3 + spot.x) * 1.5);
+    }
 
     for (const spot of this.wrenches) {
       const bob = Math.sin(this.time * 4 + spot.x) * 2;
@@ -233,10 +248,12 @@ export class TowerTrouble implements GameInstance {
     if (p.wrench > 0) {
       ctx.fillStyle = "rgba(10,14,28,0.8)";
       ctx.fillRect(p.x - 10, p.y - 36, 20, 3);
-      ctx.fillStyle = "#46e0ff";
+      const ending = p.wrench < WRENCH_WARN && Math.floor(this.time * 8) % 2 === 0;
+      ctx.fillStyle = ending ? "#ff6b6b" : "#46e0ff";
       ctx.fillRect(p.x - 10, p.y - 36, 20 * (p.wrench / WRENCH_SECONDS), 3);
     }
 
+    if (!this.host.settings.reducedMotion) drawWeather(ctx, towerFor(this.stage), this.time);
     this.particles.render(ctx);
     this.drawPopups(ctx);
     this.drawBonus(ctx);
@@ -317,6 +334,7 @@ export class TowerTrouble implements GameInstance {
 
     if (p.wrench > 0) p.wrench = Math.max(0, p.wrench - dt);
     this.pickUpWrenches();
+    this.pickUpBones();
 
     this.bonusTimer -= dt;
     if (this.bonusTimer <= 0) {
@@ -369,6 +387,21 @@ export class TowerTrouble implements GameInstance {
       this.host.sfx("wrenchGet");
       this.say("WRENCH! SMASH THE JUNK", 1.4);
     }
+  }
+
+  private pickUpBones(): void {
+    const p = this.player;
+    if (p.mode === "climb") return;
+    const found = this.bones.find((spot) => spot.level === p.level && Math.abs(spot.x - p.x) < 11);
+    if (!found) return;
+    this.bones = this.bones.filter((spot) => spot !== found);
+    const last = this.bones.length === 0;
+    const points = POINTS.bone + (last ? POINTS.allBones : 0);
+    this.host.addScore(points);
+    this.host.sfx(last ? "dogBark" : "jumpScore");
+    this.floatText(`+${points}`, found.x, girderY(found.level, found.x) - 26);
+    this.particles.burst(found.x, girderY(found.level, found.x) - 11, "#fff3d6", 10, 60);
+    if (last) this.say("ALL THE BONES! GOOD BOY'S FAVORITE", 1.8);
   }
 
   // ----- The robot -----
@@ -473,11 +506,13 @@ export class TowerTrouble implements GameInstance {
 
   private nextStage(): void {
     this.stage += 1;
+    useTower(towerFor(this.stage));
     const d = difficulty(this.stage);
     this.player = newPlayer();
     this.checkpoint = { level: START.level, x: START.x };
     this.junk = [];
     this.wrenches = wrenchSpots(this.stage);
+    this.bones = boneSpots(this.stage);
     this.bonus = d.bonus;
     this.bonusTimer = BONUS_TICK_SECONDS;
     this.throwTimer = 1.6;
@@ -487,7 +522,7 @@ export class TowerTrouble implements GameInstance {
     this.jumpBuffer = 0;
     this.phase = "ready";
     this.phaseTimer = READY_SECONDS;
-    this.say(`STAGE ${this.stage}`, READY_SECONDS + 0.4);
+    this.say(`STAGE ${this.stage} · ${TOWERS[towerFor(this.stage)]!.name}`, READY_SECONDS + 0.4);
   }
 
   // ----- Input -----
@@ -669,10 +704,10 @@ export const towerModule: GameModule = {
   blurb: "Climb the girders, hop the junk, rescue the good boy from the Scrap King.",
   howToPlay: [
     "Use the D-pad to walk and climb. Press up or down near a ladder and JB walks over and grabs it.",
-    "Tap JUMP to hop rolling junk. Jump as it reaches you, or jump toward it for more room.",
-    "A jump goes the way you were heading when you took off. You can't turn in the air.",
+    "Tap JUMP to hop rolling junk, or jump toward it for more room. You can't turn in the air.",
+    "Pick up the dog bones for 200 points each, and 500 more for finding all three.",
     "Grab a wrench to smash junk for a few seconds. You can't climb while you're holding it.",
-    "Reach the roof to rescue the dog: a heart (up to five) plus whatever BONUS is left.",
+    "Reach the roof to rescue the dog: a heart (up to five) plus whatever BONUS is left. Then it's on to a new tower.",
     "Get hit and you lose a heart, but you restart on the girder you'd reached, not at the bottom.",
   ],
   accent: "#ff6a3d",

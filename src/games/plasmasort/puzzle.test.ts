@@ -21,8 +21,10 @@ import {
   isStuck,
   pour,
   pourCount,
+  pourPoints,
   scoreSolve,
   solve,
+  solveBig,
   speedBonus,
   starsFor,
   topRun,
@@ -108,6 +110,16 @@ describe("the solver", () => {
   });
 });
 
+describe("the big-rack solver", () => {
+  it("agrees with the plain search", () => {
+    for (let seed = 0; seed < 25; seed += 1) {
+      const { board, par } = generatePuzzle(seed * 77 + 5, 6);
+      assert.equal(solveBig(board), par, `seed ${seed}`);
+    }
+    assert.equal(solveBig([[1, 2, 1, 2], [2, 1, 2, 1]]), null);
+  });
+});
+
 describe("the daily deal", () => {
   it("is identical for the same seed", () => {
     const a = generatePuzzle(20727, 6);
@@ -145,26 +157,34 @@ describe("the daily deal", () => {
 
 describe("scoring", () => {
   it("pays full marks for par and takes 50 a pour after that", () => {
-    assert.equal(scoreSolve(19, 19, 9999), 1000);
-    assert.equal(scoreSolve(21, 19, 9999), 900);
+    assert.equal(pourPoints(19, 19), 1000);
+    assert.equal(pourPoints(21, 19), 900);
+    assert.equal(scoreSolve(21, 19, 60), 900 + speedBonus(60));
   });
 
   it("never pays less than the floor for a solved puzzle", () => {
-    assert.equal(scoreSolve(200, 19, 9999), 100);
+    assert.equal(pourPoints(200, 19), 100);
   });
 
-  it("adds a speed bonus that fades and never goes negative", () => {
-    assert.equal(speedBonus(10), 200);
-    assert.equal(speedBonus(45), 200);
-    assert.ok(speedBonus(120) < 200 && speedBonus(120) > 0);
-    assert.equal(speedBonus(300), 0);
-    assert.equal(speedBonus(5000), 0);
+  it("splits any two solves a second apart, at any speed people really play", () => {
+    for (let s = 10; s < 99; s += 1) {
+      assert.ok(speedBonus(s) > speedBonus(s + 1), `${s}s and ${s + 1}s tie`);
+    }
   });
 
-  it("values a pour above a minute of thinking", () => {
-    const quickButSloppy = scoreSolve(20, 19, 60);
-    const slowButPerfect = scoreSolve(19, 19, 120);
-    assert.ok(slowButPerfect > quickButSloppy);
+  it("adds a bonus that never goes negative and starts at 400", () => {
+    assert.equal(speedBonus(0), 400);
+    assert.equal(speedBonus(100), 200);
+    assert.ok(speedBonus(50_000) >= 0);
+  });
+
+  it("is never less than the bonus the boards were filled with before", () => {
+    const before = (s: number) => Math.round(200 * Math.max(0, Math.min(1, (300 - s) / 255)));
+    for (let s = 0; s < 400; s += 1) assert.ok(speedBonus(s) >= before(s) - 1, `${s}s`);
+  });
+
+  it("values a pour at about forty seconds of thinking", () => {
+    assert.ok(scoreSolve(19, 19, 95) > scoreSolve(20, 19, 60));
   });
 
   it("gives three stars for par, two for close, one for solved", () => {

@@ -17,6 +17,8 @@ import type { Board, Pour } from "./puzzle.ts";
 
 const KEY_DAILY = "hyperdrive.plasmasort.daily";
 const KEY_STREAK = "hyperdrive.plasmasort.streak";
+const KEY_WEEK = "hyperdrive.plasmasort.week";
+const KEY_LEVELS = "hyperdrive.plasmasort.levels";
 
 export interface DailyResult {
   score: number;
@@ -105,4 +107,81 @@ export function advanceStreak(streak: Streak, today: string, yesterday: string):
 /** The streak worth showing: a run that missed yesterday is over. */
 export function liveStreak(streak: Streak, today: string, yesterday: string): number {
   return streak.last === today || streak.last === yesterday ? streak.count : 0;
+}
+
+// ----- The weekly triple -----
+
+/** One week's three racks on this device. */
+export interface WeekProgress {
+  /** The Monday the week began. */
+  week: string;
+  /** Racks finished so far, in order. Three means the week is done. */
+  results: DailyResult[];
+  /** The rack in progress, saved after every pour like the daily. */
+  attempt: Pick<DailyAttempt, "board" | "pours" | "seconds" | "history"> | null;
+}
+
+export function loadWeek(week: string): WeekProgress {
+  const raw = readJson(KEY_WEEK) as Partial<WeekProgress> | null;
+  if (!raw || raw.week !== week || !Array.isArray(raw.results)) {
+    return { week, results: [], attempt: null };
+  }
+  const a = raw.attempt;
+  return {
+    week,
+    results: raw.results.slice(0, 3),
+    attempt:
+      a && Array.isArray(a.board)
+        ? {
+            board: a.board,
+            pours: typeof a.pours === "number" ? a.pours : 0,
+            seconds: typeof a.seconds === "number" ? a.seconds : 0,
+            history: Array.isArray(a.history) ? a.history : [],
+          }
+        : null,
+  };
+}
+
+export function saveWeek(progress: WeekProgress): void {
+  writeJson(KEY_WEEK, progress);
+}
+
+/** A week's score is its three racks added up. */
+export function weekTotal(results: readonly DailyResult[]): number {
+  return results.reduce((sum, r) => sum + r.score, 0);
+}
+
+// ----- Levels -----
+
+export interface LevelRecord {
+  stars: number;
+  /** Quickest solve at that many stars. */
+  seconds: number;
+}
+
+/** Solved levels by number. */
+export type LevelRecords = Record<string, LevelRecord>;
+
+export function loadLevels(): LevelRecords {
+  const raw = readJson(KEY_LEVELS);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: LevelRecords = {};
+  for (const [level, record] of Object.entries(raw as Record<string, Partial<LevelRecord> | null>)) {
+    if (record && typeof record.stars === "number" && typeof record.seconds === "number") {
+      out[level] = { stars: record.stars, seconds: record.seconds };
+    }
+  }
+  return out;
+}
+
+export function saveLevels(records: LevelRecords): void {
+  writeJson(KEY_LEVELS, records);
+}
+
+/** The records with a new solve added, keeping the better: stars first, then time. */
+export function withSolve(records: LevelRecords, level: number, solve: LevelRecord): LevelRecords {
+  const old = records[level];
+  const better =
+    !old || solve.stars > old.stars || (solve.stars === old.stars && solve.seconds < old.seconds);
+  return better ? { ...records, [level]: solve } : records;
 }

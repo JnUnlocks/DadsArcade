@@ -6,8 +6,9 @@
  * a fish rather than a borrowed circle. Vector art throughout, no assets.
  */
 
-import { COLS, Maze, ROWS } from "./maze";
-import type { Dir, JellyKind, JellyMode } from "./types";
+import { COLS, Maze, ROWS } from "./maze.ts";
+import type { Dir, JellyKind, JellyMode } from "./types.ts";
+import type { TreasureKind } from "./rules.ts";
 
 export const PALETTE = {
   water: "#062a45",
@@ -27,6 +28,14 @@ export const PALETTE = {
   frightened: "#4b6bff",
   frightenedFlash: "#f2f6ff",
 } as const;
+
+/** Each reef's water and walls, in the order of MAZES. */
+const THEMES = [
+  { water: "#0a3a5e", deep: "#04182a", wall: "#ff7a9c", light: "#ffb3c7", dark: "#b63e63" },
+  { water: "#0b4a45", deep: "#03201f", wall: "#3fb56b", light: "#a5efb4", dark: "#1d6e42" },
+  { water: "#2b2160", deep: "#0d0a26", wall: "#8f74f0", light: "#cfc0ff", dark: "#5338ad" },
+  { water: "#123c5c", deep: "#061521", wall: "#b57a45", light: "#f0c58d", dark: "#6f4522" },
+] as const;
 
 const JELLY_COLOR: Record<JellyKind, string> = {
   tailer: PALETTE.tailer,
@@ -59,10 +68,11 @@ export function drawWater(
   w: number,
   h: number,
   t: number,
+  theme = 0,
 ): void {
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, PALETTE.water);
-  g.addColorStop(1, PALETTE.waterDeep);
+  g.addColorStop(0, THEMES[theme]?.water ?? PALETTE.water);
+  g.addColorStop(1, THEMES[theme]?.deep ?? PALETTE.waterDeep);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
@@ -84,14 +94,17 @@ export function drawWater(
   ctx.restore();
 }
 
+/** The painted walls, kept until the reef or the screen changes. */
+let wallCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
 /**
  * Walls are drawn as full tiles so neighbours merge into continuous reef
  * banks. Insetting each tile individually left visible gaps between them and
  * the maze read as scattered blobs rather than corridors -- which also made
  * it genuinely harder to see which way you could turn.
  *
- * Corners are rounded only where they're actually exposed, so a long run of
- * wall stays a clean bar but a lone stub still looks like a rock.
+ * They never change during a level, so they're painted once and copied: the
+ * rims and speckles are far too many shapes to draw sixty times a second.
  */
 export function drawMaze(
   ctx: CanvasRenderingContext2D,
@@ -99,58 +112,117 @@ export function drawMaze(
   layout: Layout,
 ): void {
   const { tile } = layout;
+  const sharp = Math.max(1, ctx.getTransform().a);
+  const key = `${maze.index}|${tile}|${sharp}`;
+  if (wallCache?.key !== key) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(COLS * tile * sharp);
+    canvas.height = Math.ceil(ROWS * tile * sharp);
+    const c = canvas.getContext("2d");
+    if (c) {
+      c.scale(sharp, sharp);
+      paintWalls(c, maze, tile);
+    }
+    wallCache = { key, canvas };
+  }
+  ctx.drawImage(wallCache.canvas, layout.originX, layout.originY, COLS * tile, ROWS * tile);
+}
+
+function paintWalls(c: CanvasRenderingContext2D, maze: Maze, tile: number): void {
+  const theme = THEMES[maze.index] ?? THEMES[0];
   const r = tile * 0.42;
-  const isWall = (c: number, rr: number) => maze.tileAt(c, rr) === "wall";
-
-  for (let row = 0; row < ROWS; row += 1) {
-    for (let col = 0; col < COLS; col += 1) {
-      if (!isWall(col, row)) continue;
-      const x = layout.originX + col * tile;
-      const y = layout.originY + row * tile;
-
-      const up = isWall(col, row - 1);
-      const down = isWall(col, row + 1);
-      const left = isWall(col - 1, row);
-      const right = isWall(col + 1, row);
-
-      ctx.beginPath();
-      ctx.roundRect(x, y, tile, tile, [
-        up || left ? 0 : r,
-        up || right ? 0 : r,
-        down || right ? 0 : r,
-        down || left ? 0 : r,
-      ]);
-      ctx.fillStyle = PALETTE.coral;
-      ctx.fill();
-
-      // A lit top face wherever the wall is exposed to the water above.
-      if (!up) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x, y, tile, tile * 0.4, [
-          left ? 0 : r,
-          right ? 0 : r,
-          0,
-          0,
-        ]);
-        ctx.fillStyle = PALETTE.coralLight;
-        ctx.globalAlpha = 0.45;
-        ctx.fill();
-        ctx.restore();
+  // Off the edge counts as wall, so the border has no rim on its outside.
+  const isWall = (col: number, row: number) =>
+    col < 0 || col >= COLS ? true : maze.tileAt(col, row) === "wall";
+  const eachWall = (visit: (x: number, y: number, col: number, row: number) => void) => {
+    for (let row = 0; row < ROWS; row += 1) {
+      for (let col = 0; col < COLS; col += 1) {
+        if (isWall(col, row)) visit(col * tile, row * tile, col, row);
       }
     }
-  }
+  };
+  const corners = (col: number, row: number): number[] => {
+    const up = isWall(col, row - 1);
+    const down = isWall(col, row + 1);
+    const left = isWall(col - 1, row);
+    const right = isWall(col + 1, row);
+    return [up || left ? 0 : r, up || right ? 0 : r, down || right ? 0 : r, down || left ? 0 : r];
+  };
 
-  // The den gate, drawn after so it sits cleanly between its wall neighbours.
+  // A dark copy a touch lower gives the banks some height.
+  c.fillStyle = theme.dark;
+  eachWall((x, y, col, row) => {
+    c.beginPath();
+    c.roundRect(x, y + tile * 0.1, tile, tile, corners(col, row));
+    c.fill();
+  });
+  c.fillStyle = theme.wall;
+  eachWall((x, y, col, row) => {
+    c.beginPath();
+    // A hair of overlap, or the seams between tiles show on some screens.
+    c.roundRect(x, y, tile + (isWall(col + 1, row) ? 0.5 : 0), tile, corners(col, row));
+    c.fill();
+  });
+
+  // Lit along every top edge.
+  c.strokeStyle = theme.light;
+  c.lineWidth = Math.max(1, tile * 0.11);
+  c.lineCap = "round";
+  eachWall((x, y, col, row) => {
+    if (isWall(col, row - 1)) return;
+    c.beginPath();
+    c.moveTo(x + (isWall(col - 1, row) ? 0 : r), y + tile * 0.09);
+    c.lineTo(x + tile - (isWall(col + 1, row) ? 0 : r), y + tile * 0.09);
+    c.stroke();
+  });
+
+  // Something growing on the walls: polyps, kelp blades, crystals or planks.
+  // Placed by tile number, so they're the same every time.
+  eachWall((x, y, col, row) => {
+    const n = (col * 73 + row * 151 + maze.index * 29) % 97;
+    const at = (fx: number, fy: number) => ({ x: x + tile * fx, y: y + tile * fy });
+    c.globalAlpha = 0.55;
+    if (maze.index === 3) {
+      // Planks: a grain line and a nail.
+      c.fillStyle = theme.dark;
+      c.fillRect(x, y + tile * 0.5, tile, Math.max(0.8, tile * 0.06));
+      if (n % 3 === 0) {
+        const p = at(0.5, 0.3);
+        c.beginPath();
+        c.arc(p.x, p.y, tile * 0.06, 0, Math.PI * 2);
+        c.fill();
+      }
+      return;
+    }
+    if (n % 2 === 0) return;
+    c.fillStyle = n % 4 === 1 ? theme.light : theme.dark;
+    const p = at(0.3 + (n % 5) * 0.1, 0.42 + (n % 3) * 0.13);
+    c.beginPath();
+    if (maze.index === 1) {
+      c.ellipse(p.x, p.y, tile * 0.07, tile * 0.24, ((n % 7) - 3) * 0.2, 0, Math.PI * 2);
+    } else if (maze.index === 2) {
+      c.moveTo(p.x, p.y - tile * 0.2);
+      c.lineTo(p.x + tile * 0.12, p.y);
+      c.lineTo(p.x, p.y + tile * 0.2);
+      c.lineTo(p.x - tile * 0.12, p.y);
+      c.closePath();
+    } else {
+      c.arc(p.x, p.y, tile * (0.07 + (n % 3) * 0.03), 0, Math.PI * 2);
+    }
+    c.fill();
+  });
+  c.globalAlpha = 1;
+
+  // The den gate.
+  c.fillStyle = "#ffffff";
+  c.globalAlpha = 0.75;
   for (let row = 0; row < ROWS; row += 1) {
     for (let col = 0; col < COLS; col += 1) {
       if (maze.tileAt(col, row) !== "gate") continue;
-      const x = layout.originX + col * tile;
-      const y = layout.originY + row * tile;
-      ctx.fillStyle = PALETTE.coralLight;
-      ctx.fillRect(x, y + tile * 0.42, tile, tile * 0.16);
+      c.fillRect(col * tile, (row + 0.42) * tile, tile, tile * 0.16);
     }
   }
+  c.globalAlpha = 1;
 }
 
 export function drawItems(
@@ -203,7 +275,10 @@ export function drawRiley(
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(DIR_ANGLE[dir]);
+  // Facing left is a mirror image, not half a turn: turned, she swam upside
+  // down with her fin underneath.
+  if (dir === "left") ctx.scale(-1, 1);
+  else ctx.rotate(DIR_ANGLE[dir]);
 
   // Tail fin, behind the body.
   ctx.beginPath();
@@ -235,6 +310,25 @@ export function drawRiley(
   ctx.beginPath();
   ctx.arc(radius * 0.12, -radius * 0.42, radius * 0.17, 0, Math.PI * 2);
   ctx.fillStyle = "#20303f";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(radius * 0.18, -radius * 0.48, radius * 0.06, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  // She's Miss Riley, so: a bow.
+  ctx.fillStyle = "#ff5fa8";
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.18, -radius * 0.98);
+    ctx.lineTo(-radius * 0.18 + side * radius * 0.5, -radius * 1.32);
+    ctx.lineTo(-radius * 0.18 + side * radius * 0.5, -radius * 0.72);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(-radius * 0.18, -radius * 1.0, radius * 0.15, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffc1de";
   ctx.fill();
 
   ctx.restore();
@@ -274,6 +368,11 @@ export function drawJelly(
     ctx.lineTo(-radius, radius * 0.25);
     ctx.closePath();
     ctx.fillStyle = body;
+    ctx.fill();
+    // A shine on the dome, so it reads as jelly.
+    ctx.beginPath();
+    ctx.ellipse(-radius * 0.38, -radius * 0.66, radius * 0.24, radius * 0.12, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.fill();
 
     // Tentacles, waving.
@@ -351,15 +450,87 @@ export function drawPopup(
 ): void {
   ctx.save();
   ctx.globalAlpha = alpha;
+  ctx.strokeStyle = PALETTE.waterDeep;
+  ctx.lineWidth = 4;
   ctx.fillStyle = PALETTE.pearlGlow;
   ctx.font = '700 13px ui-monospace, "SF Mono", Menlo, monospace';
   ctx.textAlign = "center";
+  ctx.strokeText(text, x, y);
   ctx.fillText(text, x, y);
   ctx.restore();
 }
 
-/** A bonus seashell that drifts through the maze for a few seconds. */
-export function drawShell(
+/** The treasure that floats in for a few seconds, a better one each level. */
+export function drawTreasure(
+  ctx: CanvasRenderingContext2D,
+  kind: TreasureKind,
+  x: number,
+  y: number,
+  radius: number,
+): void {
+  if (kind === "shell") {
+    drawShell(ctx, x, y, radius);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(radius, radius);
+  ctx.lineJoin = "round";
+  if (kind === "starfish") {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? 1.1 : 0.48;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#ff8a3d";
+    ctx.strokeStyle = "#ff8a3d";
+    ctx.lineWidth = 0.3;
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = "#ffd2a8";
+    for (let i = 0; i < 5; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === "key") {
+    ctx.strokeStyle = "#ffd84d";
+    ctx.lineWidth = 0.32;
+    ctx.beginPath();
+    ctx.arc(-0.6, 0, 0.42, 0, Math.PI * 2);
+    ctx.moveTo(-0.18, 0);
+    ctx.lineTo(1.1, 0);
+    ctx.moveTo(0.6, 0);
+    ctx.lineTo(0.6, 0.5);
+    ctx.moveTo(1.0, 0);
+    ctx.lineTo(1.0, 0.5);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#ffd84d";
+    ctx.beginPath();
+    ctx.moveTo(-1, 0.7);
+    ctx.lineTo(-1.1, -0.6);
+    ctx.lineTo(-0.5, 0);
+    ctx.lineTo(0, -0.95);
+    ctx.lineTo(0.5, 0);
+    ctx.lineTo(1.1, -0.6);
+    ctx.lineTo(1, 0.7);
+    ctx.closePath();
+    ctx.fill();
+    for (const [gx, tint] of [[-0.55, "#ff5470"], [0, "#54e0ff"], [0.55, "#3ddc84"]] as const) {
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.arc(gx, 0.4, 0.17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawShell(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
