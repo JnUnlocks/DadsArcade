@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { CATEGORIES } from "./words.ts";
+import { STATES } from "./states.ts";
+import { CATEGORIES as THEMES } from "./words.ts";
+
+const CATEGORIES = [...THEMES, ...STATES];
 
 /** Folds case, punctuation and a leading "The" so "The Lorax" and "lorax" collide. */
 function normalize(word: string): string {
@@ -43,6 +46,22 @@ describe("Pass the Disc word lists", () => {
     it(`${cat.label} has no blank or padded words`, () => {
       for (const word of cat.words) assert.equal(word, word.trim());
       assert.ok(cat.words.every((w) => w.length > 0));
+    });
+  }
+
+  for (const state of STATES) {
+    // The fact is there to be read out loud, and saying part of the word is
+    // against the rules, so none may give it away.
+    it(`${state.label} has a legal fact for every word`, () => {
+      const parts = (text: string): string[] =>
+        normalize(text.replace(/[-']/g, " ")).split(" ").filter((w) => w.length > 3).map((w) => w.replace(/(es|s)$/, ""));
+      const bad: string[] = [];
+      for (const word of state.words) {
+        const fact = state.facts?.[word] ?? "";
+        const said = new Set(parts(fact));
+        if (!fact || fact.length > 75 || parts(word).some((w) => said.has(w))) bad.push(`${word} | ${fact}`);
+      }
+      assert.deepEqual(bad, []);
     });
   }
 });

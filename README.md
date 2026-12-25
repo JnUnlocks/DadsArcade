@@ -156,6 +156,10 @@ writes beside the pack (so the Worker never loads the whole pack;
 days out (red from 7), and Ops lists everything tracked. Another dated
 content source goes in `TRACKED` there.
 
+**On a phone** (v0.71.0) `/admin` works like an app: tabs along the bottom,
+every table a stack of cards, and each feedback note in full. The Feedback
+badge counts notes this device hasn't opened the tab for since they came in.
+
 **Alerts when a note comes in** (v0.70.0): the switch on `/admin`'s Feedback
 tab signs that phone or computer up (`worker/alerts.ts`, table
 `note_alerts`). Saving a note sends it an empty web push, signed with the
@@ -205,6 +209,8 @@ Emulators can't tell you how the controls feel. Worth doing once:
       junk coming down a ladder is visible in time.
 - [ ] Brickfall: the music starts, and **Settings → Music** silences it without
       silencing the sound effects. Leaving the game stops it.
+- [ ] Pass the Disc: STATE FACTS opens six states under it, each card shows a
+      fact under the word, and the fact is covered on every pass
 - [ ] Pass the Disc: pause mid-round and resume — the phrase, timer and score are
       exactly where you left them. There's no numeral for time left anywhere
       on screen, only the bar.

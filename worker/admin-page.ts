@@ -16,6 +16,10 @@
  * acting on. Games, Players and Geo are the deep dives, Feedback is the notes
  * themselves, and Ops holds capacity and the raw lists.
  *
+ * On a phone the tabs sit along the bottom like an app's, and every table
+ * turns into a stack of cards (see `tbody`), so nothing hides off to the side.
+ * Feedback is cards at every size: the note is the point, so it gets the room.
+ *
  * NOTE: this whole page is one template literal. Inside it, avoid backticks,
  * dollar-brace and backslashes, and write the inline JS with plain string
  * concatenation.
@@ -25,7 +29,8 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0f1a" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Dad's Arcade — Admin</title>
 <link rel="manifest" href="/admin.webmanifest" />
@@ -130,6 +135,54 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   .chip button { margin: 0; padding: 0 6px; background: transparent; color: var(--dim); font-size: 14px; line-height: 1; }
   .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin: 0; cursor: pointer; }
   .switch input { width: 18px; height: 18px; }
+
+  .tabs button .ico { display: none; }
+  .more { width: 100%; margin: 8px 0 0; background: var(--card); border: 1px solid var(--line); color: var(--accent); font-size: 13px; }
+  tr.extra { display: none; }
+  .table-wrap.all tr.extra { display: table-row; }
+  .note { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 10px; }
+  .note.new { border-color: var(--warn); }
+  .note .head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+  .note .who { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 26px; padding: 0 8px; border-radius: 999px;
+    background: rgba(76,141,255,.2); color: #dbe7ff; font-size: 12px; font-weight: 700; }
+  .note .when { margin-left: auto; white-space: nowrap; }
+  .note .body { margin: 10px 0; font-size: 17px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note .foot { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+  .note .foot b { color: var(--text); font-weight: 600; }
+
+  @media (max-width: 639px) {
+    body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
+    .top { position: static; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+    .top h1 { font-size: 17px; }
+    #status { width: 100%; order: 5; margin: 0; }
+    #refresh { margin-left: auto; }
+    .top button.small { min-height: 36px; padding: 6px 12px; }
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; gap: 0; overflow: visible;
+      background: #0e1321; border-top: 1px solid var(--line); padding: 6px 4px calc(env(safe-area-inset-bottom, 0px) + 6px); }
+    .tabs button { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 0; border: none; border-radius: 10px;
+      font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+    .tabs button .ico { display: block; width: 22px; height: 22px; }
+    .tabs button.on { color: #fff; }
+    .tabs button.on .ico { color: var(--accent); }
+    .tabs .badge { position: absolute; top: 0; left: calc(50% + 6px); margin: 0; min-width: 17px; line-height: 17px; padding: 0 4px; }
+
+    /* Tables become cards: the first cell is the title, the rest are labeled. */
+    .table-wrap { overflow: visible; border: none; border-radius: 0; }
+    .table-wrap thead { display: none; }
+    .table-wrap table, .table-wrap tbody { display: block; }
+    .table-wrap tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; background: var(--card);
+      border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+    .table-wrap tr.extra { display: none; }
+    .table-wrap.all tr.extra { display: grid; }
+    .table-wrap td { display: block; padding: 0; border: none; white-space: normal; overflow-wrap: anywhere; min-width: 0; font-size: 14px; }
+    .table-wrap td.num { text-align: left; }
+    .table-wrap td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--dim); }
+    .table-wrap td:first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
+    .table-wrap td.wide { grid-column: 1 / -1; }
+    .table-wrap td.half { grid-column: span 2; }
+    .table-wrap td:first-child::before { display: none; }
+    .table-wrap td .small { min-height: 34px; }
+  }
 </style>
 </head>
 <body>
@@ -148,18 +201,18 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 <div id="dashboard">
   <div class="top">
     <div class="row">
-      <h1 style="margin-bottom:0">Dad's Arcade — Admin</h1>
+      <h1 style="margin-bottom:0">Dad's Arcade</h1>
       <span id="status"></span>
       <button id="refresh" class="small">Refresh</button>
       <button id="logout" class="small">Log out</button>
     </div>
     <div class="tabs" id="tabs">
-      <button data-tab="overview">Overview</button>
-      <button data-tab="games">Games</button>
-      <button data-tab="players">Players</button>
-      <button data-tab="geo">Geo</button>
-      <button data-tab="feedback">Feedback<span class="badge" id="fbBadge" hidden></span></button>
-      <button data-tab="ops">Ops</button>
+      <button data-tab="overview"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Overview</button>
+      <button data-tab="games"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 0 9c-2 0-3-2-5-2s-3 2-5 2a5 5 0 0 1 0-9zM8 11v3M6.5 12.5h3M16 12.5h.01"/></svg>Games</button>
+      <button data-tab="players"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M19 15c2 1 3 3 3 6"/></svg>Players</button>
+      <button data-tab="geo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13zM12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>Geo</button>
+      <button data-tab="feedback"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg>Feedback<span class="badge" id="fbBadge" hidden></span></button>
+      <button data-tab="ops"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Ops</button>
     </div>
     <div class="scope" id="scope"></div>
   </div>
@@ -184,7 +237,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     </div>
 
     <h2>Day by day — last 14 days</h2>
-    <div class="table-wrap"><table id="daysTable"><thead><tr>
+    <div class="table-wrap" data-show="7"><table id="daysTable"><thead><tr>
       <th>Day</th><th class="num">Devices</th><th class="num">New</th><th class="num">Plays</th><th class="num">Runs</th><th>Most played</th>
     </tr></thead><tbody></tbody></table></div>
 
@@ -207,7 +260,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 
     <h2>Games</h2>
     <p class="hint">Plays = games started. Runs = scores saved. Finish = runs ÷ plays, last 7 days. Trend = saved runs per day, last 14 days. Players = distinct initials; devices is usually higher because Safari and the home-screen app count separately.</p>
-    <div class="table-wrap"><table id="gamesTable"><thead><tr>
+    <div class="table-wrap" data-show="12"><table id="gamesTable"><thead><tr>
       <th>Game</th><th>Trend 14d</th><th class="num">Plays 7d</th><th class="num">Today</th><th class="num">Devices 7d</th>
       <th class="num">Runs 7d</th><th class="num">Finish</th><th class="num">Runs all</th>
       <th class="num">Players</th><th class="num">Devices all</th>
@@ -215,7 +268,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 
     <h2>Daily boards</h2>
     <div id="dailyEmpty" class="muted" style="display:none">No daily board scores yet.</div>
-    <div class="table-wrap" id="dailyWrap"><table id="dailyTable"><thead><tr>
+    <div class="table-wrap" id="dailyWrap" data-show="7"><table id="dailyTable"><thead><tr>
       <th>Board</th><th class="num">Runs</th><th class="num">Devices</th><th class="num">Games</th><th>Last played</th>
     </tr></thead><tbody></tbody></table></div>
   </section>
@@ -229,13 +282,13 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
 
     <h2>Everyone</h2>
     <p class="hint">One row per set of initials. Last seen and active days come from saved runs in the last 90 days. Tap Mine on your own initials to leave them out of the numbers.</p>
-    <div class="table-wrap"><table id="playersTable"><thead><tr>
+    <div class="table-wrap" data-show="12"><table id="playersTable"><thead><tr>
       <th>Player</th><th>Status</th><th>Last seen</th><th class="num">Days (30d)</th>
       <th class="num">Runs 7d</th><th class="num">Runs all</th><th class="num">Games</th><th class="num">Devices</th>
     </tr></thead><tbody></tbody></table></div>
 
-    <h2>Recent scores (50)</h2>
-    <div class="table-wrap"><table id="scoresTable"><thead><tr>
+    <h2>Recent scores</h2>
+    <div class="table-wrap" data-show="10"><table id="scoresTable"><thead><tr>
       <th>When</th><th>Game</th><th>Initials</th><th class="num">Score</th><th>Board</th><th></th>
     </tr></thead><tbody></tbody></table></div>
   </section>
@@ -257,7 +310,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
       </div>
 
       <h2>States and regions</h2>
-      <div class="table-wrap"><table id="regionsTable"><thead><tr>
+      <div class="table-wrap" data-show="10"><table id="regionsTable"><thead><tr>
         <th>Region</th><th>Country</th><th></th><th class="num">Devices 30d</th><th class="num">7d</th><th class="num">Plays 30d</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
@@ -271,9 +324,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
       <button id="alertTest" class="small" style="margin-top:10px" hidden>Send a test alert</button>
     </div>
     <p class="hint" id="fbHint"></p>
-    <div class="table-wrap"><table id="feedbackTable"><thead><tr>
-      <th>When</th><th>Initials</th><th>Game</th><th>Note</th><th>Version</th><th>Screen</th>
-    </tr></thead><tbody></tbody></table></div>
+    <div id="notes"></div>
   </section>
 
   <section class="tab" id="tab-ops">
@@ -304,6 +355,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   "use strict";
   var STORAGE_KEY = "dads-arcade-admin-token";
   var INCLUDE_KEY = "dads-arcade-admin-include-mine";
+  var READ_KEY = "dads-arcade-admin-notes-read";
   var DAY = 86400000;
   var ACCENT = "#4c8dff", GOOD = "#3ecf8e", DIM = "#93a0b4", LINE = "#232b40";
 
@@ -312,7 +364,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   var tokenInput = document.getElementById("token");
   var loginError = document.getElementById("loginError");
   var statusEl = document.getElementById("status");
-  var lastData = null;
+  var lastData = null, loadedAt = 0;
 
   // ---- small helpers ----
   function esc(value) {
@@ -324,7 +376,37 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   function td(text) { return "<td>" + esc(text) + "</td>"; }
   function tdn(n) { return "<td class='num'>" + esc(fmtNum(n)) + "</td>"; }
   function emptyRow(cols, text) { return "<tr><td colspan='" + cols + "' class='muted'>" + esc(text) + "</td></tr>"; }
-  function tbody(id, html) { document.querySelector("#" + id + " tbody").innerHTML = html; }
+  // Fills a table. Each cell also gets its column's name, which is what a phone
+  // shows above the number once the row is a card. A wrap with data-show keeps
+  // the rest of a long list behind a button.
+  function tbody(id, html) {
+    var table = document.getElementById(id), wrap = table.parentNode;
+    var body = table.querySelector("tbody");
+    body.innerHTML = html;
+    var heads = Array.prototype.map.call(table.querySelectorAll("th"), function (h) { return h.textContent; });
+    var show = Number(wrap.dataset.show) || Infinity, count = body.rows.length;
+    Array.prototype.forEach.call(body.rows, function (row, n) {
+      if (n >= show) row.className += " extra";
+      Array.prototype.forEach.call(row.cells, function (cell, i) { if (heads[i]) cell.dataset.l = heads[i]; });
+    });
+    var btn = document.getElementById(id + "More");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = id + "More";
+      btn.className = "more";
+      btn.addEventListener("click", function () { wrap.classList.add("all"); btn.hidden = true; });
+      wrap.parentNode.insertBefore(btn, wrap.nextSibling);
+    }
+    btn.hidden = count <= show || wrap.classList.contains("all");
+    btn.textContent = "Show all " + count;
+  }
+  // Ids that aren't just the game's name with dashes in it.
+  var GAME_NAMES = { "black-disc": "Pass the Disc", "prize-drop": "Dad's Prize Drop", "crossword": "Mom Mom's Crossword",
+    "riley-reef": "Miss Riley's Reef", "riley-slime-shop": "Riley's Slime Shop", "mallard-challenge": "Nathan's Mallard Challenge",
+    "snake": "JB's Hyper Snake", "tower-trouble": "JB's Tower Trouble", "family-face-off": "Family Face-Off" };
+  function gameName(id) {
+    return GAME_NAMES[id] || String(id || "").split("-").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  }
   function sum(arr) { return arr.reduce(function (t, v) { return t + (v || 0); }, 0); }
   function ago(ms, now) {
     if (!ms) return "—";
@@ -625,7 +707,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
       var day = s.days30[i], tg = s.topGame[day];
       var label = new Date(day + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
       html += "<tr>" + td(label + (i === n - 1 ? " (so far)" : "")) + tdn(s.devices[i]) + tdn(s.fresh[i]) + tdn(s.plays[i]) + tdn(s.runs[i]) +
-        td(tg ? tg.gameId + " · " + fmtNum(tg.plays) : "—") + "</tr>";
+        "<td class='wide'>" + esc(tg ? gameName(tg.gameId) + " · " + fmtNum(tg.plays) : "—") + "</td>" + "</tr>";
     }
     tbody("daysTable", html || emptyRow(6, "No plays recorded yet."));
   }
@@ -744,7 +826,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   function renderGames(d) {
     tbody("gamesTable", (d.games || []).map(function (r) {
       var finish = r.plays7d ? Math.round((r.runs7d / r.plays7d) * 100) + "%" : "—";
-      return "<tr>" + td(r.gameId) + "<td>" + spark((d.gameRuns && d.gameRuns[r.gameId]) || [], 80, 22, ACCENT) + "</td>" +
+      return "<tr>" + td(gameName(r.gameId)) + "<td class='half'>" + spark((d.gameRuns && d.gameRuns[r.gameId]) || [], 80, 22, ACCENT) + "</td>" +
         tdn(r.plays7d) + tdn(r.playsToday) + tdn(r.activeDevices7d) +
         tdn(r.runs7d) + "<td class='num'>" + finish + "</td>" + tdn(r.runsAllTime) +
         tdn(r.playersAllTime) + tdn(r.devicesAllTime) + "</tr>";
@@ -791,52 +873,67 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     tbody(id, rows.map(function (r) { return "<tr>" + td(r[a]) + tdn(r[b]) + "</tr>"; }).join("") || emptyRow(2, emptyText));
   }
 
-  function renderDaily(rows) {
+  function renderDaily(rows, now) {
     var empty = document.getElementById("dailyEmpty");
     var wrap = document.getElementById("dailyWrap");
     empty.style.display = rows.length ? "none" : "block";
     wrap.style.display = rows.length ? "block" : "none";
     tbody("dailyTable", rows.map(function (r) {
-      return "<tr>" + td(r.boardId) + tdn(r.scores) + tdn(r.uniqueDevices) + tdn(r.games) + td(fmtTime(r.lastPlayed)) + "</tr>";
+      return "<tr>" + td(r.boardId) + tdn(r.scores) + tdn(r.uniqueDevices) + tdn(r.games) + td(ago(r.lastPlayed, now)) + "</tr>";
     }).join(""));
   }
 
-  function renderScores(rows) {
+  function renderScores(rows, now) {
     tbody("scoresTable", rows.map(function (r) {
-      return "<tr" + (r.mine ? " class='dim'" : "") + ">" + td(fmtTime(r.createdAt)) + td(r.gameId) + td(r.initials + (r.mine ? " (mine)" : "")) + tdn(r.score) + td(r.boardId) +
-        "<td><button class='small' data-del='" + esc(r.id) + "' data-label='" + esc(r.initials + " " + r.score + " on " + r.gameId) + "'>Delete</button></td></tr>";
+      return "<tr" + (r.mine ? " class='dim'" : "") + ">" + "<td title='" + esc(fmtTime(r.createdAt)) + "'>" + esc(ago(r.createdAt, now)) + "</td><td class='half'>" + esc(gameName(r.gameId)) + "</td>" +
+        td(r.initials + (r.mine ? " (mine)" : "")) + tdn(r.score) + "<td class='half'>" + esc(r.boardId) + "</td>" +
+        "<td class='half'><button class='small' data-del='" + esc(r.id) + "' data-label='" + esc(r.initials + " " + r.score + " on " + gameName(r.gameId)) + "'>Delete</button></td></tr>";
     }).join("") || emptyRow(6, "No scores yet."));
   }
 
-  function renderFeedback(d) {
-    var rows = d.feedback || [], n = d.feedback7d || 0;
-    var weekAgo = d.generatedAt - 7 * DAY;
+  // A note is new until the Feedback tab has been opened on this device. On a
+  // device that never has, that means the last 7 days.
+  var readBefore = Number(localStorage.getItem(READ_KEY)) || 0;
+  function showUnread(n, any) {
     var badge = document.getElementById("fbBadge");
     badge.hidden = !n;
     badge.textContent = n;
     var callout = document.getElementById("fbCallout");
     callout.className = "callout" + (n ? " hot" : "");
     callout.innerHTML = n
-      ? "<b>" + fmtNum(n) + "</b><span>new feedback note" + (n === 1 ? "" : "s") + " in the last 7 days</span><span class='go'>Read</span>"
-      : "<span>No new feedback in the last 7 days.</span>" + (rows.length ? "<span class='go'>Older notes</span>" : "");
-    document.getElementById("fbHint").textContent = fmtNum(n) + " in the last 7 days. Newest first, the latest 30; " +
-      "notes from the last 7 days are marked New.";
-    tbody("feedbackTable", rows.map(function (r) {
-      var version = "—", screen = "—", game = "—", kind = "";
-      if (r.context) {
-        try {
-          var p = JSON.parse(r.context); version = p.v || "—"; screen = p.screen || "—";
-          // Notes sent from a game's pause screen say which game, where in it, and what kind.
-          if (p.game) game = p.game + (p.at ? " · " + p.at : "");
-          if (p.kind) kind = p.kind === "bug" ? "Bug" : p.kind === "idea" ? "Idea" : p.kind === "love" ? "Love it" : "";
-        }
-        catch (e) { screen = r.context; }
-      }
-      var fresh = r.createdAt >= weekAgo;
-      return "<tr>" + "<td>" + (fresh ? "<span class='pill warn'>New</span> " : "") + esc(ago(r.createdAt, d.generatedAt)) + "</td>" +
-        td(r.initials || "—") + "<td>" + (kind ? "<span class='pill'>" + esc(kind) + "</span> " : "") + esc(game) + "</td>" +
-        "<td class='msg'>" + esc(r.message) + "</td>" + td(version) + td(screen) + "</tr>";
-    }).join("") || emptyRow(6, "No feedback yet."));
+      ? "<b>" + fmtNum(n) + "</b><span>feedback note" + (n === 1 ? "" : "s") + " you haven't read</span><span class='go'>Read</span>"
+      : "<span>No new feedback.</span>" + (any ? "<span class='go'>Older notes</span>" : "");
+  }
+  // The notes on screen keep their New mark until the next visit.
+  function markRead() {
+    if (!lastData || currentTab() !== "feedback" || document.hidden) return;
+    localStorage.setItem(READ_KEY, String(lastData.generatedAt));
+    showUnread(0, (lastData.feedback || []).length > 0);
+  }
+
+  function renderFeedback(d) {
+    var rows = d.feedback || [], n = d.feedback7d || 0;
+    readBefore = Math.max(readBefore, currentTab() === "feedback" ? 0 : Number(localStorage.getItem(READ_KEY)) || 0);
+    var since = readBefore || d.generatedAt - 7 * DAY;
+    showUnread(rows.filter(function (r) { return r.createdAt > since; }).length, rows.length > 0);
+    document.getElementById("fbHint").textContent = fmtNum(n) + " in the last 7 days. Newest first, the latest 30.";
+    document.getElementById("notes").innerHTML = rows.map(function (r) {
+      var c = {};
+      try { c = JSON.parse(r.context) || {}; } catch (e) { c = { screen: r.context }; }
+      // Notes sent from a game's pause screen say which game, where in it, and what kind.
+      var kind = c.kind === "bug" ? "Bug" : c.kind === "idea" ? "Idea" : c.kind === "love" ? "Love it" : "";
+      var tone = c.kind === "bug" ? " bad" : c.kind === "love" ? " ok" : " quiet";
+      var fresh = r.createdAt > since;
+      var foot = [];
+      if (c.game) foot.push("<b>" + esc(gameName(c.game)) + "</b>" + (c.at ? " · " + esc(c.at) : ""));
+      if (c.v) foot.push("v" + esc(c.v));
+      if (c.screen) foot.push("screen " + esc(c.screen));
+      return "<article class='note" + (fresh ? " new" : "") + "'><div class='head'><span class='who'>" + esc(r.initials || "?") + "</span>" +
+        (fresh ? "<span class='pill warn'>New</span>" : "") + (kind ? "<span class='pill" + tone + "'>" + kind + "</span>" : "") +
+        "<span class='when' title='" + esc(fmtTime(r.createdAt)) + "'>" + esc(ago(r.createdAt, d.generatedAt)) + "</span></div>" +
+        "<div class='body'>" + esc(r.message) + "</div>" + (foot.length ? "<div class='foot'>" + foot.join(" · ") + "</div>" : "") + "</article>";
+    }).join("") || "<div class='card muted'>No feedback yet.</div>";
+    markRead();
   }
 
   // Content that runs out on a date (worker/runway.ts): Overview warns from
@@ -848,9 +945,9 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     function left(i) { return i.daysLeft < 0 ? "ran out" : i.daysLeft === 0 ? "last day today" : i.daysLeft + " day" + (i.daysLeft === 1 ? "" : "s") + " left"; }
     var pill = { ok: "", soon: "warn", urgent: "bad", out: "bad" };
     tbody("runwayTable", items.map(function (i) {
-      return "<tr>" + td(i.name) + td(day(i.lastDate)) +
-        "<td class='num'>" + (pill[i.level] ? "<span class='pill " + pill[i.level] + "'>" + esc(left(i)) + "</span>" : esc(String(i.daysLeft))) + "</td>" +
-        td(i.fix) + "</tr>";
+      return "<tr>" + td(i.name) + "<td class='half'>" + esc(day(i.lastDate)) + "</td>" +
+        "<td class='num half'>" + (pill[i.level] ? "<span class='pill " + pill[i.level] + "'>" + esc(left(i)) + "</span>" : esc(String(i.daysLeft))) + "</td>" +
+        "<td class='wide'>" + esc(i.fix) + "</td></tr>";
     }).join("") || emptyRow(4, "Nothing tracked."));
     var worst = items[0];
     var callout = document.getElementById("runwayCallout");
@@ -875,11 +972,11 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     renderGeo(d);
     renderPlayers(d);
     renderGames(d);
-    renderDaily(d.dailyBoards || []);
+    renderDaily(d.dailyBoards || [], d.generatedAt);
     renderSimple("versionsTable", d.versions || [], "version", "devices", "No plays recorded yet.");
     renderSimple("rejectTable", d.rejections || [], "reason", "n", "None — good.");
     renderCapacity(d.capacity || {});
-    renderScores(d.recentScores || []);
+    renderScores(d.recentScores || [], d.generatedAt);
     renderFeedback(d);
   }
 
@@ -897,6 +994,7 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
       b.className = b.dataset.tab === name ? "on" : "";
     });
     if (scroll) window.scrollTo(0, 0);
+    markRead();
     if (lastData && lastData._series) renderCharts(lastData, lastData._series);
   }
   document.getElementById("tabs").addEventListener("click", function (event) {
@@ -913,19 +1011,21 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
   var homeCard = document.getElementById("homeCard");
   function loadHome() {
     api("GET", "/api/admin/home").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+      var pin = document.getElementById("pinGame");
+      if (pin && pin.value) return; // halfway through typing one
       if (!h) { homeCard.innerHTML = "<span class='muted'>Couldn't load the home screen picks.</span>"; return; }
       var spots = h.top.map(function (id, i) {
-        return "<li>" + (i === 0 ? "<b>Featured:</b> " : "") + esc(id) + "</li>";
+        return "<li>" + (i === 0 ? "<b>Featured:</b> " : "") + esc(gameName(id)) + "</li>";
       }).join("");
-      var options = h.games.map(function (id) { return "<option value='" + esc(id) + "'></option>"; }).join("");
+      var options = h.games.map(function (id) { return "<option value='" + esc(id) + "'>" + esc(gameName(id)) + "</option>"; }).join("");
       homeCard.innerHTML =
         "<p class='hint' style='margin-top:0'>Week of " + esc(shortDay(h.week)) + ". Changes Monday at midnight New York time. " +
         "Spots 2–4 are the most played of the last 14 days, shuffled.</p>" +
         "<ol style='margin:0 0 10px 18px;padding:0'>" + spots + "</ol>" +
         (h.pinned
-          ? "<p style='margin:0 0 8px'>📌 <b>" + esc(h.pin) + "</b> is pinned to Featured. Without the pin it would be " + esc(h.rotation) + ".</p>" +
+          ? "<p style='margin:0 0 8px'>📌 <b>" + esc(gameName(h.pin)) + "</b> is pinned to Featured. Without the pin it would be " + esc(gameName(h.rotation)) + ".</p>" +
             "<button id='unpinFeatured'>Unpin</button>"
-          : "<p class='hint' style='margin:0 0 8px'>Featured is taking turns: " + esc(h.rotation) + " this week. Pin a game to hold spot 1 until you unpin it. Sudoku can't be Featured. A game that isn't out yet can be typed in; phones keep the rotation's pick until they have it.</p>" +
+          : "<p class='hint' style='margin:0 0 8px'>Featured is taking turns: " + esc(gameName(h.rotation)) + " this week. Pin a game to hold spot 1 until you unpin it. Sudoku can't be Featured. A game that isn't out yet can be typed in; phones keep the rotation's pick until they have it.</p>" +
             "<input id='pinGame' list='pinGames' placeholder='game id, e.g. plasma-sort' autocapitalize='off' spellcheck='false' style='max-width:220px'/>" +
             "<datalist id='pinGames'>" + options + "</datalist> <button id='pinFeatured'>Pin to Featured</button>") +
         "<p class='hint' style='margin:8px 0 0'>Phones pick up a change within 15 minutes.</p>";
@@ -939,7 +1039,8 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
       if (!id) return;
       btn.disabled = true;
       api("POST", "/api/admin/featured", { gameId: id }).then(function (r) {
-        statusEl.textContent = r.ok ? "Pinned " + id + " to Featured." : "Couldn't pin (" + r.status + ")";
+        document.getElementById("pinGame").value = "";
+        statusEl.textContent = r.ok ? "Pinned " + gameName(id) + " to Featured." : "Couldn't pin (" + r.status + ")";
         loadHome();
       });
     } else if (btn.id === "unpinFeatured") {
@@ -981,7 +1082,8 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
         render(d);
         loadHome();
         checkAlerts();
-        statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
+        loadedAt = Date.now();
+        statusEl.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       })
       .catch(function () { statusEl.textContent = "Couldn't reach the server."; });
   }
@@ -1070,6 +1172,10 @@ export const ADMIN_PAGE_HTML = `<!doctype html>
     if (event.key === "Enter") document.getElementById("unlock").click();
   });
   document.getElementById("refresh").addEventListener("click", load);
+  // Opened again from the Home Screen: a minute-old page is fine, older isn't.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && lastData && Date.now() - loadedAt > 60000) load();
+  });
   document.getElementById("logout").addEventListener("click", function () {
     localStorage.removeItem(STORAGE_KEY);
     tokenInput.value = "";

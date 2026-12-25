@@ -38,7 +38,11 @@ import type { SoundName } from "../../core/audio.ts";
 import type { GameHost, GameInstance, GameModule, HudState } from "../../core/game.ts";
 import type { InputSnapshot } from "../../core/input.ts";
 import { drawDiscIcon } from "./render.ts";
+import { STATE_FACTS, STATES } from "./states.ts";
 import { CATEGORIES, type DiscCategory } from "./words.ts";
+
+/** Every deck words are drawn from: the themes, then one per state. */
+const DECKS: readonly DiscCategory[] = [...CATEGORIES, ...STATES];
 
 /** "Play to" choices: first team to this many points wins the match. */
 const TARGETS = [5, 7, 10] as const;
@@ -143,6 +147,10 @@ export class BlackDisc implements GameInstance {
 
   private teamRefs!: [TeamRefs, TeamRefs];
   private readonly categoryButtons: HTMLButtonElement[] = [];
+  private readonly stateButtons: HTMLButtonElement[] = [];
+  private statePickerEl!: HTMLElement;
+  /** The state to go back to when State Facts is picked again. */
+  private stateId = STATES[0]!.id;
   private durationSelect!: HTMLSelectElement;
   private targetSelect!: HTMLSelectElement;
   private readonly nameInputs: HTMLInputElement[] = [];
@@ -158,6 +166,7 @@ export class BlackDisc implements GameInstance {
   private coverEl!: HTMLButtonElement;
   private coverLabelEl!: HTMLElement;
   private phraseEl!: HTMLElement;
+  private factEl!: HTMLElement;
   private categoryTagEl!: HTMLElement;
   private gotItButton!: HTMLButtonElement;
   private ruleBreakButton!: HTMLButtonElement;
@@ -393,6 +402,19 @@ export class BlackDisc implements GameInstance {
     this.refreshTargetOptions();
     this.host.sfx("uiMove");
     if (this.scores[index] >= this.target) this.celebrate(index);
+    else if (this.phase === "result" && this.nextButton.hidden && !this.isWon()) {
+      // The winning point was a slip of the thumb: play on.
+      this.clearCelebration();
+      this.resultLabelEl.textContent = "SCORE FIXED";
+      this.resultTitleEl.textContent = "Game on!";
+      this.resultTextEl.textContent = `${this.teamName(0)} ${this.scores[0]} — ${this.scores[1]} ${this.teamName(1)}.`;
+      this.nextButton.hidden = false;
+      this.newGameButton.textContent = "NEW GAME";
+    }
+  }
+
+  private isWon(): boolean {
+    return Math.max(this.scores[0], this.scores[1]) >= this.target;
   }
 
   // ----- Phrase draw -----
@@ -417,8 +439,16 @@ export class BlackDisc implements GameInstance {
     if (word === undefined) return;
     seen.add(word);
     saveSeen(this.seen);
+    this.showWord(word);
+  }
+
+  /** Puts a word on the card, with its fact when the deck has them. */
+  private showWord(word: string): void {
+    const cat = findCategory(this.category);
     this.phraseEl.textContent = word;
-    this.categoryTagEl.textContent = cat.label;
+    this.factEl.textContent = cat.facts?.[word] ?? "";
+    this.factEl.hidden = this.concealed || !this.factEl.textContent;
+    this.categoryTagEl.textContent = cat.facts ? `${STATE_FACTS.label} · ${cat.label}` : cat.label;
   }
 
   // ----- Timer audio/visuals -----
@@ -499,6 +529,7 @@ export class BlackDisc implements GameInstance {
     this.cardEl.classList.toggle("is-concealed", concealed);
     this.coverEl.hidden = !concealed;
     this.phraseEl.hidden = concealed;
+    this.factEl.hidden = concealed || !this.factEl.textContent;
     this.categoryTagEl.hidden = concealed;
     this.gotItButton.disabled = concealed;
     this.skipButton.disabled = concealed;
@@ -567,7 +598,7 @@ export class BlackDisc implements GameInstance {
     }
 
     this.team = pass.team;
-    this.phraseEl.textContent = pass.word;
+    this.showWord(pass.word);
     this.lastPass = null;
     this.undoUsed = true;
     this.updateTurnLabel();
@@ -691,10 +722,19 @@ export class BlackDisc implements GameInstance {
     const categoriesWrap = document.createElement("div");
     categoriesWrap.className = "disc-categories";
     for (const cat of CATEGORIES) {
-      const button = this.buildCategoryButton(cat);
+      const button = this.buildCategoryButton(cat, () => this.pickCategory(cat.id));
       this.categoryButtons.push(button);
       categoriesWrap.append(button);
     }
+    const statesButton = this.buildCategoryButton(STATE_FACTS, () => {
+      this.pickCategory(this.stateId);
+      this.statePickerEl.scrollIntoView({ block: "nearest" });
+    });
+    statesButton.setAttribute("aria-controls", "disc-states");
+    this.categoryButtons.push(statesButton);
+    this.statePickerEl = this.buildStatePicker();
+    categoriesWrap.append(statesButton, this.statePickerEl);
+    this.refreshCategories();
 
     const settingsWrap = document.createElement("div");
     settingsWrap.className = "disc-settings";
@@ -788,6 +828,14 @@ export class BlackDisc implements GameInstance {
     this.startButton.textContent = "START GAME";
     this.startButton.addEventListener("click", () => {
       this.team = Number(this.starterSelect.value) as 0 | 1;
+      // CHANGE SETTINGS after a win, then START, is a new match, unless PLAY
+      // TO was raised to keep this one going.
+      if (this.isWon()) {
+        this.scores = [0, 0];
+        this.round = 1;
+        this.renderScores();
+      }
+      this.clearCelebration();
       this.beginRound();
     });
 
@@ -799,12 +847,57 @@ export class BlackDisc implements GameInstance {
     return panel;
   }
 
-  private buildCategoryButton(cat: DiscCategory): HTMLButtonElement {
+  private pickCategory(id: string): void {
+    this.category = id;
+    if (STATES.some((s) => s.id === id)) this.stateId = id;
+    this.refreshCategories();
+    this.host.sfx("uiMove");
+  }
+
+  /** Lights up the picked row, and shows the states only under State Facts. */
+  private refreshCategories(): void {
+    const inStates = STATES.some((s) => s.id === this.category);
+    const row = inStates ? STATE_FACTS.id : this.category;
+    for (const btn of [...this.categoryButtons, ...this.stateButtons]) {
+      const selected = btn.dataset.cat === row || btn.dataset.cat === this.category;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    }
+    this.statePickerEl.hidden = !inStates;
+  }
+
+  private buildStatePicker(): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "disc-states";
+    wrap.id = "disc-states";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "Pick a state");
+    for (const state of STATES) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "disc-state";
+      button.dataset.cat = state.id;
+      const emoji = document.createElement("span");
+      emoji.textContent = state.emoji;
+      emoji.setAttribute("aria-hidden", "true");
+      const label = document.createElement("b");
+      label.textContent = state.label;
+      button.append(emoji, label);
+      button.addEventListener("click", () => this.pickCategory(state.id));
+      this.stateButtons.push(button);
+      wrap.append(button);
+    }
+    return wrap;
+  }
+
+  private buildCategoryButton(
+    cat: Pick<DiscCategory, "id" | "label" | "emoji" | "hint">,
+    onPick: () => void,
+  ): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "disc-category" + (cat.id === this.category ? " is-selected" : "");
+    button.className = "disc-category";
     button.dataset.cat = cat.id;
-    button.setAttribute("aria-pressed", String(cat.id === this.category));
 
     const emoji = document.createElement("span");
     emoji.className = "disc-cat-emoji";
@@ -827,15 +920,7 @@ export class BlackDisc implements GameInstance {
     check.setAttribute("aria-hidden", "true");
 
     button.append(emoji, copy, check);
-    button.addEventListener("click", () => {
-      this.category = cat.id;
-      for (const btn of this.categoryButtons) {
-        const selected = btn.dataset.cat === cat.id;
-        btn.classList.toggle("is-selected", selected);
-        btn.setAttribute("aria-pressed", String(selected));
-      }
-      this.host.sfx("uiMove");
-    });
+    button.addEventListener("click", onPick);
 
     return button;
   }
@@ -866,6 +951,9 @@ export class BlackDisc implements GameInstance {
     this.cardEl = card;
     this.phraseEl = document.createElement("h1");
     this.phraseEl.className = "disc-phrase";
+    this.factEl = document.createElement("p");
+    this.factEl.className = "disc-fact";
+    this.factEl.hidden = true;
     this.categoryTagEl = document.createElement("span");
     this.categoryTagEl.className = "disc-phrase-tag";
 
@@ -886,7 +974,7 @@ export class BlackDisc implements GameInstance {
     this.coverEl.append(this.coverLabelEl, coverCta, coverHint);
     this.coverEl.addEventListener("click", () => this.reveal());
 
-    card.append(this.phraseEl, this.categoryTagEl, this.coverEl);
+    card.append(this.phraseEl, this.factEl, this.categoryTagEl, this.coverEl);
 
     this.gotItButton = document.createElement("button");
     this.gotItButton.type = "button";
@@ -1062,7 +1150,7 @@ export class BlackDisc implements GameInstance {
       "Split into two teams and sit in alternating order.",
       "Describe the word or phrase to your team — no saying part of it, spelling it, or “rhymes with” clues.",
       "They guess it, you tap GOT IT and pass immediately. The disc keeps going.",
-      "Got the phone? Tap the card to see your word.",
+      "Got the phone? Tap the card to see your word. In State Facts, the fact under it is yours to read out as a clue.",
       "Holding it when it buzzes? The other team gets a point. First to the PLAY TO score wins (7 unless you pick another).",
     ];
     for (const step of steps) {
@@ -1091,7 +1179,7 @@ function other(team: 0 | 1): 0 | 1 {
 }
 
 function findCategory(id: string): DiscCategory {
-  const found = CATEGORIES.find((c) => c.id === id);
+  const found = DECKS.find((c) => c.id === id);
   if (!found) throw new Error(`Unknown Black Disc category: ${id}`);
   return found;
 }
@@ -1138,7 +1226,7 @@ function loadSeen(): Record<string, Set<string>> {
     const raw = localStorage.getItem(SEEN_KEY);
     if (!raw) return seen;
     const saved = JSON.parse(raw) as Record<string, unknown>;
-    for (const cat of CATEGORIES) {
+    for (const cat of DECKS) {
       const list = saved[cat.id];
       if (!Array.isArray(list)) continue;
       // Only words still in the list count, so edits to words.ts never
@@ -1182,7 +1270,7 @@ export const blackDiscModule: GameModule = {
   progressShort: "RD",
   blurb: "Pass it, guess it, don't get caught holding it at the buzz.",
   howToPlay: [
-    "Name your teams and pick PLAY TO (5, 7 or 10 points). Sit in alternating order.",
+    "Pick a category (STATE FACTS has six states), name your teams and pick PLAY TO. Sit in alternating order.",
     "Describe the word to your team. No saying part of it, spelling it, or \"rhymes with\" clues.",
     "When they guess it, tap GOT IT and pass. The next player taps the card to see their word.",
     "Holding it when it buzzes gives the other team a point. First to the PLAY TO score wins.",

@@ -2102,6 +2102,44 @@ body {
   background: rgba(219, 255, 115, 0.14);
 }
 
+/* State Facts: the states, only while that row is picked. */
+.disc-states {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  scroll-margin: 12px;
+}
+
+.disc-states[hidden] {
+  display: none;
+}
+
+.disc-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 8px 2px;
+  border: 1px solid rgba(142, 163, 200, 0.3);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: calc(10.5px * var(--ui-scale));
+  cursor: pointer;
+}
+
+.disc-state span {
+  font-size: calc(18px * var(--ui-scale));
+}
+
+.disc-state.is-selected {
+  border-color: #dbff73;
+  background: rgba(219, 255, 115, 0.14);
+}
+
 .disc-cat-emoji {
   font-size: calc(20px * var(--ui-scale));
   width: 26px;
@@ -2287,6 +2325,18 @@ body {
   font-weight: 800;
   line-height: 1.15;
   overflow-wrap: anywhere;
+}
+
+.disc-fact {
+  max-width: 30ch;
+  margin: 0;
+  font-size: calc(14px * var(--ui-scale));
+  line-height: 1.35;
+  color: #3c3c4e;
+}
+
+.disc-fact[hidden] {
+  display: none;
 }
 
 .disc-phrase-tag {

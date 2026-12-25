@@ -12,6 +12,8 @@ export interface DiscCategory {
   readonly emoji: string;
   readonly hint: string;
   readonly words: readonly string[];
+  /** A true fact per word, shown small under it. State Facts only. */
+  readonly facts?: Readonly<Record<string, string>>;
 }
 
 export const CATEGORIES: readonly DiscCategory[] = [

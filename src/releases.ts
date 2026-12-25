@@ -34,6 +34,16 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.71.0",
+    date: "2026-12-24",
+    title: "State Facts in Pass the Disc",
+    notes: [
+      "PASS THE DISC has a new category: STATE FACTS. Tap it, then pick Pennsylvania, Delaware, New Jersey, Maryland, Texas or Colorado.",
+      "Every State Facts card has a true fact under the word that you can read out as a clue. Pennsylvania is big on Philly, Spring-Ford and Owen J. Roberts.",
+      "Added a winning point by mistake? Take it back and the game carries on. Changing settings after a win now starts a fresh 0-0 game.",
+    ],
+  },
+  {
     version: "0.70.0",
     date: "2026-12-24",
     title: "Another year of Daily Charge",
