@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.73.0",
+    date: "2026-12-26",
+    title: "Word Voltage: Challenge goes to level 1,000",
+    notes: [
+      "Finished all 760 WORD VOLTAGE CHALLENGE levels? There are 240 more. Tap NEW LEVELS on the Word Voltage home screen for a free download of levels 761 to 1,000.",
+      "They come in 12 new circuits, from Meteor Mile to Kilovolt, each with its own badge and wheel style. Level 1,000 finishes Kilovolt, because a kilovolt is a thousand volts.",
+      "No letter wheel is a repeat, and more than 700 of the words have never been on a Word Voltage board before.",
+      "Only players who've finished level 760 download them. Once you have them, they play with no signal like the rest.",
+    ],
+  },
+  {
     version: "0.72.0",
     date: "2026-12-24",
     title: "More Plasma Sort, and two games made new",

@@ -62,6 +62,7 @@ export function loadWordLists(): WordLists {
       ...wordsOf(new URL("data/extra-targets.txt", import.meta.url)),
       ...wordsOf(new URL("data/extra-targets-2.txt", import.meta.url)),
       ...wordsOf(new URL("data/extra-targets-3.txt", import.meta.url)),
+      ...wordsOf(new URL("data/extra-targets-4.txt", import.meta.url)),
     ]
       .map((w) => w.toUpperCase())
       .filter(fits),

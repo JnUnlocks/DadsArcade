@@ -32,7 +32,7 @@ leaderboard, a real pause button, and it plays with no signal.
 | **Forest Dash** | Endless-runner platformers | One button: tap to jump, hold to glide. A race rather than a survival run — falls and trips cost time, never the race — against a computer racer who is a recording of a bot running the same course on the same physics, so he can't do anything you can't. Five courses and a new one every day built from the date, four animals to race as, and the family's fastest runs (and your own) replayed beside you from their saved button presses. From v0.55.0 the start screen has painted course cards with your best time on each, painted runners, a one-line RACE AGAINST picker, and a results card that says the gap in words (`standing.ts`) with RACE AGAIN. From v0.57.0 a fifth course, SNOWY PINES, adds ice (a speed boost that carries through a jump) and icicles (which only catch a racer still gliding), on a snow theme; from Dec 1 to Feb 28 the daily course is snowy with those pieces in the mix (`WINTER` in `seasons.ts`); and every course has bronze, silver and gold times worked out from the computer's clean run (`medals.ts`). Courses without ice keep their old course keys, so saved runs still count |
 | **Uncle Potato Head Number Game** | The number puzzle in a newspaper | It's Sudoku, with a potato in a bow tie to cheer you on. One puzzle a day, the same for everyone, one play of it, and a week that climbs from easy on Monday to the hard one on Sunday. Difficulty is graded by the technique a puzzle needs, not by how many squares are given. Built for one thumb: tap a number, then every square it goes in |
 | **Dad's Prize Drop** | Drop-and-merge games | Slide to aim, let go to drop. Two toys the same become the next prize up a ladder of ten, and the run ends when the pile won't stay under the line. The physics is written by hand and every prize is a circle, whatever toy is drawn inside it, so a pile sits still and a merge is never a surprise. A DAILY DROP hands everyone the same seeded run of prizes, with the attempt saved as it goes so only the first go counts. From v0.54.0 it wears a Christmas look in season (ornaments, Santa hats, snow and lights; `src/core/seasons.ts` sets the dates, Nov 15 to Jan 31), which a player can switch off on the start screen |
-| **Word Voltage** | Letter-wheel crossword games | Drag across a wheel of letters to spell words that fill a small crossword, where crossing words share their squares. 100 Family and 500 Challenge levels (plus 501-760 as a download for players who finish 500), themed sets (Christmas, Winter Wonderland, Halloween, Dad's Garage, Bible Stories), a shared Daily Charge, hints that are free and only ever cost stars, and no timer. Every board is made offline and checked by a strict validator before it ships |
+| **Word Voltage** | Letter-wheel crossword games | Drag across a wheel of letters to spell words that fill a small crossword, where crossing words share their squares. 100 Family and 500 Challenge levels (plus 501-1000 as two downloads for players who get that far), themed sets (Christmas, Winter Wonderland, Halloween, Dad's Garage, Bible Stories), a shared Daily Charge, hints that are free and only ever cost stars, and no timer. Every board is made offline and checked by a strict validator before it ships |
 | **Solitaire** | Klondike, the one on every office PC around 2001 | Draw one or draw three, the PC's standard scoring (points per move, two off every ten seconds, a bonus for a fast win), unlimited undo, and the cards bouncing off the table when you win. Laid out for a phone on its side, and a phone that won't rotate gets the table turned for it |
 | **Gin Rummy** | Two-player Gin Rummy, the kitchen-table card game | One player against the computer, held upright. Standard rules: ten cards, take the up-card or pass on the first turn, knock at 10 or less, 25 for gin, 25 for an undercut, laying off, a draw when two cards are left in the deck, first to 100. The hand sorts itself into its best melds (underlined in color) with the deadwood counted beside it; HINT suggests a draw or a discard and says why. The computer (`ai.ts`) is handed only what a player in its seat could see, never the other hand or the deck, and now and then throws its second-best card so it can be beaten. A match is saved after every move. The high-score board takes your match points plus 100 for winning. Cards are Solitaire's art (`solitaire/render.ts`) with the neon Arcade back |
 | **Circuit Climb** | Upward-bouncing platformers | JESSIE COIL, a spring robot, bounces by himself; you only steer. Landings are swept, so no speed falls through a pad, and pads are solid from above only. The level is generated from a seed with a guaranteed route of still, solid pads, each step checked against how far JESSIE can actually move sideways from the worst landing, and a test bot climbs many seeds past the hardest settings to prove it. Relays light the city behind them; JUNIOR has wider pads and its own scores. From v0.56.0 a fourth zone, OUTER SPACE, starts at 2,500 height (helmet, planets, moon), and the HUD shows your BEST top right (`HudState.best`, any game can use it) |
@@ -589,7 +589,8 @@ gives you letters of the next. Fill every word and the level is Powered Up.
   three-letter words from 141), and 201-500 in v0.33.0 (seven letters and 12
   words to 300; eight-letter wheels from 301, 10 to 14 words; boards up to
   11x11 from 401; every word five letters or more from 470). Levels 501-760
-  (v0.50.0, 13 more circuits) are a download, below. Levels open one at a
+  (v0.50.0, 13 more circuits) and 761-1000 (v0.73.0, 12 more) are
+  downloads, below. Levels open one at a
   time, and any finished one can be replayed.
 - **Nobody loses.** There's no timer and no failure. A wrong word says "Try
   another word" and costs nothing. HINT lights up one square, is free and
@@ -646,9 +647,9 @@ the current pack (`RELEASED` in `generate.ts`), bump `PACK_VERSION`, and run
 
 Challenge levels past 500 aren't in the pack, so a phone whose player is on
 level 40 never carries them. They come as **add-ons**: files of their own
-beside the pack (`ADDONS` in `pack.ts`; the first is
+beside the pack (`ADDONS` in `pack.ts`):
 `public/word-voltage/challenge-501-760.json`, 260 levels, about 80 KB over
-the wire).
+the wire, and `challenge-761-1000.json`, 240 levels, about 70 KB.
 
 - **Earned, then asked for.** Once level 500 is finished, the home screen's
   big button reads NEW LEVELS · 501–760, the result card for level 500 offers
@@ -668,8 +669,8 @@ the wire).
   them; the COLLECTION keeps their badges and styles out of sight until those
   levels are on the phone.
 - **Frozen like a pack.** Once released, an add-on file is never edited: list
-  its id in `RELEASED_ADDONS` in `generate.ts`, and the next add-on (761 and
-  up) gets a new file, a new `ADDONS` entry starting where it ends, and new
+  its id in `RELEASED_ADDONS` in `generate.ts`, and the next add-on (1001 and
+  up, after listing `challenge-761`) gets a new file, a new `ADDONS` entry starting where it ends, and new
   circuits. `pack.test.ts` checks the chain: each starts on the level after
   the last, validates together with the pack (no wheel twice), and its button
   states its size honestly.

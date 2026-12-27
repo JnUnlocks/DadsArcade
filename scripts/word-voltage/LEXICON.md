@@ -12,7 +12,7 @@ puzzle in the pack carries its own list of accepted bonus words.
 | Bonus words | ENABLE (Enhanced North American Benchmark Lexicon), as the arcade already ships it in `public/crossword-words.txt` | Public domain. Built by `scripts/build-wordlist.mjs` from `enable1.txt` ([dolph/dictionary](https://github.com/dolph/dictionary)) |
 | Target words | Letter Lock's answers (`src/games/letterlock/words.ts`) | Written by hand for this arcade |
 | | Mom Mom's Crossword clue bank (`src/games/crossword/clues.ts`) | Written by hand for this arcade |
-| | `data/extra-targets.txt`, `data/extra-targets-2.txt`, `data/extra-targets-3.txt` | Written by hand for Word Voltage |
+| | `data/extra-targets.txt`, `data/extra-targets-2.txt`, `data/extra-targets-3.txt`, `data/extra-targets-4.txt` | Written by hand for Word Voltage |
 | Deny list | `data/bonus-deny.txt` | Written by hand for Word Voltage |
 
 Nothing was taken from another word game's dictionary, levels or art.
@@ -35,8 +35,8 @@ Nothing was taken from another word game's dictionary, levels or art.
 - Plurals and past tenses count only where a list spells them out. The
   generator never makes a word by adding S, ED or ING.
 
-At the last build: 4,537 target words (343 three-letter, 937 four, 1,408
-five, 715 six, 703 seven, 431 eight) and 79,814 bonus words.
+At the last build: 9,852 target words (343 three-letter, 1,239 four, 2,124
+five, 2,300 six, 2,048 seven, 1,798 eight) and 79,814 bonus words.
 
 ## Packs
 
@@ -90,7 +90,8 @@ regenerated (as a new pack version once v1 is released).
   modern ones (ONLINE, EMAIL) and all proper names, so a real word can be
   refused. The game says "Try another word", never "that's not a word".
 - American spellings only, as in the rest of the arcade.
-- Word commonness is judged by hand; there is no frequency data behind it.
+- Word commonness is judged by hand. For `extra-targets-4.txt` a frequency
+  list decided the order words were read in, not which ones got in.
 
 ## Assets
 
@@ -124,3 +125,14 @@ stay on the target list only because released levels use them.
 `pack-v6.json` (v0.70.0, Dec 2026) is v5 unchanged plus 365 more days of
 Daily Charge, January 29, 2027 to January 28, 2028, at the same difficulty as
 the first hundred and with no wheel used before. The word lists are the same.
+
+`challenge-761-1000.json` (v0.73.0, Dec 2026) is the second add-on, fetched
+only by a player who has finished level 760. No new pack came with it: v6 is
+unchanged. The older lists had run out of good eight-letter wheels (forty
+"five letters or more" levels came out eased, the last few with 11 words), so
+`extra-targets-4.txt` adds about 3,200 everyday words. Candidates were ENABLE
+words not yet on a target list, sorted most-used first with the `wordfreq`
+Python package and then picked by hand; none of its data is in the arcade.
+Every level was then made at its full spec. The 2,036 different words on the
+new boards were read through once, and ten odd ones struck
+(`NOT_ON_NEW_BOARDS`).

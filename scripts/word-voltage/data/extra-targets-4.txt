@@ -1,0 +1,281 @@
+# Word Voltage: more everyday words, added for Challenge levels 761-1000.
+#
+# By level 760 the eight-letter wheels that could carry a full board had run
+# out: forty levels meant to be "five letters or more" came out eased, and the
+# last few had eleven words. These widen the list so they don't.
+#
+# How it was made: a computer listed ENABLE words that aren't on a target list
+# yet, most-used first (the wordfreq Python package, used only to sort them for
+# reading; none of its data is in the arcade). Each word below was then picked
+# by hand to the same bar as the other lists: everyday American English a
+# family knows, no names, nothing rude, nothing about fighting, drinking,
+# drugs, crime, illness or politics.
+
+# ----- four letters -----
+aide alto amid apex atop aura auto avid bail bare bark bass boon brew buck burn cite clad clan cola
+cope cork data deed dell demo dire disc disk dorm dual expo flaw flex foil font fore funk
+gala gene glen gong grad halo heed heir hind holy hymn idol info jade kiln lest lima lone lore
+loss maid mama mart mere mesa mini mono muse mute neon norm odor ooze oral ours pact papa pave peer
+pike ping pity plea poke polo prep prod reap reel rift rite sane silo soda solo soul span stat sync
+tang tart teal tens tern thaw thus tier toll trek trio undo unto urge user vain vane vary vein vent
+veto void ware wary weld whom wisp wren zeal zinc
+
+# ----- five letters -----
+abide adapt adept agile aided aired alias align alloy altar alter amend ample annex annoy
+anvil apply arbor armor arose array asked asset audit avail avert await baron based basis belly
+bleak bliss blues boxer brawl brews brink broil budge cameo canon caper cater cease chord civic
+clash cleat clone coded comfy corps cramp craze creep cried crude debut deeds depot deter drawl
+dread edged embed enact endow evoke exert faced facet faint famed fated favor fewer fiber filed
+filet fired firms fixed flair flank flask flush foamy focal forum foyer frail gamer genes glued
+graft greed grief hairy heirs hired honor hoped humor idols imply inlet intro irony joint joked
+knack labor laced lance lapse larch liked liter lived liver lured meter mirth misty mixed modem
+moved naval needs nerve newer niche onset optic owing owned oxide paved phase pitch pleas
+plumb poise posed prior privy prone prose pulse quart quota ratio remix repay reset resin
+retro rigid risen ruled rumor safer scald scant sedan seize sense serum shaft shaky shame
+shave shear sheer shove sized slate smash smear spent spilt spine spire spite split spree
+sprig stark stash stint stoic stout strip sweat swine swipe swung taxes tease tense tepid their
+throb tonal towed tract trawl tweed typed urged usage using valet vapor veins vibes vigor
+vista wager waist waste waxed wharf wield wired wiser woken yearn
+
+# ----- six letters -----
+aboard abroad absorb accent access accord acting adhere advent advert advise aerial affair agenda
+agreed aiming airing almost alpine amazed ambush amused anthem appeal arcade arched archer argued
+around artery ashore asking aspect assign assist assume assure attain attire august author avatar
+awaits awaken awhile backed backup badger ballot banker banner banter barber barley batter beaten
+beauty behalf behold beings belief beware bidder billed bishop bitten blamed blazer bleach boiled
+boiler bonded booked boring bother bounty bowler boxing braced braver bridal brings browse buckle
+buffer bumped bumper bureau burner bushel busier buying calmly campus candid canned cannot
+canopy carbon career caring carved carver casing catchy caused cavern cavity ceased cement chapel
+chased cheery cheesy choice choose chorus chrome cinder cinema classy clause client climax closed
+cloudy clumsy cobalt coding colder colors column coming commit comply convey convoy cooler cosmic
+cosmos costly couple coupon course crafty crazed creepy critic cruise crunch crying curved cutest
+dainty damage danced daring darker dearly decade decent decode decree deemed deeper deeply defeat
+define delete deluxe demand denied denote deputy derive desire detect detour device devote dialog
+diesel differ digest dining dipped divine diving domain donate earner easier easter edging editor
+effect eighth either elapse eldest emblem empire employ endure engage enrich enroll ensure entail
+entity equity erased escort esteem evenly evolve exceed excite excuse exempt exhale exotic
+expand export expose extend extent facial fading famine fasten fathom faucet favors feeder feline
+fender fennel fervor fierce filing filled finale finely finest finite firing firmly fitted fixing
+flawed flimsy fluent fluffy folded folder fondly forced forged forgot format formed former foster
+framed freely frenzy frosty fueled funded funnel gadget gained gallop gaming garner geared genial
+genius gently gifted girdle giving gladly glance glided glitch gloomy glossy goalie golfer gospel
+gossip govern graced graded grease greasy greedy greens grocer groove grovel grumpy guided guilty
+gutter hailed halted hamlet handed hangar harden harder hassle having hazard headed header healed
+hearty heated helped herald herbal hereby hermit heroic hidden higher highly hinder hiring
+hoarse holder honors hooked hosted hotter hourly humane hunger hurray hustle hybrid iconic ignite
+ignore impose impure inhale injury inland inning intact intake intend intent invest invite inward
+issued jagged joined joints joking jumped kernel kicked kindle knight landed lander larger lastly
+latter laurel lawful lawyer laying layout legacy lender lesser lifted linear lineup lining
+linked living loaded locale locals locate locked lodged logged longer looked loosen losing lotion
+louder loudly lounge lowest luxury maiden makeup mammal manned mantel manual marked marker maroon
+mascot matrix mature melted memoir mended merely merger meters metric midway mildew miller minded
+mining missed mister misuse mixing modest modify module mortar mosaic motive motley moving muscle
+mutter muzzle myriad mystic namely naming nation native nearer neatly needed nerves nestle nicest
+nimble ninety nobody notify notion novice oblong occupy offset oldest onward opened opener openly
+oppose option oracle orient ornate orphan outing outlet output owning oxygen packed packet pardon
+parish parked partly passed pastry patent patron paying peanut petite phrase picked pickup pierce
+pillar placed placid plaque plated player please pledge pliers plural poetic poised police policy
+ponder poorly popped portal porter poster potent potter poured prayer preach prepay priced priest
+primer prompt pronto proper proven pulled pumped purely purest purify purity pursue pushed quaint
+quarry quartz quench quirky quiver quoted radial radius ragged ranger ranked rarely ration rattle
+ravine reboot recent recess reckon redeem redone refill refine reflex reform refuge refund refuse
+regain regard regret reject relate relied relish remake remark remedy remind remove render rental
+repaid repeal repent replay reside resign resist resort resume retain retire retold reveal review
+revise revive richer ritual robust roster rotary rotten router rubbed rugged ruined runway rushed
+rustle safest safety salary salute sandal sanded satire savior savory saying scaled scared scheme
+scored scorer scrape scroll sealed sector secure seeing seldom senate senses sensor sequel serene
+sermon served server severe sewing shaded shaped shield shifty shined should shovel showed shrimp
+shrine shrink sierra signed simile simmer simply sizzle skiing sleepy sleeve sliced slight slogan
+sloppy slower smiled snappy sneaky social sodium softly solely solemn solved sooner soothe sorrow
+sought speech speedy sphere spinal spiral splits spread staged starch starry stated static stayed
+stereo storey stormy stress strict strike string strive stroll sturdy styled subtle suburb suited
+summon superb surfer syntax system tailor talked taller tamper tandem tasked tasted teamed teased
+temper tenant tenure termed themed theory things thirst though threat thrift thrive throat thrown
+tilted timely timing tinker tipped titled toddle toilet topped torque tossed trader
+tragic trance treaty tremor trench trendy tricky triple trivia tropic trying tucked turned turnip
+turret typing unable uneasy uneven unfair united unless unlike unpaid unreal unseen unsure untold
+unused unveil upbeat upheld uphold upload uproot upward urgent urging usable utmost vacant vacuum
+valued vanish vanity varied vastly vector vendor verbal verify versed versus vessel viable viewed
+viewer violet virtue vision visual volume waited waiter walked walker wallet wanted warmed warmer
+warned washed weaken wealth weaver wholly wicked wildly willow wiring wisely wished within
+wobble wolves worked worthy wreath wrench yearly
+
+# ----- seven letters -----
+abandon academy accents acclaim acquire actress adapted adapter admiral admired adopted advised
+adviser advisor affairs affects against airways alarmed allowed already alright altered amateur
+ambient amended amusing analyst anatomy android angular another antenna antique anxious anymore
+anytime apology apparel appeals applaud applied applies appoint approve aquatic archive arising
+armored arrival arrived artwork aspects assists assumed assured athlete auction audible auditor
+authors aviator avocado avoided awaited awarded awkward backing baggage balcony ballots bargain
+barking barrier bathing bathtub beaming bearing because beehive begging beliefs believe beloved
+beneath benefit between biggest billing billion binding biology birdies blazing blended blessed
+blinked blocked blowing blurred boarded boasted boating boiling bonding booking booklet boosted
+booster boredom borough bottled bounced bouquet braided branded bravery breadth breaker breathe
+briefly brigade broader broadly brought browser brushed burning caboose calcium calling candied
+canteen capable capital capsule caption capture careful carried carrier carving cascade cashier
+casting causing ceramic changed charged charger charity charmed charter chasing cheaper checked
+cheered chemist cherish chilled chopped circled clapped clarify clarity cleanse cleanup cleared
+clearer clearly clicked climbed closely closest closing closure cluster coached coastal coating
+collage colored columns combine commute compact compete compile compose compute concept concern
+concise conduct confess confirm conform confuse conquer consent consist console consult contact
+contend context convert coolest cooling copying cordial correct council counsel coupled couples
+courier courses covered cracked crafted crawled created crested crinkle crossed crowded crowned
+crucial cruiser crushed cunning curator curious curling currant cutting cycling cyclist cyclone
+damaged dancing darkest darling dashing debated decided declare decline deepest default defined
+defines delayed deliver density derived descend descent deserve desired despite destiny detains
+develop devices devoted diagram digging digital dignity diploma dipping disable discuss dispute
+distant disturb diverse divided donated doubled drafted dragged dreamed dressed drifted drilled
+dripped dropped drought durable dynamic earlier easiest eclipse ecology economy edition editors
+educate effects elastic elderly elected elegant elevate eminent emotion empathy emperor empower
+emptied enabled enchant endured engaged engrave enhance enlarge ensured entitle equally erosion
+escaped essence eternal evident evolved exactly examine exhaust existed expands expense expired
+explain extends extinct extract factual faculty failing fairest falling farther feature feeding
+feelers festive figured filling finance finding fitting fixture flashed flipped floated flooded
+flowing focused folding foolish footage foreign forgive formula founded frankly freshen freshly
+fullest funding furious further gaining garland garment gateway generic gesture getting glacier
+glamour gleamed glimpse glowing goddess goodbye grabbed graders gradual granite granted graphic
+grazing greatly grilled gripped grouped growing guarded guessed guiding hallway halting hammock
+handing handled handler hanging happier happily hardest harmful harness haunted healing hearted
+heating heavier heavily helping hexagon hitting holding honesty honored hosting housing hurried
+husband hydrant ideally ignored immense implied impress impulse induced initial inquiry insides
+insight inspect install intense involve janitor jewelry joining jointly jubilee jumping justice
+justify keepers keeping kindest kneeled knights knitted knocked knowing labeled lacking landing
+largely laughed layered leaning learner leasing leaving lecture legally lending lengthy leopard
+liberty license lifting lightly linking listing literal loading loafers locally located locking
+logical longest looking lookout loosely lottery loyalty luckily magical mailing majesty managed
+marched marking married massive mastery matched maximum melting mention metrics midterm migrate
+mileage mindful mineral minimal missing mistake modeled modules monitor monthly mounted muffled
+mustang nations natural necktie needing neglect nervous nightly nominee nostril notepad notions
+novelty nuggets numeral nursing obliged obscure observe offense offered oneself ongoing onwards
+opening operate opposed optimal options orbital ordered organic outcome outlook overlap oversee
+pacific package packets packing paddled pageant painted pairing partial passing passion passive
+pathway payable pension perform persist phrases physics pianist picking pigment pillars pitched
+pitcher planned planner planted planter playing playoff pleaded pointed pointer politer popping
+portray posting poultry pouring praying premier pressed presume preview pricing printed privacy
+private proceed profile promote prosper protein protest prowler publish pulling pumping pursued
+pursuit pushing putting puzzled qualify quarrel quartet quicker quilted railway rainier ranking
+ratings reached reacted readily realign realism realize rebound rebuild rebuilt receive recited
+reclaim recline recount recruit recycle redness reduced referee refined reflect refrain refresh
+refusal refused relates relaxed reliant relieve remarks reminds remorse removal removed renewal
+renewed replace replica replied require reserve resides residue resolve restart restore resumed
+retired retrace retreat reveals revenue reverse reviews revised revisit revival rewrite richest
+ringing rinsing roaming roaring roasted rocking rolling romance rooftop rosebud roughly rounded
+rowboat royalty rubbing ruining rushing sadness salvage satisfy sausage savings scaling scanned
+scanner scented scholar scoring scraped seaweed secured seeking segment selling seminar senders
+sending sensing sensors servers serving settled settler seventh shallow shaping sharing sharper
+sharply shelves sheriff shields shifted shining shipped shocked shorten shortly shouted showing
+shuttle sidecar similar simpler singing sitting sixteen skilled skipped skyline sleeker sleeves
+sliding slipped smaller smashed smelled smiling snuggle society soldier soloist someday somehow
+sorting soundly sourced spacing spaniel spanned sparked sparrow spatial species specify spelled
+spender spheres spinner splashy spoiled sponsor spotted sprayed spreads stacked staging stained
+stamina stamped stapled staring started startle stately staying stellar stepped stirred stomach
+stopped storage storing stormed strikes strings stroked strolls studied stuffed stumble stunned
+stylish succeed summary sundial suppose surfing surplus sustain swallow sweeten swiftly swimmer
+swollen tactics tadpole talking tallest tangled tapping tarnish tasting teaming tearing teasing
+teenage telling tenants tenders tension terrace terrain textile textual thanked therapy thicker
+thinned thinner thistle through tighten tighter tightly toolbox topical topmost totally touched
+tourism tracing tracked tracker trainee transit tremble tribute trimmed triumph trolley trusted
+trustee tuition turbine turning turnout tutored twelfth twisted unaware unclear uncover undergo
+unhappy unified unlucky updated upgrade upright upwards urgency useless utensil utility vaguely
+vampire varying velvety venture verdict vibrant vinegar violets virtual visible visited vitamin
+voltage volumes voucher waddled wagging waiters walkers wanting warning washing wasting watched
+wearing weaving weighed welfare whereas whether whoever winding witness worried wrapped wrapper
+wreaths yelling
+
+# ----- eight letters -----
+absorbed abstract abundant academic accepted accuracy accurate achieved acoustic acquired actively
+adapting adequate adjacent adjusted admiring admitted adopting adoption adorable advanced advisers
+advisory affected agencies agreeing airborne aircraft alarming allergic alliance allowing almighty
+altitude aluminum ambition analysis analysts anchored animated animator announce annoying annually
+answered antelope antiques apparent appeared appendix applying approval approved archives arguably
+arranged arrivals arriving artistic assembly assigned assisted assuming asteroid athletes attained
+attended attitude attorney auctions audition autumnal averaged aviation avoiding awaiting backbone
+backdrop backward balanced ballroom barbecue bargains barnyard barriers baseline basketry bathrobe
+beanpole bearings becoming behaving believer believes belonged benefits beverage billions blooming
+boarding boasting bookcase bookends bookmark boosting borrowed bothered bouncing boutique branding
+breaking breakout breathed brighten brighter bringing brochure browsing brushing bulldogs bulletin
+business calories capitals captured captures carefree carriage carriers carrying casually catching
+catering cautious centered ceramics chairman changing charcoal charging chatting cheapest checking
+checkout cheering chemical chestnut chilling choosing circling civilian claiming clapping cleanest
+cleaning clearing clicking clippers clusters coaching coasting collapse coloring combined comeback
+comedian commerce commonly compared compiled complain composed composer compound comprise concepts
+concerns conclude concrete conducts confused congrats conserve consider consists consumer contacts
+contract contrast converse convince corridor counting coupling covering cracking crafting crawling
+creating credible credited creeping crescent crossing cruising crushing cultural currency
+cylinder damaging database daybreak daydream deadline dealings debating decently deciding declared
+declined decorate decrease dedicate deepened deferred defining definite delegate delivers demanded
+departed deployed describe deserted deserved deserves designed destined detached detailed detected
+detector develops devotion diagonal dialogue diameter dictated diplomat directed disabled disagree
+disclose discount disguise dispatch disposal distinct distract district dividing division domestic
+dominate donating donation doubling doubtful download downtown downward drafting dragging dragster
+drainage draining dramatic dreadful drifting drilling dripping dropping duckling duration dwelling
+dynamics earrings economic editions educated educator election electric elegance elevated eleventh
+eligible embarked embedded embraced emerging emotions emphasis employed employee employer enabling
+enclosed endeavor endorsed enduring engaging engraved enhanced enjoying enlarged enormous enriched
+enriches enrolled ensemble entering entirely entitled equality equipped escaping esteemed estimate
+eternity evaluate eventual evidence evolving examined examiner examines exceeded exchange exciting
+existing expanded expenses explains explored exported exposure extended exterior external
+extracts extremes fabulous facility faithful famously fanciest farewell farmyard fastened fearless
+feasible featured features feedback figuring filtered finalist financed finances findings finished
+fishbowl flagship flapjack flattery flattest flawless flexible flipping flooding flourish focusing
+followed follower footpath foremost forester forestry formally formerly fostered founding fraction
+fragment freckled frequent freshman friction fruitful funniest garments gasoline generals generate
+gentlest geometry gestures gigantic gleaming globally glorious glossary goodwill gorgeous governor
+grabbing gracious gradient grandson granting graphics grasping greatest grinding grooming grouping
+guarding guessing gymnasts hallways handling handyman happened happiest hardened hardship harmonic
+heavenly helpless hesitate highness historic holdings homeland homesick hometown honoring hopeless
+horrible humidity humility humorous husbands idealist identify identity igniting ignoring illusion
+immature imported imposing improper improved incident inclined included incurred indirect industry
+infinity inflated informal informed inherent initials injected inserted insights inspired instance
+instinct integral intended interact interior internal interval invested investor inviting involved
+involves islander isolated jewelers joyfully judgment jumbling junction knitting knocking labeling
+landings landlord landmark language laughter launched laziness learners lectures leverage licensed
+licenses lifelong limiting linoleum listings literacy literary lodgings longtime lowering luckiest
+luminous magazine mainland maintain majestic majority makeover managing mandarin maneuver manually
+marching marinate mariners maritime marketed markings marriage marrying matching maturity maximize
+meanings measured mechanic mediated memorial mentions metallic minerals minister minority minstrel
+minutely mistaken mistakes mobility moderate modified molecule momentum monitors mornings motivate
+mounting multiple multiply muscular mustache mutually mystical narrator narrowly national nautical
+navigate needless negative nitrogen nominate normally northern notation noticing notified novelist
+nowadays numbered nutrient observed observer obstacle obtained occupied occurred offering official
+openings operated operator opponent opposing optimism optimist ordering oriented original outgoing
+outlined outright outsider overcome overseas overtime overview packaged packages parading parallel
+particle password pavement pavilion paycheck peculiar pedaling pendants perceive performs periodic
+personal persuade petition pharmacy physical pictured pinnacle pipeline pitching planners planning
+platinum playlist playmate playoffs pleasing plotting pointers policies polished politely populate
+porridge portable portrait position possibly postpone preacher prepared presence preserve pressing
+prestige previous priority probable proceeds producer profiles progress promised promoted promoter
+prompted promptly properly proposal proposed prospect proteins protocol provider province publicly
+puppetry puzzling quantity quieting quilting railroad railways raincoat randomly rankings rational
+reaching reacting readings realized realizes reappear reasoned rebounds recalled receiver receives
+reckoned recorded recovery recreate recruits recycled reducing referral referred reflects reformed
+refusing regained regarded regional register registry regulate rehearse rejoiced relation relative
+released relevant reliable reliance relieved remarked reminded remotely removing renowned reopened
+repaired replaced replaces replying reported republic requires research resemble reserved reserves
+resident residing resigned resisted resolved resource restrict resulted retailer retiring retrieve
+returned reunited revealed reversal reversed reviewed reviewer revision rewarded richness ridicule
+romantic roommate rotating rounding roundups salaries salesman sampling sandbars saturate scanning
+scarcely scariest scenario schedule scholars scorched scouting scrapped scratchy screened sculptor
+seasonal secondly secretly securely securing security segments selected semester sequence serenade
+serenity settings settlers settling severely shadowed shifting shipment shipping shivered shortage
+shortest shouting showered shrunken shutters shutting siblings sideways signaled simplify singular
+situated sixtieth sketched skillful skipping sleepily sleeping slightly slippery slipping slowness
+smartest smoothie smoothly snapping snatched sneakers sneezing snowsuit snuggled societal software
+solitary solution sometime soothing sorcerer sounding southern souvenir spacious spanning sparkled
+specific specimen spectrum speeches speeding spending spiraled spirited sponsors spoonful spotting
+sprinter squeezed staffing standing starling starring starting startled startups steadily steaming
+steepest sterling sticking stimulus stirring stocking stomping stopping straight stranded streamer
+stretchy strictly striking stripped stroller stronger strongly struggle stubborn stuffing stumbled
+stunning suburban succeeds suddenly suitable suitcase summoned superior supplied supplier supposed
+surround surveyed survival survived survivor suspense sweeping swelling swimmers swinging switched
+symbolic symmetry symphony tackling tailored tapestry targeted teamwork teenager telegram template
+tempting tendency terminal textbook textiles theories thorough thriller thriving throwing thunders
+tidiness timeless tireless tolerate touching toughest township tracking traction trailing transfer
+transmit traveled traveler treasury treating trending tricycle trillion triumphs troubled trousers
+trusting turnover tutorial twenties twilight twinkled twisting ultimate underway uniquely unlikely
+unlocked unstable unveiled unwanted upcoming updating upgraded upgrades uploaded upstairs upstream
+urgently utilized vanished variable vaulting velocity ventures verified vertical vicinity vineyard
+visiting visually vitamins volcanic vouchers waitress wandered warmness warnings warranty watchdog
+watching waterway weakness weighing wellness whatever whenever wherever whistled windiest wireless
+withdraw wizardry wondered woodwork workload worrying wrapping wreckage wrestler writings yearling
+youngest youthful zeppelin

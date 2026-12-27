@@ -119,6 +119,14 @@ export const ADDONS: readonly Addon[] = [
     url: "/word-voltage/challenge-501-760.json",
     size: "80 KB",
   },
+  {
+    id: "challenge-761",
+    difficulty: "challenge",
+    first: 761,
+    last: 1000,
+    url: "/word-voltage/challenge-761-1000.json",
+    size: "70 KB",
+  },
 ];
 
 export interface AddonFile {

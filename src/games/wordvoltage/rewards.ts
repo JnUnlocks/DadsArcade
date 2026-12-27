@@ -63,6 +63,20 @@ export const CIRCUITS: readonly Circuit[] = [
   { id: "crystal", name: "Crystal Current", colors: ["#2de1c2", "#ffd52a"] },
   { id: "hyperdrive", name: "Hyperdrive", colors: ["#ff4f7b", "#7cff4f"] },
   { id: "supernova", name: "Supernova", colors: ["#ffd52a", "#ff3bd4"] },
+  // Challenge levels 761-1000: the second download. The last one is named for
+  // level 1000: a kilovolt is a thousand volts.
+  { id: "meteor", name: "Meteor Mile", colors: ["#ff8a2a", "#5cc8ff"] },
+  { id: "lunar", name: "Lunar Loop", colors: ["#f8fbff", "#2de1c2"] },
+  { id: "rocket", name: "Rocket Relay", colors: ["#ff4f7b", "#3d8bff"] },
+  { id: "prism", name: "Prism Plaza", colors: ["#7cff4f", "#ffd52a"] },
+  { id: "magnet", name: "Magnet Mountain", colors: ["#ff3bd4", "#f8fbff"] },
+  { id: "dynamo", name: "Dynamo Dash", colors: ["#ffb020", "#19dfff"] },
+  { id: "nebula", name: "Nebula Nook", colors: ["#7748ff", "#ffd52a"] },
+  { id: "valley", name: "Thunder Valley", colors: ["#3d8bff", "#ff3bd4"] },
+  { id: "fusion", name: "Fusion Falls", colors: ["#2de1c2", "#ff4f7b"] },
+  { id: "satellite", name: "Satellite Summit", colors: ["#5cc8ff", "#7cff4f"] },
+  { id: "infinity", name: "Infinity Engine", colors: ["#19dfff", "#ffd52a"] },
+  { id: "kilovolt", name: "Kilovolt", colors: ["#ffd52a", "#f8fbff"] },
 ];
 
 /** How many circuits each path's main pack has: the pack test holds it to this. */
@@ -75,6 +89,7 @@ export const PATH_CIRCUITS: Readonly<Record<Difficulty, number>> = { family: 5, 
  */
 export const ADDON_CIRCUITS: ReadonlyArray<{ addon: string; difficulty: Difficulty; from: number; to: number }> = [
   { addon: "challenge-501", difficulty: "challenge", from: 25, to: 38 },
+  { addon: "challenge-761", difficulty: "challenge", from: 38, to: 50 },
 ];
 
 /** Which add-on a circuit comes in, or undefined for the main pack. */
@@ -278,6 +293,18 @@ const CIRCUIT_BADGE_NAMES = [
   "Current Surfer",
   "Hyperdrive Pilot",
   "Supernova Champion",
+  "Meteor Chaser",
+  "Moonwalker",
+  "Rocket Racer",
+  "Rainbow Maker",
+  "Magnet Mover",
+  "Dynamo Driver",
+  "Stargazer",
+  "Valley Voyager",
+  "Fusion Fan",
+  "Signal Catcher",
+  "Infinity Engineer",
+  "Kilovolt Champion",
 ];
 
 export const BADGES: readonly Badge[] = [
@@ -366,6 +393,18 @@ const STYLE_COLORS: ReadonlyArray<{ tile: string; rim: string; trail: string }> 
   { tile: "#2de1c2", rim: "#ffd52a", trail: "#ff4f7b" },
   { tile: "#ff4f7b", rim: "#7cff4f", trail: "#f8fbff" },
   { tile: "#ffd52a", rim: "#ff3bd4", trail: "#19dfff" },
+  { tile: "#ff8a2a", rim: "#5cc8ff", trail: "#f8fbff" },
+  { tile: "#f8fbff", rim: "#2de1c2", trail: "#ffd52a" },
+  { tile: "#ff4f7b", rim: "#3d8bff", trail: "#19dfff" },
+  { tile: "#7cff4f", rim: "#ffd52a", trail: "#ff3bd4" },
+  { tile: "#ff3bd4", rim: "#f8fbff", trail: "#7cff4f" },
+  { tile: "#ffb020", rim: "#19dfff", trail: "#ff4f7b" },
+  { tile: "#7748ff", rim: "#ffd52a", trail: "#2de1c2" },
+  { tile: "#3d8bff", rim: "#ff3bd4", trail: "#ffb020" },
+  { tile: "#2de1c2", rim: "#ff4f7b", trail: "#19dfff" },
+  { tile: "#5cc8ff", rim: "#7cff4f", trail: "#ff3bd4" },
+  { tile: "#19dfff", rim: "#ffd52a", trail: "#ff8a2a" },
+  { tile: "#ffd52a", rim: "#f8fbff", trail: "#ff3bd4" },
 ];
 
 export const COSMETICS: readonly Cosmetic[] = [

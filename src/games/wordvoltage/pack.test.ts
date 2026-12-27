@@ -317,6 +317,10 @@ describe("the add-ons: levels past the end of a path, downloaded only when earne
     assert.equal(new Set(added).size, added.length, "an add-on badge name repeats");
     for (const name of added) assert.ok(!older.has(name), `${name} is already a badge`);
     assert.equal(COSMETICS.filter((c) => c.addon === "challenge-501").length, 13);
+    assert.equal(COSMETICS.filter((c) => c.addon === "challenge-761").length, 12);
+    for (const style of COSMETICS) assert.ok(style.tile && style.rim && style.trail, `${style.id} has no colors`);
+    const looks = COSMETICS.map((c) => `${c.tile} ${c.rim} ${c.trail}`);
+    assert.equal(new Set(looks).size, looks.length, "two wheel styles look the same");
     assert.equal(PATH_CIRCUITS.challenge, 25);
   });
 });

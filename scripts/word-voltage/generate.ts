@@ -31,7 +31,9 @@
  *
  * Levels past the end of a path go in a downloadable add-on instead (see
  * ADDONS in src/games/wordvoltage/pack.ts), so the pack every phone loads
- * stays the size it is. Pack v5 came with the first: Challenge 501-760.
+ * stays the size it is. Pack v5 came with the first, Challenge 501-760; the
+ * second, 761-1000 (Dec 2026), came with no new pack, so RELEASED is the
+ * current pack and it is written back exactly as it was.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -68,10 +70,10 @@ export const DAILY_START = "2026-10-21";
 export const DAILY_DAYS = 100;
 
 /** The newest pack already on phones. Everything in it is kept as it is. */
-const RELEASED = "5";
+const RELEASED = "6";
 
-/** Days of Daily Charge this pack adds, carrying on from RELEASED's last. */
-const DAILY_MORE = 365;
+/** Days of Daily Charge this pack adds, carrying on from RELEASED's last. (v6 added 365.) */
+const DAILY_MORE = 0;
 
 /** What this pack adds on top of RELEASED: levels from..to of one path. */
 const EXTENSIONS: ReadonlyArray<{ difficulty: Difficulty; from: number; to: number }> = [];
@@ -151,12 +153,29 @@ function extendedChallengeSpec(level: number): Spec {
  * words, a run with every word five letters or more, and a big finish.
  */
 function addonChallengeSpec(level: number): Spec {
+  if (level > 760) return secondAddonSpec(level);
   if (level <= 520) return { letters: 7, words: 12, repeats: true, minLength: 4, maxSide: 10 };
   if (level <= 560) return { letters: 8, words: 12, repeats: true, minLength: 4, maxSide: 10 };
   if (level <= 600) return { letters: 8, words: 13, repeats: true, minLength: 4 };
   if (level <= 640) return { letters: 7, words: 12, repeats: true, minLength: 4 };
   if (level <= 680) return { letters: 8, words: 14, repeats: true, minLength: 4 };
   if (level <= 720) return { letters: 8, words: 12, repeats: true, minLength: 5 };
+  return { letters: 8, words: 14, repeats: true, minLength: 4 };
+}
+
+/**
+ * Challenge levels 761-1000, the second download: the same shape as the
+ * first. A breather, a climb to fourteen words, seven letters again for a
+ * rest, forty boards with every word five letters or more, and a last
+ * circuit of fourteen-word boards up to level 1000.
+ */
+function secondAddonSpec(level: number): Spec {
+  if (level <= 780) return { letters: 7, words: 12, repeats: true, minLength: 4, maxSide: 10 };
+  if (level <= 820) return { letters: 8, words: 12, repeats: true, minLength: 4, maxSide: 10 };
+  if (level <= 860) return { letters: 8, words: 13, repeats: true, minLength: 4 };
+  if (level <= 900) return { letters: 7, words: 12, repeats: true, minLength: 4 };
+  if (level <= 940) return { letters: 8, words: 14, repeats: true, minLength: 4 };
+  if (level <= 980) return { letters: 8, words: 12, repeats: true, minLength: 5 };
   return { letters: 8, words: 14, repeats: true, minLength: 4 };
 }
 
@@ -388,6 +407,8 @@ const NOT_ON_NEW_BOARDS: ReadonlySet<string> = new Set([
   // Odd plurals and a word nobody knows, struck while reading pack v6's boards.
   "SELLES", "DEWS", "HAYS", "WOOLS", "YEASTS", "GRAVELS", "RELIEFS", "FOUNDS", "GROWTHS", "BRANS",
   "LUSHES", "SLANGS", "LINTS",
+  // And these, struck while reading levels 761-1000.
+  "BEEFS", "BREADS", "SPAS", "EVES", "DROVES", "FANCIES", "EXACTS", "PALED", "LAMENT", "REGALES",
 ]);
 const targetList = [...targets].filter((w) => !NOT_ON_NEW_BOARDS.has(w)).sort();
 const bonusList = [...bonusWords].sort();
