@@ -34,6 +34,17 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.75.0",
+    date: "2026-12-30",
+    title: "Brick Blast: twelve worlds, with something for everyone",
+    notes: [
+      "BRICK BLAST goes from eight worlds to TWELVE. New to find: DINO VALLEY, NIGHT SPEEDWAY, ROBOT WORKS and SUNSET COVE.",
+      "Each new world has its own bricks and its own version of the tune, from an easygoing sunset to the fastest one yet at the speedway.",
+      "The worlds come in a new order, so loud ones and quiet ones take turns all the way up.",
+      "A saved game carries right on, and scores work just as before.",
+    ],
+  },
+  {
     version: "0.74.0",
     date: "2026-12-30",
     title: "Brick Blast, made new for Riley",

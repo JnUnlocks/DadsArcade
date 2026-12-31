@@ -155,6 +155,15 @@ describe("the worlds", () => {
     assert.equal(worldStep(LINES_PER_WORLD * 9), 9);
   });
 
+  it("mix loud and quiet: neighbors never share a key, a speed or a kind of drift", () => {
+    WORLDS.forEach((world, i) => {
+      const next = (i + 1) % WORLDS.length;
+      assert.notEqual(world.drift, WORLDS[next]!.drift, world.name);
+      assert.notEqual(ARRANGEMENTS[i]!.root, ARRANGEMENTS[next]!.root, world.name);
+      assert.ok(Math.abs(ARRANGEMENTS[i]!.bpm - ARRANGEMENTS[next]!.bpm) >= 4, world.name);
+    });
+  });
+
   it("each have a name, a tune, and a different color for every kind of piece", () => {
     assert.equal(ARRANGEMENTS.length, WORLDS.length);
     assert.equal(new Set(WORLDS.map((w) => w.name)).size, WORLDS.length);

@@ -94,8 +94,9 @@
 
 .brickfall-worlds {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   margin-top: 4px;
   font-size: calc(10px * var(--ui-scale));
   font-weight: 700;

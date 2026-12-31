@@ -33,16 +33,26 @@ const LYDIAN = [0, 2, 4, 6, 7, 9, 11] as const;
 /** Minor with a bright sixth: a little dangerous, never sad. */
 const DORIAN = [0, 2, 3, 5, 7, 9, 10] as const;
 
-/** One for each world, in the order of WORLDS. */
+/** Major with a flat seventh: windows down, a long road. */
+const MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10] as const;
+
+/**
+ * One for each world, in the order of WORLDS. No two neighbors share a key, a
+ * speed or a lead, so arriving somewhere new can be heard as well as seen.
+ */
 export const ARRANGEMENTS: readonly Arrangement[] = [
-  { root: 60, bpm: 98, scale: MAJOR, lead: "pluck", answer: "bell", arp: 0 },
-  { root: 65, bpm: 106, scale: MAJOR, lead: "mallet", answer: "flute", arp: 1 },
-  { root: 58, bpm: 88, scale: LYDIAN, lead: "flute", answer: "mallet", arp: 2 },
-  { root: 57, bpm: 92, scale: DORIAN, lead: "mallet", answer: "flute", arp: 3 },
-  { root: 64, bpm: 84, scale: LYDIAN, lead: "bell", answer: "pluck", arp: 2 },
-  { root: 62, bpm: 108, scale: DORIAN, lead: "pluck", answer: "mallet", arp: 0 },
-  { root: 61, bpm: 90, scale: LYDIAN, lead: "bell", answer: "flute", arp: 3 },
-  { root: 63, bpm: 104, scale: MAJOR, lead: "flute", answer: "bell", arp: 1 },
+  /* Neon City */ { root: 60, bpm: 98, scale: MAJOR, lead: "pluck", answer: "bell", arp: 0 },
+  /* Sweet Shop */ { root: 65, bpm: 106, scale: MAJOR, lead: "mallet", answer: "flute", arp: 1 },
+  /* Dino Valley */ { root: 55, bpm: 96, scale: MIXOLYDIAN, lead: "flute", answer: "mallet", arp: 3 },
+  /* Coral Bay */ { root: 58, bpm: 88, scale: LYDIAN, lead: "bell", answer: "mallet", arp: 2 },
+  /* Night Speedway */ { root: 64, bpm: 120, scale: MIXOLYDIAN, lead: "pluck", answer: "mallet", arp: 0 },
+  /* Firefly Woods */ { root: 57, bpm: 90, scale: DORIAN, lead: "mallet", answer: "flute", arp: 3 },
+  /* Ice Cave */ { root: 64, bpm: 82, scale: LYDIAN, lead: "bell", answer: "pluck", arp: 2 },
+  /* Robot Works */ { root: 59, bpm: 110, scale: DORIAN, lead: "pluck", answer: "bell", arp: 1 },
+  /* Sunset Cove */ { root: 56, bpm: 76, scale: MAJOR, lead: "flute", answer: "bell", arp: 2 },
+  /* Lava Peak */ { root: 62, bpm: 112, scale: DORIAN, lead: "pluck", answer: "mallet", arp: 0 },
+  /* Star Harbor */ { root: 61, bpm: 86, scale: LYDIAN, lead: "bell", answer: "flute", arp: 3 },
+  /* Rainbow Sky */ { root: 63, bpm: 104, scale: MAJOR, lead: "flute", answer: "bell", arp: 1 },
 ];
 
 export const STEPS_PER_BAR = 16;

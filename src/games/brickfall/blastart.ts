@@ -14,7 +14,7 @@
 
 import type { PieceKind } from "./pieces.ts";
 import type { Shape } from "./puzzle.ts";
-import type { Finish, World } from "./blastworlds.ts";
+import type { Drift, Finish, World } from "./blastworlds.ts";
 
 /** Rounded on phones that have it, which is most of the family's. */
 export const ROUND_FONT =
@@ -133,6 +133,37 @@ function paintFinish(ctx: CanvasRenderingContext2D, s: number, colour: string, f
     case "bubble":
       dots([[-0.2, 0.16, 0.1], [0.2, -0.04, 0.13], [0.04, 0.27, 0.06], [-0.08, -0.12, 0.05]], light);
       dots([[0.16, -0.08, 0.035], [-0.23, 0.13, 0.03]], "rgba(255,255,255,0.6)");
+      break;
+    case "fossil":
+      // A curled shell.
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = s * 0.06;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 4.6; a += 0.25) {
+        const r = s * (0.03 + (a / (Math.PI * 4.6)) * 0.25);
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.stroke();
+      break;
+    case "racer":
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.fillRect(-s * 0.17, -s, s * 0.12, s * 2);
+      ctx.fillRect(s * 0.05, -s, s * 0.12, s * 2);
+      break;
+    case "metal":
+      ctx.fillStyle = light;
+      for (let i = -3; i <= 3; i += 2) ctx.fillRect(-s * 0.5, i * s * 0.085, s, s * 0.035);
+      dots([[-0.29, -0.27, 0.055], [0.29, -0.27, 0.055], [-0.29, 0.27, 0.055], [0.29, 0.27, 0.055]], dark);
+      dots([[-0.3, -0.285, 0.025], [0.28, -0.285, 0.025], [-0.3, 0.255, 0.025], [0.28, 0.255, 0.025]], "rgba(255,255,255,0.7)");
+      break;
+    case "wave":
+      ctx.strokeStyle = "rgba(255,255,255,0.34)";
+      ctx.lineWidth = s * 0.055;
+      for (const y of [-0.14, 0.06, 0.26]) {
+        ctx.beginPath();
+        for (let x = -0.5; x <= 0.5; x += 0.05) ctx.lineTo(x * s, (y + Math.sin(x * 12) * 0.045) * s);
+        ctx.stroke();
+      }
       break;
     case "leaf":
       ctx.strokeStyle = dark;
@@ -396,6 +427,24 @@ interface Mote {
 
 const MOTES = 22;
 
+/** Which way each kind drifts: sideways and down, in screens a second. */
+const DRIFTS: Readonly<Record<Drift, readonly [number, number]>> = {
+  spark: [0, -0.02],
+  sprinkle: [0, 0.045],
+  fern: [0.012, 0.035],
+  bubble: [0, -0.055],
+  streak: [0.55, 0],
+  firefly: [0, -0.006],
+  snow: [0, 0.04],
+  gear: [0, -0.014],
+  gull: [0.022, 0],
+  ember: [0, -0.07],
+  star: [0, 0.006],
+  puff: [0.014, 0],
+};
+/** The big ones, of which a few are plenty. */
+const FEW: Readonly<Partial<Record<Drift, number>>> = { puff: 6, gull: 6, gear: 9, streak: 13 };
+
 /** The world behind the board: a painted sky, and what drifts across it. */
 export class Backdrop {
   private readonly skies = new Map<string, HTMLCanvasElement>();
@@ -425,10 +474,7 @@ export class Backdrop {
     if (this.fade > 0) this.fade = Math.max(0, this.fade - dt / 1.1);
     if (this.fade === 0) this.previous = null;
     if (still) return;
-    const rise = { spark: -0.02, sprinkle: 0.045, bubble: -0.055, firefly: -0.006, snow: 0.04, ember: -0.07, star: 0.006, puff: 0 }[
-      this.world.drift
-    ];
-    const across = this.world.drift === "puff" ? 0.014 : 0;
+    const [across, rise] = DRIFTS[this.world.drift];
     for (const m of this.motes) {
       m.phase += dt;
       m.y = (((m.y + rise * m.z * dt) % 1) + 1) % 1;
@@ -487,7 +533,7 @@ export class Backdrop {
     const colours = Object.values(tones);
     ctx.save();
     this.motes.forEach((m, i) => {
-      if (drift === "puff" && i > 5) return;
+      if (i >= (FEW[drift] ?? MOTES)) return;
       const x = m.x * w + Math.sin(m.phase * 0.8) * 9 * m.z;
       const y = m.y * h;
       const twinkle = 0.5 + 0.5 * Math.sin(m.phase * 2.2);
@@ -511,6 +557,53 @@ export class Backdrop {
           ctx.fill();
           ctx.restore();
           break;
+        case "fern":
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.sin(m.phase * 0.9) * 0.9 + i);
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = i % 2 ? "#8fce5a" : "#ffd98a";
+          ctx.ellipse(0, 0, 5.5 * m.z, 2.2 * m.z, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          break;
+        case "streak":
+          ctx.globalAlpha = 0.1 + 0.2 * m.z;
+          ctx.fillStyle = i % 3 ? "#ffffff" : colours[i % colours.length]!;
+          ctx.roundRect(m.x * (w + 80) - 80, y, 26 + 44 * m.z, 1.6, 0.8);
+          ctx.fill();
+          break;
+        case "gear":
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(m.phase * (i % 2 ? 0.7 : -0.7));
+          ctx.globalAlpha = 0.24;
+          ctx.strokeStyle = glow;
+          ctx.lineWidth = 2.4 * m.z;
+          ctx.arc(0, 0, 5 * m.z, 0, Math.PI * 2);
+          for (let t = 0; t < 8; t += 1) {
+            const a = (t / 8) * Math.PI * 2;
+            ctx.moveTo(Math.cos(a) * 6 * m.z, Math.sin(a) * 6 * m.z);
+            ctx.lineTo(Math.cos(a) * 9 * m.z, Math.sin(a) * 9 * m.z);
+          }
+          ctx.stroke();
+          ctx.restore();
+          break;
+        case "gull": {
+          // Kept to the sky above the board.
+          const span = 6 + 5 * m.z;
+          const flap = 0.35 + 0.25 * Math.sin(m.phase * 3.2);
+          const gy = h * 0.09 + m.y * h * 0.11;
+          ctx.globalAlpha = 0.75;
+          ctx.strokeStyle = "#ffdcb8";
+          ctx.lineCap = "round";
+          ctx.lineWidth = 1.7;
+          ctx.moveTo(x - span, gy - span * 0.1);
+          ctx.quadraticCurveTo(x - span * 0.45, gy - span * flap, x, gy);
+          ctx.quadraticCurveTo(x + span * 0.45, gy - span * flap, x + span, gy - span * 0.1);
+          ctx.stroke();
+          break;
+        }
         case "bubble":
           ctx.strokeStyle = "rgba(215,255,250,0.8)";
           ctx.lineWidth = 1.2;

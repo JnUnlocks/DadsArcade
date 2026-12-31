@@ -1,12 +1,18 @@
 /**
- * BRICK BLAST's eight worlds.
+ * BRICK BLAST's twelve worlds.
  *
  * The board, the pieces and the points are the same in every one: a world is
  * where you are, not how it plays. It changes the sky, the scenery, what the
  * bricks are made of, what drifts past behind them, and the tune
- * (blastmusic.ts). A new one opens every eighteen lines, and after the eighth
+ * (blastmusic.ts). A new one opens every eighteen lines, and after the twelfth
  * they come round again, so there is always somewhere to get to -- the levels
  * stop at thirty, and people play for a long time after that.
+ *
+ * The order is a mix on purpose. Everyone in the family plays this, from six
+ * to sixty, and most games end within the first four worlds, so those four
+ * have something for each of them; after that loud ones and quiet ones take
+ * turns. Four were added in v0.75.0 (dinosaurs, racing, robots, a sunset) for
+ * tastes the first eight left out.
  *
  * Every sky is kept dark enough for the score line, which is drawn on top.
  */
@@ -14,10 +20,14 @@
 import type { PieceKind } from "./pieces.ts";
 
 /** What a brick is made of: the mark drawn into its face (blastart.ts). */
-export type Finish = "glass" | "candy" | "bubble" | "leaf" | "ice" | "ember" | "star" | "cloud";
+export type Finish =
+  | "glass" | "candy" | "fossil" | "bubble" | "racer" | "leaf"
+  | "ice" | "metal" | "wave" | "ember" | "star" | "cloud";
 
 /** What drifts across the sky. */
-export type Drift = "spark" | "sprinkle" | "bubble" | "firefly" | "snow" | "ember" | "star" | "puff";
+export type Drift =
+  | "spark" | "sprinkle" | "fern" | "bubble" | "streak" | "firefly"
+  | "snow" | "gear" | "gull" | "ember" | "star" | "puff";
 
 export interface World {
   name: string;
@@ -77,6 +87,107 @@ function stars(ctx: CanvasRenderingContext2D, w: number, h: number, count: numbe
     disc(ctx, scatter(i) * w, scatter(i + 40) * h * reach, 0.5 + scatter(i + 7) * 1.1, "#ffffff");
   }
   ctx.globalAlpha = 1;
+}
+
+/** A toothed wheel with a hole in it. */
+function cog(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, teeth: number, fill: string, hole: string): void {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 4; i += 1) {
+    const a = (i / (teeth * 4)) * Math.PI * 2;
+    const rr = i % 4 < 2 ? r : r * 0.8;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  disc(ctx, x, y, r * 0.34, hole);
+}
+
+/** A palm tree, leaning by `lean`. */
+function palm(ctx: CanvasRenderingContext2D, x: number, y: number, tall: number, lean: number, colour: string): void {
+  ctx.strokeStyle = colour;
+  ctx.lineCap = "round";
+  ctx.lineWidth = tall * 0.055;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + lean * 0.2, y - tall * 0.6, x + lean, y - tall);
+  ctx.stroke();
+  ctx.lineWidth = tall * 0.045;
+  for (const a of [-2.9, -2.3, -1.2, -0.7, -0.1, 0.35, 2.75]) {
+    const fx = x + lean + Math.cos(a) * tall * 0.36;
+    const fy = y - tall + Math.sin(a) * tall * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x + lean, y - tall);
+    ctx.quadraticCurveTo((x + lean + fx) / 2, fy - tall * 0.12, fx, fy + tall * 0.1);
+    ctx.stroke();
+  }
+}
+
+/** A long-necked dinosaur in outline, facing `way`, its feet at (x, y). */
+function longneck(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, way: 1 | -1, fill: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(way * size, size);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(-1.25, -0.22);
+  ctx.quadraticCurveTo(-0.7, -0.5, -0.42, -0.62);
+  ctx.quadraticCurveTo(0, -0.86, 0.32, -0.62);
+  ctx.quadraticCurveTo(0.5, -0.85, 0.56, -1.4);
+  ctx.quadraticCurveTo(0.6, -1.62, 0.8, -1.6);
+  ctx.quadraticCurveTo(1.04, -1.54, 1.0, -1.44);
+  ctx.quadraticCurveTo(0.88, -1.38, 0.74, -1.4);
+  ctx.quadraticCurveTo(0.76, -0.7, 0.44, -0.34);
+  for (const [lx, ly] of [[0.42, 0], [0.24, 0], [0.22, -0.26], [-0.2, -0.26], [-0.2, 0], [-0.38, 0], [-0.44, -0.34]] as const) {
+    ctx.lineTo(lx, ly);
+  }
+  ctx.quadraticCurveTo(-0.8, -0.3, -1.25, -0.22);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A flying reptile, or from far enough away a gull: two bent wings. */
+function wings(ctx: CanvasRenderingContext2D, x: number, y: number, span: number, colour: string): void {
+  ctx.strokeStyle = colour;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(1.2, span * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(x - span, y - span * 0.1);
+  ctx.quadraticCurveTo(x - span * 0.45, y - span * 0.55, x, y);
+  ctx.quadraticCurveTo(x + span * 0.45, y - span * 0.55, x + span, y - span * 0.1);
+  ctx.stroke();
+}
+
+/** A low racing car from the side, its wheels on y. */
+function racer(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, paint: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  halo(ctx, 1.55, -0.24, 1.1, "rgba(255,244,190,0.6)");
+  ctx.fillStyle = paint;
+  ctx.beginPath();
+  ctx.moveTo(-1.1, -0.16);
+  ctx.lineTo(-1.12, -0.42);
+  ctx.quadraticCurveTo(-0.7, -0.5, -0.5, -0.5);
+  ctx.quadraticCurveTo(-0.22, -0.78, 0.1, -0.76);
+  ctx.quadraticCurveTo(0.36, -0.72, 0.56, -0.46);
+  ctx.quadraticCurveTo(1.04, -0.4, 1.14, -0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(-1.24, -0.66, 0.34, 0.07);
+  ctx.fillRect(-1.08, -0.62, 0.06, 0.2);
+  ctx.fillStyle = "rgba(190,235,255,0.85)";
+  ctx.beginPath();
+  ctx.moveTo(-0.3, -0.5);
+  ctx.quadraticCurveTo(-0.1, -0.68, 0.1, -0.67);
+  ctx.quadraticCurveTo(0.28, -0.64, 0.4, -0.5);
+  ctx.fill();
+  for (const wx of [-0.66, 0.68]) {
+    disc(ctx, wx, -0.16, 0.2, "#14121f");
+    disc(ctx, wx, -0.16, 0.09, "#d7dcea");
+  }
+  ctx.restore();
 }
 
 export const WORLDS: readonly World[] = [
@@ -139,6 +250,38 @@ export const WORLDS: readonly World[] = [
     },
   },
   {
+    name: "DINO VALLEY",
+    sky: ["#2b1f4d", "#8a3f4a", "#e08a4a"],
+    glow: "#ffcf7a",
+    floor: "rgba(34,18,34,0.85)",
+    finish: "fossil",
+    drift: "fern",
+    tones: tones("#45c4d8", "#ffc83d", "#ff7a8f", "#7fcf4c", "#f2603c", "#a583ea", "#38c79a"),
+    scenery(ctx, w, h) {
+      halo(ctx, w * 0.74, h * 0.15, 92, "rgba(255,214,130,0.55)");
+      disc(ctx, w * 0.74, h * 0.15, 26, "#ffe3a3");
+      wings(ctx, w * 0.72, h * 0.155, 19, "#3a1836");
+      wings(ctx, w * 0.27, h * 0.125, 14, "#e8a56a");
+      wings(ctx, w * 0.4, h * 0.165, 10, "#e8a56a");
+      ctx.fillStyle = "#7a3550";
+      ctx.beginPath();
+      ctx.moveTo(w * 0.02, h * 0.95);
+      ctx.lineTo(w * 0.24, h * 0.74);
+      ctx.lineTo(w * 0.32, h * 0.74);
+      ctx.lineTo(w * 0.58, h * 0.95);
+      ctx.fill();
+      ctx.fillStyle = "#ff9d45";
+      ctx.fillRect(w * 0.24, h * 0.74, w * 0.08, 4);
+      hills(ctx, w, h, h * 0.945, 9, 2.5, 0.5, "#96505a");
+      // Small enough to stand clear of the tray, heads and all.
+      longneck(ctx, w * 0.66, h * 0.978, 39, -1, "#2f1a35");
+      longneck(ctx, w * 0.85, h * 0.98, 21, -1, "#2f1a35");
+      longneck(ctx, w * 0.33, h * 0.972, 25, 1, "#4a2743");
+      hills(ctx, w, h, h * 0.983, 4, 4, 2, "#21122a");
+      for (const x of [0.04, 0.13, 0.97]) palm(ctx, x * w, h * 0.99, 66 + scatter(x * 10) * 20, x < 0.5 ? 10 : -12, "#1b0f24");
+    },
+  },
+  {
     name: "CORAL BAY",
     sky: ["#04314f", "#075a78", "#0b8c92"],
     glow: "#6ff3e0",
@@ -174,6 +317,62 @@ export const WORLDS: readonly World[] = [
         ctx.quadraticCurveTo(x + 12, h * 0.98 - tall * 0.5, x + (i % 2 ? 7 : -6), h * 0.98 - tall);
         ctx.stroke();
       }
+    },
+  },
+  {
+    name: "NIGHT SPEEDWAY",
+    sky: ["#070b16", "#13233f", "#2b4468"],
+    glow: "#ffe14d",
+    floor: "rgba(7,12,24,0.87)",
+    finish: "racer",
+    drift: "streak",
+    tones: tones("#2fb8ff", "#ffc21f", "#ff5c9a", "#5fd35a", "#ff3b3b", "#8f7dff", "#22d3b0"),
+    scenery(ctx, w, h) {
+      // Floodlights over the track, and a row of flags.
+      for (const x of [0.12, 0.88]) {
+        halo(ctx, x * w, h * 0.13, 82, "rgba(255,246,200,0.42)");
+        ctx.fillStyle = "#33456a";
+        ctx.fillRect(x * w - 2, h * 0.13, 4, h);
+        ctx.fillStyle = "#4a5f8c";
+        ctx.fillRect(x * w - 19, h * 0.125, 38, 13);
+        for (let i = 0; i < 4; i += 1) disc(ctx, x * w - 13.5 + i * 9, h * 0.125 + 6.5, 3.4, "#fff8d2");
+      }
+      for (let i = 0; i < 11; i += 1) {
+        const t = i / 10;
+        const x = w * (0.18 + t * 0.64);
+        const y = h * 0.137 + Math.sin(t * Math.PI) * 15;
+        ctx.fillStyle = ["#ff3b3b", "#ffffff", "#ffc21f", "#2fb8ff"][i % 4]!;
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y);
+        ctx.lineTo(x + 7, y);
+        ctx.lineTo(x, y + 13);
+        ctx.fill();
+      }
+      // The stand, full of people.
+      ctx.fillStyle = "#16243f";
+      ctx.fillRect(0, h * 0.835, w, h);
+      for (let i = 0; i < 150; i += 1) {
+        ctx.globalAlpha = 0.6;
+        disc(
+          ctx,
+          scatter(i) * w,
+          h * (0.843 + scatter(i + 60) * 0.045),
+          1.7,
+          ["#ff8a8a", "#ffe08a", "#9ad8ff", "#c8b8ff", "#ffffff"][i % 5]!,
+        );
+      }
+      ctx.globalAlpha = 1;
+      // The curb and the road.
+      for (let x = 0, i = 0; x < w; x += 18, i += 1) {
+        ctx.fillStyle = i % 2 ? "#ff3b3b" : "#f4f6ff";
+        ctx.fillRect(x, h * 0.9, 18, 6);
+      }
+      ctx.fillStyle = "#1c2233";
+      ctx.fillRect(0, h * 0.9 + 6, w, h);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      for (let x = 8; x < w; x += 46) ctx.fillRect(x, h * 0.985, 24, 3);
+      racer(ctx, w * 0.27, h * 0.968, 40, "#ff3b3b");
+      racer(ctx, w * 0.72, h * 0.956, 34, "#2fb8ff");
     },
   },
   {
@@ -245,6 +444,106 @@ export const WORLDS: readonly World[] = [
         ctx.fill();
       }
       hills(ctx, w, h, h * 0.98, 5, 4, 1, "#eaf9ff");
+    },
+  },
+  {
+    name: "ROBOT WORKS",
+    sky: ["#0c1f24", "#17454a", "#2f7470"],
+    glow: "#7dffd9",
+    floor: "rgba(6,24,28,0.87)",
+    finish: "metal",
+    drift: "gear",
+    tones: tones("#4ec4f0", "#f5bb3f", "#f0739f", "#86cf57", "#f0584a", "#9f8cf0", "#3ed0a6"),
+    scenery(ctx, w, h) {
+      ctx.lineCap = "round";
+      for (const [y, thick, colour] of [[0.12, 13, "#2b5c60"], [0.15, 8, "#3b7a78"]] as const) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = thick;
+        ctx.beginPath();
+        ctx.moveTo(-10, h * y);
+        ctx.lineTo(w * 0.34, h * y);
+        ctx.quadraticCurveTo(w * 0.42, h * y, w * 0.42, h * (y + 0.05));
+        ctx.lineTo(w * 0.42, h);
+        ctx.stroke();
+      }
+      cog(ctx, w * 0.88, h * 0.15, 30, 10, "#3f8a86", "#12363a");
+      cog(ctx, w * 0.73, h * 0.182, 17, 8, "#f5bb3f", "#12363a");
+      cog(ctx, w * 0.06, h * 0.88, 44, 12, "#235457", "#12363a");
+      // A robot at each end of the belt, pleased to be at work.
+      ctx.fillStyle = "#123438";
+      ctx.fillRect(0, h * 0.965, w, h);
+      for (let x = 10; x < w; x += 26) disc(ctx, x, h * 0.98, 5, "#2f6f6e");
+      for (const [rx, size, paint] of [[0.8, 1, "#e9f3f2"], [0.33, 0.76, "#f5bb3f"]] as const) {
+        const x = rx * w;
+        const y = h * 0.965;
+        const u = 30 * size;
+        ctx.fillStyle = "#6f9f9c";
+        ctx.fillRect(x - u * 0.45, y - u * 0.35, u * 0.25, u * 0.35);
+        ctx.fillRect(x + u * 0.2, y - u * 0.35, u * 0.25, u * 0.35);
+        ctx.fillRect(x - 1.5, y - u * 2.35, 3, u * 0.4);
+        disc(ctx, x, y - u * 2.4, u * 0.11, "#ff6a5a");
+        ctx.fillStyle = paint;
+        ctx.beginPath();
+        ctx.roundRect(x - u * 0.6, y - u * 1.15, u * 1.2, u * 0.85, u * 0.16);
+        ctx.roundRect(x - u * 0.72, y - u * 2.05, u * 1.44, u * 0.84, u * 0.24);
+        ctx.fill();
+        ctx.fillStyle = "#14363a";
+        ctx.beginPath();
+        ctx.roundRect(x - u * 0.56, y - u * 1.92, u * 1.12, u * 0.58, u * 0.18);
+        ctx.fill();
+        disc(ctx, x - u * 0.24, y - u * 1.63, u * 0.12, "#7dffd9");
+        disc(ctx, x + u * 0.24, y - u * 1.63, u * 0.12, "#7dffd9");
+        for (let i = 0; i < 3; i += 1) disc(ctx, x - u * 0.26 + i * u * 0.26, y - u * 0.72, u * 0.075, ["#ff6a5a", "#ffd447", "#4ec4f0"][i]!);
+      }
+    },
+  },
+  {
+    name: "SUNSET COVE",
+    sky: ["#1f2350", "#93466f", "#f39a63"],
+    glow: "#ffd9a0",
+    floor: "rgba(28,20,52,0.85)",
+    finish: "wave",
+    drift: "gull",
+    tones: tones("#58bfe0", "#f9c25a", "#ee7d96", "#8cc56e", "#ea6a55", "#9a8ad8", "#4bbfa8"),
+    scenery(ctx, w, h) {
+      stars(ctx, w, h, 26, 0.13);
+      // Low enough for the sun to show between the tray and the water.
+      const sea = h * 0.95;
+      halo(ctx, w * 0.5, sea, w * 0.62, "rgba(255,206,120,0.6)");
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, sea);
+      ctx.clip();
+      disc(ctx, w * 0.5, sea, 46, "#ffe9b0");
+      ctx.restore();
+      const water = ctx.createLinearGradient(0, sea, 0, h);
+      water.addColorStop(0, "#c9696f");
+      water.addColorStop(1, "#33305f");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, sea, w, h);
+      ctx.fillStyle = "rgba(255,232,176,0.75)";
+      for (let i = 0; i < 5; i += 1) {
+        const wide = 78 - i * 10 + scatter(i) * 22;
+        ctx.fillRect(w * 0.5 - wide / 2 + (scatter(i + 9) - 0.5) * 16, sea + 5 + i * 7, wide, 2.2);
+      }
+      // A sailboat on its way home.
+      ctx.fillStyle = "#2a1f45";
+      ctx.beginPath();
+      ctx.moveTo(w * 0.7, sea + 6);
+      ctx.lineTo(w * 0.83, sea + 6);
+      ctx.lineTo(w * 0.81, sea + 13);
+      ctx.lineTo(w * 0.72, sea + 13);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.765, sea + 4);
+      ctx.lineTo(w * 0.765, sea - 38);
+      ctx.lineTo(w * 0.83, sea + 4);
+      ctx.moveTo(w * 0.755, sea + 4);
+      ctx.lineTo(w * 0.755, sea - 28);
+      ctx.lineTo(w * 0.71, sea + 4);
+      ctx.fill();
+      palm(ctx, w * 0.02, h, 150, 34, "#20173a");
+      palm(ctx, w * 0.99, h, 112, -22, "#20173a");
     },
   },
   {

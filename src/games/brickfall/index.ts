@@ -704,7 +704,7 @@ export class Brickfall implements GameInstance {
   }
 }
 
-/** Eight dots, lit for the worlds this device has reached. */
+/** A dot for each world, lit for the worlds this device has reached. */
 function worldsFound(): HTMLElement {
   const seen = loadWorldsSeen(WORLDS.length);
   const row = document.createElement("span");
