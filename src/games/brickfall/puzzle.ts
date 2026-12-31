@@ -282,6 +282,33 @@ export function canPlace(board: Board, shape: Shape, col: number, row: number): 
   return true;
 }
 
+/** How far, in squares, a dropped piece will slide to reach a spot that fits. */
+export const MAGNET = 0.95;
+
+/**
+ * The spot a piece held at (x, y) should snap to: the nearest one it fits, or
+ * null if nothing within reach does. Measured in squares, from the piece's
+ * top-left corner.
+ *
+ * Taking only the very nearest square refused a drop that was half a square
+ * out against a wall of bricks, though everyone watching could see where it
+ * was meant to go. The preview shows the snap before the finger lifts.
+ */
+export function nearestFit(board: Board, shape: Shape, x: number, y: number): { col: number; row: number } | null {
+  let best: { col: number; row: number } | null = null;
+  let bestGap = MAGNET * MAGNET;
+  for (let row = Math.floor(y); row <= Math.floor(y) + 1; row += 1) {
+    for (let col = Math.floor(x); col <= Math.floor(x) + 1; col += 1) {
+      const gap = (col - x) ** 2 + (row - y) ** 2;
+      if (gap <= bestGap && canPlace(board, shape, col, row)) {
+        best = { col, row };
+        bestGap = gap;
+      }
+    }
+  }
+  return best;
+}
+
 /** Is there anywhere this shape could go, the way up it is now? */
 export function fitsAnywhere(board: Board, shape: Shape): boolean {
   for (let row = 0; row <= SIZE - shape.h; row += 1) {

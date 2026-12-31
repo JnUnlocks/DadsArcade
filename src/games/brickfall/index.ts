@@ -47,7 +47,10 @@ import { KOROBEINIKI } from "../../core/music.ts";
 import { Particles } from "../../core/particles.ts";
 import { Rng } from "../../core/rng.ts";
 import { loadBests } from "../../core/storage.ts";
-import { BLAST_BOARD, BlastPuzzle } from "./blastgame.ts";
+import { BLAST_BEST, BLAST_BOARD, BlastPuzzle } from "./blastgame.ts";
+import { loadRun, loadWorldsSeen, runLabel, type SavedRun } from "./blastsave.ts";
+import { Backdrop, blinking, drawBrick, drawFace, ROUND_FONT, type Mood } from "./blastart.ts";
+import { worldAt, WORLDS } from "./blastworlds.ts";
 import {
   clearLines,
   COLS,
@@ -79,7 +82,6 @@ import {
   drawLandingGuide,
   drawPanel,
   drawPiece,
-  drawTitleCard,
   drawWell,
   type Layout,
 } from "./render.ts";
@@ -123,6 +125,10 @@ type Phase = "choosing" | "falling" | "clearing" | "over";
 export class Brickfall implements GameInstance {
   private readonly host: GameHost;
   private readonly particles = new Particles();
+  /** Behind the title card: the furthest world this device has reached. */
+  private readonly titleWorld = WORLDS[loadWorldsSeen(WORLDS.length) - 1]!;
+  private readonly title = new Backdrop(this.titleWorld);
+  private titleClock = 0;
   private readonly root: HTMLElement;
   private mode: Mode = loadLastMode();
   /** The other game, once it has been picked. Everything is handed to it. */
@@ -176,7 +182,7 @@ export class Brickfall implements GameInstance {
     const panel = document.createElement("div");
     panel.className = "brickfall-panel";
 
-    const option = (mode: Mode, name: string, pitch: string, best: number) => {
+    const option = (mode: Mode, name: string, pitch: string, best: number, go: () => void) => {
       const button = document.createElement("button");
       button.className = `brickfall-mode brickfall-mode--${mode}`;
       const title = document.createElement("span");
@@ -192,28 +198,83 @@ export class Brickfall implements GameInstance {
         record.textContent = `YOUR BEST ${String(best).padStart(6, "0")}`;
         button.append(record);
       }
-      button.addEventListener("click", () => this.begin(mode, true));
+      button.addEventListener("click", go);
       return button;
     };
 
+    const blast = option(
+      "blast",
+      "BRICK BLAST",
+      "Nothing falls. Drag the three pieces onto the board, tap one to turn it, and fill a row or a column to blast it.",
+      bests[BLAST_BEST] ?? 0,
+      () => this.begin("blast", true),
+    );
+    blast.append(worldsFound());
+
+    // A Brick Blast game left unfinished comes first, ready to carry on.
+    const saved = loadRun();
+    if (saved) {
+      const resume = option("blast", "KEEP BLASTING", "Your saved Brick Blast game, right where you left it.", 0, () =>
+        this.begin("blast", true, saved),
+      );
+      resume.classList.add("brickfall-mode--resume");
+      const where = document.createElement("span");
+      where.className = "brickfall-mode__best";
+      where.textContent = `${runLabel(saved)} · ${worldAt(saved.lines).name}`;
+      resume.append(where);
+      panel.append(resume);
+      blast.querySelector(".brickfall-mode__name")!.textContent = "NEW BRICK BLAST";
+      blast.querySelector(".brickfall-mode__pitch")!.textContent =
+        "Start again from zero. Your saved game is kept until you place the first piece.";
+    }
+
     panel.append(
+      blast,
       option(
         "classic",
         "CLASSIC",
-        "Brickfall as it has always been. Pieces fall, you steer them. Same scoring, same high scores.",
+        "Brickfall as it has always been. Pieces fall, you steer them.",
         bests[GAME_ID] ?? 0,
-      ),
-      option(
-        "blast",
-        "BRICK BLAST",
-        "Nothing falls. Pick from three pieces, tap to turn them, and drag them onto the board. Fill a row or a column to blast it.",
-        bests[`${GAME_ID}:${BLAST_BOARD}`] ?? 0,
+        () => this.begin("classic", true),
       ),
     );
     this.root.replaceChildren(panel);
   }
 
-  private begin(mode: Mode, chosen: boolean): void {
+  /** The cabinet's name over a row of its bricks, who are pleased to see you. */
+  private drawTitle(ctx: CanvasRenderingContext2D): void {
+    const { view, settings } = this.host;
+    const still = settings.reducedMotion;
+    const mid = view.w / 2;
+    this.title.render(ctx, view.w, view.h);
+
+    const size = 40;
+    const gap = 4;
+    const top = view.insetTop + Math.max(58, view.h * 0.12);
+    const kinds: PieceKind[] = ["I", "J", "T", "S", "O", "Z", "L"];
+    const left = mid - (kinds.length * size + (kinds.length - 1) * gap) / 2;
+    const moods: Mood[] = ["calm", "wow", "grin", "calm", "grin", "wow", "calm"];
+    kinds.forEach((kind, i) => {
+      const hop = still ? 0 : Math.max(0, Math.sin(this.titleClock * 2.6 - i * 0.55)) * 9;
+      const x = left + i * (size + gap);
+      drawBrick(ctx, this.titleWorld, x, top - hop, size, kind);
+      drawFace(ctx, x, top - hop, size, moods[i]!, !still && blinking(this.titleClock, i));
+    });
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.lineJoin = "round";
+    ctx.font = `900 ${settings.largeText ? 50 : 46}px ${ROUND_FONT}`;
+    ctx.strokeStyle = "rgba(8,6,26,0.9)";
+    ctx.lineWidth = 9;
+    ctx.strokeText("BRICKFALL", mid, top + size + 16);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("BRICKFALL", mid, top + size + 16);
+    ctx.restore();
+  }
+
+  private begin(mode: Mode, chosen: boolean, saved: SavedRun | null = null): void {
     this.mode = mode;
     saveLastMode(mode);
     if (chosen) this.host.sfx("uiSelect");
@@ -222,7 +283,7 @@ export class Brickfall implements GameInstance {
     if (mode === "blast") {
       // No DROP button: there is nothing to drop.
       this.root.replaceChildren();
-      this.blast = new BlastPuzzle(this.host);
+      this.blast = new BlastPuzzle(this.host, saved);
       return;
     }
 
@@ -249,7 +310,11 @@ export class Brickfall implements GameInstance {
       this.blast.update(dt);
       return;
     }
-    if (this.phase === "choosing") return;
+    if (this.phase === "choosing") {
+      this.titleClock += dt;
+      this.title.update(dt, this.host.settings.reducedMotion);
+      return;
+    }
 
     if (this.bannerTimer > 0) this.bannerTimer -= dt;
     this.particles.update(dt);
@@ -276,8 +341,7 @@ export class Brickfall implements GameInstance {
     const layout = this.layout();
 
     if (this.phase === "choosing") {
-      drawWell(ctx, layout);
-      drawTitleCard(ctx, layout, settings.largeText);
+      this.drawTitle(ctx);
       return;
     }
 
@@ -320,14 +384,14 @@ export class Brickfall implements GameInstance {
   }
 
   feedbackContext(): string {
-    if (this.blast) return "BRICK BLAST";
+    if (this.blast) return this.blast.where();
     return this.phase === "choosing" ? "choosing a mode" : `CLASSIC, level ${this.level}`;
   }
 
   hud(): HudState {
     if (this.blast) return this.blast.hud();
     // No lives in this genre; the well filling up is the whole failure state.
-    return { lives: 0, progress: this.level, progressLabel: "Level" };
+    return { lives: 0, progress: this.level, progressLabel: "Level", hidden: this.phase === "choosing" };
   }
 
   /** The mode buttons on the title card, then CLASSIC's DROP button. */
@@ -640,6 +704,20 @@ export class Brickfall implements GameInstance {
   }
 }
 
+/** Eight dots, lit for the worlds this device has reached. */
+function worldsFound(): HTMLElement {
+  const seen = loadWorldsSeen(WORLDS.length);
+  const row = document.createElement("span");
+  row.className = "brickfall-worlds";
+  WORLDS.forEach((world, i) => {
+    const dot = document.createElement("i");
+    if (i < seen) dot.style.background = `linear-gradient(160deg, ${world.glow}, ${world.sky[1]})`;
+    row.append(dot);
+  });
+  row.append(`${seen} OF ${WORLDS.length} WORLDS FOUND`);
+  return row;
+}
+
 function loadLastMode(): Mode {
   try {
     return localStorage.getItem(MODE_KEY) === "blast" ? "blast" : "classic";
@@ -664,10 +742,10 @@ export const brickfallModule: GameModule = {
   howToPlay: [
     "CLASSIC: drag to slide the piece, tap to turn it, and drag down or tap DROP to go faster. The outline shows where it lands.",
     "CLASSIC: fill a row to clear it. Four at once scores the most. Each level is faster, and it ends when the stack reaches the top.",
-    "BRICK BLAST: nothing falls. Drag one of the three pieces at the bottom onto the board. Tap a piece to turn it.",
-    "BRICK BLAST: fill a row or a column to blast it. Several at once scores more, and clears close together build a COMBO.",
-    "BRICK BLAST: three new pieces arrive when all three are placed. Wait a few seconds and it shows a spot. It ends when no piece fits.",
+    "BRICK BLAST: nothing falls. Tap a piece to turn it, then drag it onto the board. Fill a row or a column to blast it.",
+    "BRICK BLAST: clear again within three pieces to build a COMBO. The dots show how many you have left, and the band joins in as it grows.",
     "BRICK BLAST: clear a line with a power brick in it. A BOMB takes the squares around it, a BOLT its row and column, a STAR doubles the points.",
+    "BRICK BLAST: every 18 lines opens a new world. It ends when no piece fits. Leave any time: your game is saved after every piece.",
   ],
   accent: "#8e7bff",
   extraBoard: {

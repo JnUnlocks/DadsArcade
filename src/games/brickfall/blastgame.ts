@@ -14,19 +14,27 @@
  * fall at all: you should be choosing from the ones at the bottom. She was
  * describing a different game, and this is it. The rules are in puzzle.ts;
  * the fireworks survived and are in blast.ts.
+ *
+ * In v0.74.0 it got its own look, faces and band for her: eight worlds
+ * (blastworlds.ts), bricks (blastart.ts), a tune that joins in with the combo
+ * (blastmusic.ts, blastsound.ts), and a game that is still there after the
+ * app closes (blastsave.ts). What fits, what clears and what it pays did not
+ * change, so scores from before and after belong on the same board.
  */
 
 import type { GameHost, HudState } from "../../core/game.ts";
-import { KOROBEINIKI } from "../../core/music.ts";
 import { Rng } from "../../core/rng.ts";
+import { loadBests } from "../../core/storage.ts";
 import { BlastFx } from "./blast.ts";
-import { PIECE_COLOURS } from "./pieces.ts";
+import { Backdrop, blinking, drawBrick, drawFace, edged, faceCell, ROUND_FONT, Still, type Mood } from "./blastart.ts";
+import { clearRun, reachWorld, saveRun, type SavedRun } from "./blastsave.ts";
+import { BlastSound } from "./blastsound.ts";
+import { LINES_PER_WORLD, worldAt, worldStep, WORLDS, type World } from "./blastworlds.ts";
 import {
   anyMoves,
   bestMove,
   blastScore,
   boardClearBonus,
-  canPlace,
   COMBO_GRACE,
   deal,
   emptyBoard,
@@ -36,8 +44,9 @@ import {
   fullLines,
   isEmpty,
   levelForLines,
-  linesUntilNextLevel,
+  LINES_PER_LEVEL,
   MAX_LEVEL,
+  nearestFit,
   place,
   placePower,
   placeScore,
@@ -53,12 +62,15 @@ import {
   type Powers,
   type Shape,
 } from "./puzzle.ts";
-import { drawBlock, PALETTE } from "./render.ts";
 
 /** Runs are filed here, apart from the Classic board. */
 export const BLAST_BOARD = "blast";
 
-const FONT = "ui-monospace, Menlo, Consolas, monospace";
+/** Where the shell keeps this game's personal best. */
+export const BLAST_BEST = `brickfall:${BLAST_BOARD}`;
+
+/** The scoreboard turns away a run that says it took longer than six hours. */
+const LONGEST_RUN_MS = 6 * 60 * 60 * 1000 - 1000;
 
 /** Seconds the blast takes to travel one square out from the piece that set it off. */
 const BLAST_PER_CELL = 0.03;
@@ -67,10 +79,12 @@ const BLAST_PER_CELL = 0.03;
 const GLOW_TIME = 0.7;
 
 /** A beat between the last piece going down and the game-over card. */
-const END_PAUSE = 1.1;
+const END_PAUSE = 2.3;
 
-/** Tray pieces are drawn at this share of a board square. */
+/** The tray leaves room for the longest piece at this share of a board square. */
 const TRAY_SCALE = 0.5;
+/** Shorter pieces are drawn up to this big, so their faces can be seen. */
+const TRAY_SCALE_MAX = 0.68;
 
 /**
  * How far a touch on a tray piece can wander and still be a tap. A tap turns
@@ -80,6 +94,26 @@ const TAP_SLOP = 9;
 
 /** How long a turned piece takes to settle after its little jump. */
 const TURN_POP = 0.16;
+
+/** Seconds for a piece to grow from tray size to board size in the hand. */
+const LIFT_TIME = 0.09;
+
+/** Seconds for a piece let go of in the wrong place to glide home. */
+const HOME_TIME = 0.2;
+
+/** Seconds for a new piece to pop up, and the wait between one and the next. */
+const DEAL_TIME = 0.26;
+const DEAL_STAGGER = 0.075;
+
+/** How long bricks bounce, and a face grins, after a piece goes down. */
+const SETTLE_TIME = 0.2;
+const GRIN_TIME = 0.95;
+
+/** How long a new world's name stays up. */
+const CARD_TIME = 2.2;
+
+/** The blast that opens a new world gets this long to itself first. */
+const ARRIVE_AFTER = 0.85;
 
 /**
  * Seconds without a touch before the game shows somewhere a piece could go.
@@ -133,6 +167,23 @@ interface Dying extends Cleared {
   due: number;
 }
 
+/** A piece on its way back to the tray, from where it was let go. */
+interface Homing {
+  slot: number;
+  /** The middle of the piece. */
+  x: number;
+  y: number;
+  t: number;
+}
+
+/** Fast, then easing in. */
+const ease = (t: number): number => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+/** Past the mark and back: a pop. */
+const pop = (t: number): number => {
+  const u = Math.min(1, Math.max(0, t)) - 1;
+  return 1 + 2.7 * u * u * u + 1.7 * u * u;
+};
+
 export class BlastPuzzle {
   private readonly host: GameHost;
   private readonly fx = new BlastFx();
@@ -154,6 +205,8 @@ export class BlastPuzzle {
   private drag: Drag | null = null;
   /** Counts down in a slot whose piece has just been turned. */
   private readonly turnPop = [0, 0, 0];
+  /** Turns so far, so tapping round and round plays a little tune. */
+  private turned = 0;
   private clock = 0;
   private idle = 0;
   private hint: Move | null = null;
@@ -162,17 +215,67 @@ export class BlastPuzzle {
 
   private glowColour = "#ffffff";
   private glowTimer = 0;
-  private banner = "DRAG A PIECE ON. TAP IT TO TURN IT.";
-  private bannerTimer = 6;
+  private banner = "";
+  private bannerTimer = 0;
+
+  private readonly sound: BlastSound;
+  private readonly backdrop: Backdrop;
+  private readonly furniture = new Still();
+  /** How far the held piece has grown from tray size, 0 to 1. */
+  private lift = 0;
+  private homing: Homing | null = null;
+  /** Seconds since the hand was dealt. */
+  private dealt = 0;
+  /** The squares the last piece went on, for the bounce and the grin. */
+  private landed: { cells: ReadonlyArray<readonly [number, number]>; face: number; t: number } | null = null;
+  /** A new world's name, while it's up. */
+  private card: { name: string; first: boolean; t: number } | null = null;
+  /** The world on screen, which is a moment behind the one the lines say. */
+  private world: World;
+  private lastWorld: World;
+  /** Counts down to a new one being shown. */
+  private arriving = 0;
+
+  /** Time played in milliseconds, over every sitting. */
+  private played = 0;
+  private bestCombo = 0;
+  private bestLines = 0;
+  private readonly best: number;
+  private passedBest: boolean;
 
   private ending = false;
   private endTimer = 0;
   private over = false;
 
-  constructor(host: GameHost) {
+  /** A new game, or one carried on from `saved`. */
+  constructor(host: GameHost, saved: SavedRun | null = null) {
     this.host = host;
-    this.tray = this.dealHand();
-    this.host.playMusic(KOROBEINIKI);
+    this.best = loadBests()[BLAST_BEST] ?? 0;
+    if (saved) {
+      this.board = saved.board;
+      this.powers = saved.powers;
+      this.tray = saved.tray;
+      this.lines = saved.lines;
+      this.level = levelForLines(saved.lines);
+      this.combo = saved.combo;
+      this.sinceClear = saved.sinceClear;
+      this.giftNext = saved.giftNext;
+      this.played = saved.ms;
+      this.bestCombo = saved.bestCombo;
+      this.bestLines = saved.bestLines;
+      host.addScore(saved.score);
+      this.say("WELCOME BACK! RIGHT WHERE YOU LEFT IT", 3.5);
+    } else {
+      this.tray = this.dealHand();
+      this.say("DRAG A PIECE ON. TAP IT TO TURN IT.", 6);
+    }
+    this.passedBest = this.best === 0 || host.score > this.best;
+    this.world = worldAt(this.lines);
+    this.lastWorld = this.world;
+    this.backdrop = new Backdrop(this.world);
+    this.sound = new BlastSound(host, worldStep(this.lines));
+    this.sound.setHeat(this.combo);
+    this.sound.start();
 
     const { canvas } = host.view;
     canvas.addEventListener("pointerdown", this.onPointerDown);
@@ -187,6 +290,12 @@ export class BlastPuzzle {
     canvas.removeEventListener("pointermove", this.onPointerMove);
     canvas.removeEventListener("pointerup", this.onPointerUp);
     canvas.removeEventListener("pointercancel", this.onPointerCancel);
+    this.sound.destroy();
+  }
+
+  /** What a feedback note says about where it was written. */
+  where(): string {
+    return `BRICK BLAST, level ${this.level}, ${this.world.name}`;
   }
 
   /** Put a held piece back, e.g. when the game is paused mid-drag. */
@@ -195,7 +304,7 @@ export class BlastPuzzle {
   }
 
   hud(): HudState {
-    return { lives: 0, progress: this.level, progressLabel: "Level", rollScore: true };
+    return { lives: 0, progress: this.level, progressLabel: "Level", rollScore: true, best: this.best };
   }
 
   // ----- Loop -----
@@ -206,6 +315,14 @@ export class BlastPuzzle {
     if (this.bannerTimer > 0) this.bannerTimer -= dt;
     if (this.glowTimer > 0) this.glowTimer -= dt;
     this.clock += dt;
+    if (!this.ending) this.played += dt * 1000;
+    this.backdrop.update(dt, this.fx.calm);
+    this.dealt += dt;
+    if (this.drag?.lifted) this.lift = Math.min(1, this.lift + dt / LIFT_TIME);
+    if (this.homing && (this.homing.t += dt / HOME_TIME) >= 1) this.homing = null;
+    if (this.landed && (this.landed.t += dt) >= GRIN_TIME) this.landed = null;
+    if (this.card && (this.card.t += dt) >= CARD_TIME) this.card = null;
+    if (this.arriving > 0 && !this.ending && (this.arriving -= dt) <= 0) this.enterWorld();
     for (let slot = 0; slot < this.turnPop.length; slot += 1) {
       if (this.turnPop[slot]! > 0) this.turnPop[slot]! -= dt;
     }
@@ -231,6 +348,9 @@ export class BlastPuzzle {
           progressLabel: "Level",
           boardId: BLAST_BOARD,
           changeLabel: "CHANGE MODE",
+          headline: "NO MORE MOVES",
+          durationMs: Math.min(LONGEST_RUN_MS, Math.round(this.played)),
+          extra: () => this.results(),
         });
       }
     }
@@ -245,7 +365,7 @@ export class BlastPuzzle {
         layout.x0 + square.col * layout.cell,
         layout.y0 + square.row * layout.cell,
         layout.cell,
-        PIECE_COLOURS[square.tone],
+        this.world.tones[square.tone],
       );
       return false;
     });
@@ -255,7 +375,8 @@ export class BlastPuzzle {
 
   private layout(): Layout {
     const { view } = this.host;
-    const top = view.insetTop + 92;
+    // Under the score line, with a row for the world, the lines and the combo.
+    const top = view.insetTop + 118;
     const bottom = view.insetBottom + 14;
     const gap = 22;
     // The tray is five tray-squares tall, so the longest piece fits upright.
@@ -265,14 +386,16 @@ export class BlastPuzzle {
       (view.h - top - bottom - gap) / (SIZE + trayRows),
     );
     const boardW = cell * SIZE;
-    const used = boardW + gap + cell * trayRows;
-    const y0 = top + Math.max(0, (view.h - top - bottom - used) / 2);
+    // A tall phone has room to spare: some goes to a deeper tray.
+    const spare = Math.max(0, view.h - top - bottom - boardW - gap - cell * trayRows);
+    const trayH = cell * trayRows + Math.min(spare * 0.4, cell * 0.7);
+    const y0 = top + Math.max(0, (view.h - top - bottom - boardW - gap - trayH) / 2);
     return {
       x0: (view.w - boardW) / 2,
       y0,
       cell,
       trayTop: y0 + boardW + gap,
-      trayH: cell * trayRows,
+      trayH,
       slotW: view.w / 3,
     };
   }
@@ -291,13 +414,29 @@ export class BlastPuzzle {
     };
   }
 
-  /** The board square a held piece's top-left corner is nearest to. */
-  private target(layout: Layout, shape: Shape, drag: Drag): { col: number; row: number } {
+  /** Where a held piece would go if it were let go now, or null for nowhere. */
+  private target(layout: Layout, shape: Shape, drag: Drag): { col: number; row: number } | null {
     const origin = this.heldOrigin(layout, shape, drag);
-    return {
-      col: Math.round((origin.x - layout.x0) / layout.cell),
-      row: Math.round((origin.y - layout.y0) / layout.cell),
-    };
+    return nearestFit(
+      this.board,
+      shape,
+      (origin.x - layout.x0) / layout.cell,
+      (origin.y - layout.y0) / layout.cell,
+    );
+  }
+
+  /** How big a waiting piece's squares are: as big as its slot allows. */
+  private traySize(layout: Layout, shape: Shape): number {
+    return Math.min(
+      layout.cell * TRAY_SCALE_MAX,
+      (layout.slotW - 16) / shape.w,
+      (layout.trayH - 8) / shape.h,
+    );
+  }
+
+  /** The middle of a tray slot. */
+  private slotMiddle(layout: Layout, slot: number): { x: number; y: number } {
+    return { x: layout.slotW * (slot + 0.5), y: layout.trayTop + layout.trayH / 2 };
   }
 
   // ----- Touch -----
@@ -315,6 +454,8 @@ export class BlastPuzzle {
     if (!this.tray[slot]) return;
 
     this.drag = { slot, pointerId: event.pointerId, x, y, startX: x, startY: y, lifted: false };
+    this.lift = 0;
+    if (this.homing?.slot === slot) this.homing = null;
     this.bannerTimer = 0;
     this.idle = 0;
     this.hint = null;
@@ -327,7 +468,7 @@ export class BlastPuzzle {
     drag.y = this.host.view.toWorldY(event.clientY);
     if (!drag.lifted && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > TAP_SLOP) {
       drag.lifted = true;
-      this.host.sfx("pieceMove");
+      this.sound.pick();
     }
   };
 
@@ -344,18 +485,34 @@ export class BlastPuzzle {
     if (!drag.lifted) {
       this.tray[drag.slot] = rotate(shape);
       this.turnPop[drag.slot] = TURN_POP;
-      this.host.sfx("pieceRotate");
+      this.turned += 1;
+      this.sound.turn(this.turned);
       this.host.buzz(8);
       return;
     }
 
     drag.x = this.host.view.toWorldX(event.clientX);
     drag.y = this.host.view.toWorldY(event.clientY);
-    const { col, row } = this.target(this.layout(), shape, drag);
+    const layout = this.layout();
+    const spot = this.target(layout, shape, drag);
+    if (spot) {
+      this.put(drag.slot, shape, spot.col, spot.row);
+      return;
+    }
     // Let go anywhere it doesn't fit and it simply goes back to the tray.
-    if (canPlace(this.board, shape, col, row)) this.put(drag.slot, shape, col, row);
-    else this.host.sfx("pieceMove");
+    this.sendHome(layout, shape, drag);
+    this.sound.back();
   };
+
+  private sendHome(layout: Layout, shape: Shape, drag: Drag): void {
+    const origin = this.heldOrigin(layout, shape, drag);
+    this.homing = {
+      slot: drag.slot,
+      x: origin.x + (shape.w * layout.cell) / 2,
+      y: origin.y + (shape.h * layout.cell) / 2,
+      t: this.fx.calm ? 1 : 0,
+    };
+  }
 
   private onPointerCancel = (event: PointerEvent): void => {
     if (this.drag && event.pointerId === this.drag.pointerId) this.drag = null;
@@ -368,6 +525,7 @@ export class BlastPuzzle {
     const random = () => this.rng.next();
     const hand = powerUp(deal(this.board, this.level, random), this.level, random, this.giftNext);
     this.giftNext = false;
+    this.dealt = 0;
     return hand;
   }
 
@@ -379,8 +537,13 @@ export class BlastPuzzle {
     this.idle = 0;
     this.hint = null;
     this.host.addScore(placeScore(shape));
-    this.host.sfx("pieceLand");
+    this.sound.drop(shape.cells.length, (col + shape.w / 2) / SIZE);
     this.host.buzz(10);
+    this.landed = {
+      cells: shape.cells.map(([c, r]) => [col + c, row + r] as const),
+      face: faceCell(shape),
+      t: 0,
+    };
     for (const [c, r] of shape.cells) {
       this.fx.flash(
         layout.x0 + (col + c) * layout.cell,
@@ -397,17 +560,48 @@ export class BlastPuzzle {
       this.sinceClear += 1;
       if (this.sinceClear >= COMBO_GRACE) this.combo = 0;
     }
+    this.sound.setHeat(this.combo);
 
-    if (this.tray.every((piece) => piece === null)) this.tray = this.dealHand();
+    if (this.tray.every((piece) => piece === null)) {
+      this.tray = this.dealHand();
+      this.sound.deal();
+    }
+    if (!this.passedBest && this.host.score > this.best) this.newBest(layout);
 
     if (!anyMoves(this.board, this.tray)) {
       this.ending = true;
       this.endTimer = END_PAUSE;
-      this.say("NO MORE MOVES", END_PAUSE);
-      this.host.stopMusic();
-      this.host.sfx("playerExplode");
-      this.host.buzz(260);
+      this.bannerTimer = 0;
+      this.card = null;
+      this.sound.end();
+      this.host.buzz([60, 60, 120]);
+      clearRun();
+      return;
     }
+    // Written down after every piece, so the most a closed app can cost is
+    // the piece in the hand.
+    saveRun({
+      board: this.board,
+      powers: this.powers,
+      tray: this.tray,
+      lines: this.lines,
+      combo: this.combo,
+      sinceClear: this.sinceClear,
+      giftNext: this.giftNext,
+      score: this.host.score,
+      ms: this.played,
+      bestCombo: this.bestCombo,
+      bestLines: this.bestLines,
+    });
+  }
+
+  /** The moment the old best goes by: once a game, and never on a first one. */
+  private newBest(layout: Layout): void {
+    this.passedBest = true;
+    this.say("NEW BEST SCORE!", 2.4);
+    this.sound.best();
+    this.glow("#ffd447");
+    this.fx.confetti(layout.x0, layout.y0, layout.cell * SIZE, Object.values(this.world.tones));
   }
 
   /**
@@ -423,6 +617,10 @@ export class BlastPuzzle {
     const { gone, fired, extra, stars } = resolveClear(this.board, this.powers, lines);
     this.combo += 1;
     this.sinceClear = 0;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.bestLines = Math.max(this.bestLines, count);
+    const tones = this.world.tones;
+    const before = worldStep(this.lines);
     this.lines += count;
 
     const cleared = isEmpty(this.board);
@@ -437,6 +635,19 @@ export class BlastPuzzle {
         due: Math.hypot(square.col + 0.5 - fromCol, square.row + 0.5 - fromRow) * BLAST_PER_CELL,
       })),
     );
+
+    // A longer combo leaves more stars in the air.
+    const sparkle = Math.min(1, 0.25 + this.combo * 0.12 + (tier - 1) * 0.2);
+    for (const square of gone) {
+      if (Math.random() > sparkle) continue;
+      this.fx.glint(
+        layout.x0 + square.col * layout.cell,
+        layout.y0 + square.row * layout.cell,
+        layout.cell,
+        Math.random() < 0.5 ? "#ffffff" : this.world.glow,
+        Math.hypot(square.col + 0.5 - fromCol, square.row + 0.5 - fromRow) * BLAST_PER_CELL,
+      );
+    }
 
     const boardW = layout.cell * SIZE;
     for (const row of lines.rows) {
@@ -464,7 +675,7 @@ export class BlastPuzzle {
 
     // A single line on its own gets the points alone; the lettering is for a
     // clear worth a name, for keeping a combo going, or for a power brick.
-    const comboText = this.combo >= 2 ? `COMBO x${this.combo}` : "";
+    const comboText = this.combo >= 2 ? `COMBO ×${this.combo}` : "";
     const loudest = fired.find((f) => f.kind === "bolt") ?? fired.find((f) => f.kind === "bomb") ?? fired[0];
     if (cleared || count >= 2 || comboText || loudest) {
       const text = cleared ? "ALL CLEAR!" : loudest ? POWER_SHOUTS[loudest.kind] : SHOUTS[tier]!;
@@ -479,10 +690,8 @@ export class BlastPuzzle {
       );
     }
 
-    this.host.sfx(count >= 3 ? "fourLines" : "lineClear");
-    if (cleared) this.host.sfx("boardClear");
-    else if (this.combo >= 3) this.host.sfx("comboHot");
-    else if (this.combo === 2) this.host.sfx("comboUp");
+    this.sound.clear(count, this.combo);
+    if (cleared) this.sound.allClear();
 
     if (cleared) this.host.buzz([80, 50, 80, 50, 80, 50, 220]);
     else if (count === 1 && this.combo >= 2) this.host.buzz([25, 40, 45]);
@@ -499,21 +708,40 @@ export class BlastPuzzle {
     }
 
     const nextLevel = levelForLines(this.lines);
-    if (nextLevel > this.level) {
+    const levelled = nextLevel > this.level;
+    if (levelled) {
       this.level = nextLevel;
-      this.host.sfx("levelUp");
       // Every fifth level brings a power brick with the next hand.
       const gift = this.level % GIFT_EVERY === 0;
       if (gift) this.giftNext = true;
       this.say(
-        this.level >= MAX_LEVEL ? "MAX LEVEL!" : gift ? `LEVEL ${this.level} · POWER GIFT!` : `LEVEL ${this.level}`,
-        1.6,
+        this.level >= MAX_LEVEL ? "MAX LEVEL!" : gift ? `LEVEL ${this.level} · POWER GIFT!` : `LEVEL ${this.level}!`,
+        1.8,
       );
-      this.host.setMusicTempo(1 + (this.level - 1) * 0.02);
       this.glow("#ffc14d");
-      this.fx.confetti(layout.x0, layout.y0, boardW, Object.values(PIECE_COLOURS));
+      this.fx.confetti(layout.x0, layout.y0, boardW, Object.values(tones));
       this.host.buzz([30, 40, 30, 40, 90]);
     }
+
+    const step = worldStep(this.lines);
+    if (step > before) this.arriving = ARRIVE_AFTER;
+    else if (levelled) this.sound.level();
+  }
+
+  /** On to the next world: new sky, new bricks, new tune, and its name up. */
+  private enterWorld(): void {
+    const layout = this.layout();
+    const step = worldStep(this.lines);
+    this.lastWorld = this.world;
+    this.world = worldAt(this.lines);
+    const boardW = layout.cell * SIZE;
+    const first = reachWorld(Math.min(step + 1, WORLDS.length), WORLDS.length);
+    this.backdrop.go(this.world);
+    this.sound.world(step);
+    this.card = { name: this.world.name, first, t: 0 };
+    this.glow(this.world.glow);
+    this.fx.ring(layout.x0 + boardW / 2, layout.y0 + boardW / 2, boardW * 0.8, this.world.glow);
+    this.fx.confetti(layout.x0, layout.y0, boardW, Object.values(this.world.tones));
   }
 
   /** The show for each power brick that went off: the rules have already done the clearing. */
@@ -531,13 +759,13 @@ export class BlastPuzzle {
         this.fx.sweep(layout.x0 + shot.col * layout.cell, layout.y0, layout.cell, boardW);
         this.fx.ring(cx, cy, layout.cell * 1.4, POWER_COLOURS.bolt);
       } else {
-        this.fx.popup(cx, cy - layout.cell * 0.4, "x2", POWER_COLOURS.star, layout.cell * 0.8);
+        this.fx.popup(cx, cy - layout.cell * 0.4, "×2", POWER_COLOURS.star, layout.cell * 0.8);
       }
     }
     const kinds = new Set(fired.map((f) => f.kind));
-    if (kinds.has("bomb")) this.host.sfx("blastBomb");
-    if (kinds.has("bolt")) this.host.sfx("blastBolt");
-    if (kinds.has("star")) this.host.sfx("blastStar");
+    if (kinds.has("bomb")) this.sound.bomb();
+    if (kinds.has("bolt")) this.sound.bolt();
+    if (kinds.has("star")) this.sound.star();
     if (kinds.has("bomb") || kinds.has("bolt")) {
       this.host.shake(6);
       this.host.hitStop(0.06);
@@ -559,63 +787,50 @@ export class BlastPuzzle {
   // ----- Drawing -----
 
   render(ctx: CanvasRenderingContext2D): void {
+    const { view, settings } = this.host;
     const layout = this.layout();
     const { x0, y0, cell } = layout;
-    const boardW = cell * SIZE;
-    const { largeText } = this.host.settings;
+    const world = this.world;
 
-    this.drawStatus(ctx, layout, largeText);
-
-    // The board: a dark tray with a pale socket for every square, so the
-    // empty space reads as somewhere to put things rather than as nothing.
-    ctx.save();
-    ctx.fillStyle = PALETTE.well;
-    ctx.beginPath();
-    ctx.roundRect(x0 - 4, y0 - 4, boardW + 8, boardW + 8, 8);
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.wellEdge;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (this.glowTimer > 0) {
-      ctx.globalAlpha = Math.min(1, this.glowTimer / GLOW_TIME);
-      ctx.strokeStyle = this.glowColour;
-      ctx.shadowColor = this.glowColour;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 3;
-      ctx.stroke();
+    this.backdrop.render(ctx, view.w, view.h);
+    if (settings.highContrast) {
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(0, 0, view.w, view.h);
     }
-    ctx.restore();
 
-    ctx.save();
-    ctx.fillStyle = "rgba(142,163,200,0.07)";
-    for (let row = 0; row < SIZE; row += 1) {
-      for (let col = 0; col < SIZE; col += 1) {
-        ctx.beginPath();
-        ctx.roundRect(x0 + col * cell + 1.5, y0 + row * cell + 1.5, cell - 3, cell - 3, cell * 0.14);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
+    this.furniture.draw(ctx, `${world.name}|${y0}|${cell}`, 0, y0 - 8, view.w, view.h - y0 + 8, (c) =>
+      this.paintFurniture(c, layout),
+    );
+    this.drawHeader(ctx, layout, settings.largeText ? 1.15 : 1);
+    this.drawRim(ctx, layout, world);
 
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
         const tone = this.board[row]![col];
         if (!tone) continue;
-        drawBlock(ctx, x0 + col * cell, y0 + row * cell, cell, tone);
+        const grow = this.bounce(col, row) * cell * 0.13;
+        const x = x0 + col * cell - grow / 2;
+        const y = y0 + row * cell - grow / 2;
+        drawBrick(ctx, this.brickWorld(col, row), x, y, cell + grow, tone);
         const power = this.powers[row]![col];
-        if (power) drawPowerBrick(ctx, x0 + col * cell, y0 + row * cell, cell, power, this.pulse());
+        if (power) drawPowerBrick(ctx, x, y, cell + grow, power, this.pulse());
       }
     }
+    this.drawGrin(ctx, layout);
 
     // Squares the rules have cleared and the blast hasn't reached yet.
     for (const square of this.dying) {
       const x = x0 + square.col * cell;
       const y = y0 + square.row * cell;
-      drawBlock(ctx, x, y, cell, square.tone);
+      const near = this.fx.calm ? 0 : Math.min(1, this.blastClock / Math.max(0.01, square.due));
+      const grow = near * cell * 0.14;
+      drawBrick(ctx, world, x - grow / 2, y - grow / 2, cell + grow, square.tone);
       ctx.save();
-      ctx.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.35 + near * 0.5;
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.beginPath();
+      ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, cell * 0.22);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -629,71 +844,216 @@ export class BlastPuzzle {
     else if (this.hint) this.drawHint(ctx, layout, this.hint);
 
     this.drawTray(ctx, layout);
+    if (drag && held) this.drawHeld(ctx, layout, held, drag);
 
-    if (drag && held) {
-      const origin = this.heldOrigin(layout, held, drag);
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.55)";
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 5;
-      held.cells.forEach(([c, r], i) => {
-        drawBlock(ctx, origin.x + c * cell, origin.y + r * cell, cell, held.tone);
-        if (held.power?.at === i) {
-          drawPowerBrick(ctx, origin.x + c * cell, origin.y + r * cell, cell, held.power.kind, this.pulse());
-        }
-      });
-      ctx.restore();
-    }
-
+    if (this.ending) this.drawEnding(ctx, layout);
     this.fx.renderOver(ctx);
+    this.drawCard(ctx, layout);
+  }
 
-    if (this.ending) {
-      ctx.save();
-      ctx.fillStyle = "rgba(5,7,15,0.45)";
-      ctx.fillRect(x0 - 4, y0 - 4, boardW + 8, boardW + 8);
-      ctx.restore();
+  /** 0 to 1 and back over a moment, for the bricks that have just gone down. */
+  private bounce(col: number, row: number): number {
+    const { landed } = this;
+    if (!landed || this.fx.calm || landed.t >= SETTLE_TIME) return 0;
+    if (!landed.cells.some(([c, r]) => c === col && r === row)) return 0;
+    return Math.sin((landed.t / SETTLE_TIME) * Math.PI);
+  }
+
+  /** On arriving in a new world the bricks change over in a wave, corner to corner. */
+  private brickWorld(col: number, row: number): World {
+    if (this.card && !this.fx.calm && this.card.t < 0.15 + (col + row) * 0.05) {
+      return this.lastWorld;
     }
+    return this.world;
+  }
+
+  /**
+   * The board, a dark tray with a pale socket for every square, so the empty
+   * space reads as somewhere to put things rather than as nothing; and the
+   * three places pieces wait, or they'd get lost in the scenery.
+   */
+  private paintFurniture(ctx: CanvasRenderingContext2D, layout: Layout): void {
+    const { x0, y0, cell } = layout;
+    const boardW = cell * SIZE;
+    ctx.fillStyle = this.world.floor;
+    ctx.beginPath();
+    ctx.roundRect(x0 - 5, y0 - 5, boardW + 10, boardW + 10, 13);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.055)";
+    ctx.beginPath();
+    for (let row = 0; row < SIZE; row += 1) {
+      for (let col = 0; col < SIZE; col += 1) {
+        ctx.roundRect(x0 + col * cell + 1.5, y0 + row * cell + 1.5, cell - 3, cell - 3, cell * 0.2);
+      }
+    }
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let slot = 0; slot < 3; slot += 1) {
+      ctx.roundRect(layout.slotW * slot + 4, layout.trayTop - 5, layout.slotW - 8, layout.trayH + 10, 14);
+    }
+    ctx.fillStyle = this.world.floor;
+    ctx.fill();
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = this.world.glow;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  private drawRim(ctx: CanvasRenderingContext2D, layout: Layout, world: World): void {
+    const { x0, y0, cell } = layout;
+    const boardW = cell * SIZE;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x0 - 5, y0 - 5, boardW + 10, boardW + 10, 13);
+    // The rim takes the world's light, and heats up with a combo.
+    const hot = this.combo >= 5 && !this.fx.calm;
+    ctx.lineWidth = this.combo >= 3 ? 3.5 : 2.5;
+    ctx.strokeStyle = hot ? `hsl(${(this.clock * 140) % 360} 95% 68%)` : world.glow;
+    ctx.globalAlpha = this.combo >= 3 ? 0.75 + 0.25 * this.pulse() : 0.55;
+    if (this.combo >= 3) {
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+    }
+    ctx.stroke();
+    if (this.glowTimer > 0) {
+      ctx.globalAlpha = Math.min(1, this.glowTimer / GLOW_TIME);
+      ctx.strokeStyle = this.glowColour;
+      ctx.shadowColor = this.glowColour;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** The piece that has just gone down is pleased about it, for a moment. */
+  private drawGrin(ctx: CanvasRenderingContext2D, layout: Layout): void {
+    const { landed } = this;
+    if (!landed || landed.face < 0) return;
+    const [col, row] = landed.cells[landed.face]!;
+    if (!this.board[row]![col]) return;
+    const grow = this.bounce(col, row) * layout.cell * 0.13;
+    const fade = Math.min(1, (GRIN_TIME - landed.t) / 0.25);
+    drawFace(
+      ctx,
+      layout.x0 + col * layout.cell - grow / 2,
+      layout.y0 + row * layout.cell - grow / 2,
+      layout.cell + grow,
+      "grin",
+      false,
+      fade,
+    );
+  }
+
+  /** One piece with its power brick and its face, top-left corner at (x, y). */
+  private drawShape(
+    ctx: CanvasRenderingContext2D,
+    shape: Shape,
+    x: number,
+    y: number,
+    size: number,
+    mood: Mood,
+    blink: boolean,
+    alpha = 1,
+  ): void {
+    const face = faceCell(shape);
+    shape.cells.forEach(([c, r], i) => {
+      drawBrick(ctx, this.world, x + c * size, y + r * size, size, shape.tone, alpha);
+      if (shape.power?.at === i) {
+        drawPowerBrick(ctx, x + c * size, y + r * size, size, shape.power.kind, this.pulse(), alpha);
+      }
+    });
+    if (face >= 0) {
+      const [c, r] = shape.cells[face]!;
+      drawFace(ctx, x + c * size, y + r * size, size, mood, blink, Math.max(alpha, 0.55));
+    }
+  }
+
+  private drawHeld(ctx: CanvasRenderingContext2D, layout: Layout, shape: Shape, drag: Drag): void {
+    const { cell } = layout;
+    const k = this.fx.calm ? 1 : ease(this.lift);
+    const small = this.traySize(layout, shape);
+    const size = small + (cell - small) * k;
+    const origin = this.heldOrigin(layout, shape, drag);
+    const from = this.slotMiddle(layout, drag.slot);
+    const midX = from.x + (origin.x + (shape.w * cell) / 2 - from.x) * k;
+    const midY = from.y + (origin.y + (shape.h * cell) / 2 - from.y) * k;
+    const x = midX - (shape.w * size) / 2;
+    const y = midY - (shape.h * size) / 2;
+    // One soft shadow under the lot, which costs far less than a blurred one
+    // for each brick and looks more like a thing being carried.
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.32)";
+    ctx.beginPath();
+    for (const [c, r] of shape.cells) ctx.roundRect(x + c * size + 3, y + r * size + 9 * k, size, size, size * 0.24);
+    ctx.fill();
+    ctx.restore();
+    this.drawShape(ctx, shape, x, y, size, "wow", false);
   }
 
   /** Where the held piece will go, and what it would clear. */
   private drawPreview(ctx: CanvasRenderingContext2D, layout: Layout, shape: Shape, drag: Drag): void {
     const { x0, y0, cell } = layout;
-    const { col, row } = this.target(layout, shape, drag);
-    if (!canPlace(this.board, shape, col, row)) return;
+    const spot = this.target(layout, shape, drag);
+    if (!spot) return;
+    const { col, row } = spot;
 
-    // Light up the lines this would finish, before it is put down: seeing the
-    // clear coming is most of the fun of lining one up.
+    // Light up the bricks this would clear, before it is put down: seeing the
+    // clear coming is most of the fun of lining one up. They take the color of
+    // the piece that would do it.
     const trial = this.board.map((line) => [...line]);
     place(trial, shape, col, row);
     const lines = fullLines(trial);
-    ctx.save();
-    ctx.fillStyle = "rgba(255,255,255,0.2)";
-    for (const r of lines.rows) ctx.fillRect(x0, y0 + r * cell, cell * SIZE, cell);
-    for (const c of lines.cols) ctx.fillRect(x0 + c * cell, y0, cell, cell * SIZE);
-    // And the squares a power brick in those lines would take with them, in
-    // its own colour, so a bomb or bolt shows its reach before it goes.
-    if (lines.rows.length + lines.cols.length > 0) {
+    const clearing = lines.rows.length + lines.cols.length > 0;
+    if (clearing) {
       const trialPowers = this.powers.map((line) => [...line]);
       placePower(trialPowers, shape, col, row);
       const { gone, fired } = resolveClear(trial, trialPowers, lines);
       const blasting = fired.find((f) => f.kind !== "star");
-      if (blasting) {
-        ctx.fillStyle = POWER_COLOURS[blasting.kind];
-        ctx.globalAlpha = 0.3;
-        for (const square of gone) {
-          if (lines.rows.includes(square.row) || lines.cols.includes(square.col)) continue;
-          ctx.fillRect(x0 + square.col * cell, y0 + square.row * cell, cell, cell);
+      const beat = this.pulse();
+      ctx.save();
+      for (const square of gone) {
+        const inLine = lines.rows.includes(square.row) || lines.cols.includes(square.col);
+        const x = x0 + square.col * cell;
+        const y = y0 + square.row * cell;
+        if (inLine) {
+          drawBrick(ctx, this.world, x, y, cell, shape.tone);
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.16 + 0.26 * beat;
+        } else {
+          // Squares a power brick would take with them, in its own color, so
+          // a bomb or bolt shows its reach before it goes.
+          ctx.fillStyle = POWER_COLOURS[blasting!.kind];
+          ctx.globalAlpha = 0.45;
         }
+        ctx.beginPath();
+        ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, cell * 0.22);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        const power = this.powers[square.row]![square.col];
+        if (power) drawPowerBrick(ctx, x, y, cell, power, beat);
       }
+      ctx.restore();
     }
-    ctx.restore();
 
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = clearing ? "#ffffff" : this.world.tones[shape.tone];
     shape.cells.forEach(([c, r], i) => {
-      drawBlock(ctx, x0 + (col + c) * cell, y0 + (row + r) * cell, cell, shape.tone, 0.45);
-      if (shape.power?.at === i) {
-        drawPowerBrick(ctx, x0 + (col + c) * cell, y0 + (row + r) * cell, cell, shape.power.kind, 0, 0.6);
-      }
+      const x = x0 + (col + c) * cell;
+      const y = y0 + (row + r) * cell;
+      if (!clearing) drawBrick(ctx, this.world, x, y, cell, shape.tone, 0.42);
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 2, cell - 4, cell - 4, cell * 0.2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (shape.power?.at === i) drawPowerBrick(ctx, x, y, cell, shape.power.kind, 0, 0.6);
     });
+    ctx.restore();
   }
 
   /**
@@ -707,43 +1067,59 @@ export class BlastPuzzle {
   private drawHint(ctx: CanvasRenderingContext2D, layout: Layout, hint: Move): void {
     const { x0, y0, cell } = layout;
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4.5);
+    const colour = this.world.tones[hint.shape.tone];
     ctx.save();
-    ctx.strokeStyle = PIECE_COLOURS[hint.shape.tone];
-    ctx.fillStyle = PIECE_COLOURS[hint.shape.tone];
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
     ctx.lineWidth = Math.max(2, cell * 0.08);
     for (const [c, r] of hint.shape.cells) {
-      const x = x0 + (hint.col + c) * cell;
-      const y = y0 + (hint.row + r) * cell;
+      ctx.beginPath();
+      ctx.roundRect(x0 + (hint.col + c) * cell + 3, y0 + (hint.row + r) * cell + 3, cell - 6, cell - 6, cell * 0.18);
       ctx.globalAlpha = 0.1 + 0.16 * pulse;
-      ctx.fillRect(x + 3, y + 3, cell - 6, cell - 6);
+      ctx.fill();
       ctx.globalAlpha = 0.45 + 0.5 * pulse;
-      ctx.strokeRect(x + 3, y + 3, cell - 6, cell - 6);
+      ctx.stroke();
     }
     ctx.restore();
   }
 
   private drawTray(ctx: CanvasRenderingContext2D, layout: Layout): void {
-    const base = layout.cell * TRAY_SCALE;
     this.tray.forEach((shape, slot) => {
       if (!shape || (this.drag?.lifted && this.drag.slot === slot)) return;
+      const base = this.traySize(layout, shape);
 
-      // A turned piece jumps a little, so the tap visibly did something.
-      const pop = Math.max(0, this.turnPop[slot]! / TURN_POP);
-      const size = base * (1 + 0.22 * pop);
+      // A new piece pops up; a turned one jumps a little, so the tap visibly
+      // did something.
+      const born = this.fx.calm ? 1 : pop((this.dealt - slot * DEAL_STAGGER) / DEAL_TIME);
+      if (born <= 0) return;
+      const turn = Math.max(0, this.turnPop[slot]! / TURN_POP);
+      let size = base * (1 + 0.22 * turn) * born;
       const hinted = this.hint?.slot === slot && !this.drag;
-      const bob = hinted && !this.fx.calm ? Math.sin(this.clock * 4.5) * 3 : 0;
+      const middle = this.slotMiddle(layout, slot);
+      let { x, y } = middle;
+      if (hinted && !this.fx.calm) y -= Math.sin(this.clock * 4.5) * 3;
+      if (this.homing?.slot === slot) {
+        const k = ease(this.homing.t);
+        x = this.homing.x + (middle.x - this.homing.x) * k;
+        y = this.homing.y + (middle.y - this.homing.y) * k;
+        size = layout.cell + (base - layout.cell) * k;
+      }
 
-      const left = layout.slotW * (slot + 0.5) - (shape.w * size) / 2;
-      const top = layout.trayTop + (layout.trayH - shape.h * size) / 2 - bob;
-      // A piece with nowhere to go, however it is turned, is dimmed, so a
-      // tight board shows which of the three is the problem.
-      const alpha = fitsTurned(this.board, shape) ? 1 : 0.3;
-      shape.cells.forEach(([c, r], i) => {
-        drawBlock(ctx, left + c * size, top + r * size, size, shape.tone, alpha);
-        if (shape.power?.at === i) {
-          drawPowerBrick(ctx, left + c * size, top + r * size, size, shape.power.kind, this.pulse(), alpha);
-        }
-      });
+      // A piece with nowhere to go, however it is turned, is dimmed and says
+      // so with its face, so a tight board shows which of the three is the
+      // problem.
+      const fits = fitsTurned(this.board, shape);
+      const mood: Mood = this.ending ? "asleep" : !fits ? "worried" : hinted || turn > 0 ? "wow" : "calm";
+      this.drawShape(
+        ctx,
+        shape,
+        x - (shape.w * size) / 2,
+        y - (shape.h * size) / 2,
+        size,
+        mood,
+        !this.fx.calm && blinking(this.clock, slot),
+        fits ? 1 : 0.5,
+      );
     });
   }
 
@@ -752,44 +1128,154 @@ export class BlastPuzzle {
     return this.fx.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.clock * 5);
   }
 
-  /** Lines, the countdown to the next level, and the combo while one runs. */
-  private drawStatus(ctx: CanvasRenderingContext2D, layout: Layout, largeText: boolean): void {
-    const scale = largeText ? 1.15 : 1;
-    const y = layout.y0 - 12;
-    const right = layout.x0 + layout.cell * SIZE;
-    const toGo = linesUntilNextLevel(this.lines);
+  /** The world, the lines, how near the next level is, and the combo while one runs. */
+  private drawHeader(ctx: CanvasRenderingContext2D, layout: Layout, scale: number): void {
+    const left = layout.x0;
+    const w = layout.cell * SIZE;
+    const mid = left + w / 2;
+    const y = layout.y0 - 24;
+    const { glow } = this.world;
 
     ctx.save();
     ctx.textBaseline = "alphabetic";
+
+    // A block for every line to the next level; at the top, for every line to
+    // the next world instead, so there is always something filling up.
+    const top = this.level >= MAX_LEVEL;
+    const need = top ? LINES_PER_WORLD : LINES_PER_LEVEL;
+    const done = this.lines % need;
+    const gap = top ? 2 : 4;
+    const each = (w - gap * (need - 1)) / need;
+    for (let i = 0; i < need; i += 1) {
+      ctx.beginPath();
+      ctx.roundRect(left + i * (each + gap), layout.y0 - 17, each, 6, 3);
+      ctx.fillStyle = i < done ? glow : "rgba(255,255,255,0.2)";
+      ctx.fill();
+    }
 
     // The hint's second step, when it has one, takes the line over.
     const turnHint = this.hint?.turned && !this.drag ? "TAP THE PIECE TO TURN IT" : "";
     const banner = this.bannerTimer > 0 && this.banner ? this.banner : turnHint;
     if (banner) {
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffc14d";
-      ctx.font = `700 ${13 * scale}px ${FONT}`;
-      ctx.fillText(banner, (layout.x0 + right) / 2, y);
+      ctx.fillStyle = "#ffe07a";
+      let size = 14 * scale;
+      ctx.font = `800 ${size}px ${ROUND_FONT}`;
+      const wide = ctx.measureText(banner).width;
+      if (wide > w) {
+        size *= w / wide;
+        ctx.font = `800 ${size}px ${ROUND_FONT}`;
+      }
+      edged(ctx, banner, mid, y);
       ctx.restore();
       return;
     }
 
-    ctx.font = `700 ${11 * scale}px ${FONT}`;
+    ctx.font = `800 ${12 * scale}px ${ROUND_FONT}`;
     ctx.textAlign = "left";
-    ctx.fillStyle = PALETTE.panel;
-    ctx.fillText(`LINES ${this.lines}`, layout.x0, y);
-
+    ctx.fillStyle = glow;
+    edged(ctx, this.world.name, left, y);
     ctx.textAlign = "right";
-    ctx.fillStyle = toGo === null ? "#ffc14d" : "#46e0ff";
-    ctx.fillText(toGo === null ? "MAX LEVEL" : `LEVEL UP IN ${toGo}`, right, y);
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    edged(ctx, `${this.lines} ${this.lines === 1 ? "LINE" : "LINES"}`, left + w, y);
 
-    // Only while one is running: a permanent "COMBO x1" is noise.
+    // Only while one is running: a permanent "COMBO ×1" is noise. The dots are
+    // the pieces left to keep it going with.
     if (this.combo >= 2) {
+      const text = `COMBO ×${this.combo}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ff5fae";
-      ctx.fillText(`COMBO x${this.combo}`, (layout.x0 + right) / 2, y);
+      ctx.fillStyle = this.combo >= 5 ? "#ffd447" : "#ff9ed2";
+      ctx.font = `900 ${13 * scale}px ${ROUND_FONT}`;
+      const dots = COMBO_GRACE * 9;
+      const wide = ctx.measureText(text).width;
+      edged(ctx, text, mid - dots / 2, y);
+      for (let i = 0; i < COMBO_GRACE; i += 1) {
+        ctx.beginPath();
+        ctx.arc(mid + wide / 2 - dots / 2 + 9 + i * 9, y - 4.5 * scale, 3, 0, Math.PI * 2);
+        ctx.fillStyle = i < COMBO_GRACE - this.sinceClear ? "#ffffff" : "rgba(255,255,255,0.25)";
+        ctx.fill();
+      }
     }
     ctx.restore();
+  }
+
+  /** A new world's name, across the board. Nothing waits for it. */
+  private drawCard(ctx: CanvasRenderingContext2D, layout: Layout): void {
+    const { card } = this;
+    if (!card) return;
+    const w = layout.cell * SIZE;
+    const mid = layout.x0 + w / 2;
+    const y = layout.y0 + w * 0.66;
+    const fade = Math.min(1, card.t / 0.15, (CARD_TIME - card.t) / 0.4);
+    const grow = this.fx.calm ? 1 : pop(card.t / 0.3);
+    let size = layout.cell * 0.86;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 ${size}px ${ROUND_FONT}`;
+    const wide = ctx.measureText(card.name).width;
+    size *= Math.min(1, (w * 0.88) / wide);
+    ctx.fillStyle = "rgba(8,6,26,0.78)";
+    ctx.beginPath();
+    ctx.roundRect(layout.x0 + 4, y - layout.cell * 0.95, w - 8, layout.cell * 1.9, 16);
+    ctx.fill();
+    ctx.strokeStyle = this.world.glow;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${layout.cell * 0.34}px ${ROUND_FONT}`;
+    ctx.fillText(card.first ? "NEW WORLD FOUND!" : "WELCOME TO", mid, y - layout.cell * 0.52);
+    ctx.fillStyle = this.world.glow;
+    ctx.font = `900 ${Math.max(1, size * grow)}px ${ROUND_FONT}`;
+    ctx.fillText(card.name, mid, y + layout.cell * 0.24);
+    ctx.restore();
+  }
+
+  /** The board nods off, from the bottom row up. */
+  private drawEnding(ctx: CanvasRenderingContext2D, layout: Layout): void {
+    const { x0, y0, cell } = layout;
+    const w = cell * SIZE;
+    const gone = END_PAUSE - this.endTimer;
+    ctx.save();
+    ctx.fillStyle = "#0a0820";
+    for (let row = 0; row < SIZE; row += 1) {
+      const k = this.fx.calm ? 1 : Math.min(1, Math.max(0, (gone - (SIZE - 1 - row) * 0.09) / 0.25));
+      ctx.globalAlpha = 0.66 * k;
+      ctx.fillRect(x0, y0 + row * cell, w, cell + 0.5);
+    }
+    ctx.globalAlpha = Math.min(1, Math.max(0, (gone - 0.45) / 0.3));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.font = `900 ${cell * 0.82}px ${ROUND_FONT}`;
+    ctx.lineWidth = cell * 0.18;
+    ctx.strokeStyle = "rgba(8,6,26,0.9)";
+    ctx.strokeText("NO MORE MOVES", x0 + w / 2, y0 + w * 0.46);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("NO MORE MOVES", x0 + w / 2, y0 + w * 0.46);
+    ctx.restore();
+  }
+
+  /** The run in a few numbers, for the results card. */
+  private results(): HTMLElement {
+    const list = document.createElement("div");
+    list.className = "brickblast-results";
+    for (const [value, name] of [
+      [String(this.lines), this.lines === 1 ? "LINE" : "LINES"],
+      [`×${Math.max(1, this.bestCombo)}`, "BEST COMBO"],
+      [String(this.bestLines), "MOST AT ONCE"],
+      [worldAt(this.lines).name, "WORLD REACHED"],
+    ] as const) {
+      const cell = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      const label = document.createElement("span");
+      label.textContent = name;
+      cell.append(strong, label);
+      list.append(cell);
+    }
+    return list;
   }
 }
 

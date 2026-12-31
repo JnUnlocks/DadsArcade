@@ -230,34 +230,6 @@ export function drawPanel(
   ctx.restore();
 }
 
-/** The title card, in the well, above the two mode buttons. */
-export function drawTitleCard(
-  ctx: CanvasRenderingContext2D,
-  layout: Layout,
-  largeText: boolean,
-): void {
-  const { x0, y0, cell } = layout;
-  const midX = x0 + (cell * COLS) / 2;
-  const scale = largeText ? 1.15 : 1;
-
-  // A piece of each colour, so the card looks like the game it opens.
-  const kinds: PieceKind[] = ["I", "J", "T", "S", "O", "Z", "L"];
-  const size = Math.min(cell, 22);
-  const left = midX - (kinds.length * size) / 2;
-  kinds.forEach((kind, i) => drawBlock(ctx, left + i * size, y0 + cell * 2.2, size, kind));
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#e8f0ff";
-  ctx.font = `700 ${Math.min(cell * 1.3, 26) * scale}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillText("BRICKFALL", midX, y0 + cell * 4.2);
-  ctx.fillStyle = PALETTE.panel;
-  ctx.font = `${10 * scale}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillText("PICK A GAME", midX, y0 + cell * 6.4);
-  ctx.restore();
-}
-
 /** Cabinet marquee art for the arcade menu. */
 export function drawBrickfallIcon(
   ctx: CanvasRenderingContext2D,

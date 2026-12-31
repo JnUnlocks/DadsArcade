@@ -10,7 +10,7 @@
  * that is cut short, or toned down with Reduce motion on, changes no score.
  */
 
-const FONT = "ui-monospace, Menlo, Consolas, monospace";
+import { ROUND_FONT as FONT, star } from "./blastart.ts";
 
 /** Downward pull on a shard, in virtual units a second squared. */
 const GRAVITY = 620;
@@ -46,12 +46,14 @@ interface Ring {
   maxLife: number;
 }
 
-interface Streak {
+/** A star that swells, turns and goes. */
+interface Glint {
   x: number;
-  top: number;
-  bottom: number;
-  w: number;
+  y: number;
+  size: number;
   colour: string;
+  /** Seconds until it shows. */
+  wait: number;
   life: number;
   maxLife: number;
 }
@@ -111,7 +113,7 @@ export class BlastFx {
   private shards: Shard[] = [];
   private sweeps: Sweep[] = [];
   private rings: Ring[] = [];
-  private streaks: Streak[] = [];
+  private glints: Glint[] = [];
   private flashes: Flash[] = [];
   private popups: Popup[] = [];
   private callout: Callout | null = null;
@@ -156,10 +158,19 @@ export class BlastFx {
     this.rings.push({ x, y, radius, colour, life: 0.5, maxLife: 0.5 });
   }
 
-  /** The trail behind a dropped piece, one per column it fell through. */
-  streak(x: number, top: number, bottom: number, w: number, colour: string): void {
-    if (bottom - top < 1) return;
-    this.streaks.push({ x, top, bottom, w, colour, life: 0.22, maxLife: 0.22 });
+  /** A few stars twinkling over a square, for the bricks worth one. */
+  glint(x: number, y: number, size: number, colour: string, wait = 0): void {
+    if (this.calm) return;
+    const life = 0.45 + Math.random() * 0.3;
+    this.glints.push({
+      x: x + Math.random() * size,
+      y: y + Math.random() * size,
+      size: size * (0.16 + Math.random() * 0.2),
+      colour,
+      wait: wait + Math.random() * 0.12,
+      life,
+      maxLife: life,
+    });
   }
 
   /** A blink of white on a cell: a piece setting, or a brick going. */
@@ -207,7 +218,9 @@ export class BlastFx {
     }
     age(this.sweeps, dt);
     age(this.rings, dt);
-    age(this.streaks, dt);
+    for (const g of this.glints) if (g.wait > 0) g.wait -= dt;
+    age(this.glints, 0);
+    for (const g of this.glints) if (g.wait <= 0) g.life -= dt;
     age(this.flashes, dt);
     age(this.popups, dt);
     if (this.callout) {
@@ -220,20 +233,12 @@ export class BlastFx {
   renderUnder(ctx: CanvasRenderingContext2D): void {
     ctx.save();
 
-    for (const s of this.streaks) {
-      const k = s.life / s.maxLife;
-      const fade = ctx.createLinearGradient(0, s.top, 0, s.bottom);
-      fade.addColorStop(0, "rgba(255,255,255,0)");
-      fade.addColorStop(1, s.colour);
-      ctx.globalAlpha = 0.5 * k;
-      ctx.fillStyle = fade;
-      ctx.fillRect(s.x, s.top, s.w, s.bottom - s.top);
-    }
-
     for (const f of this.flashes) {
       ctx.globalAlpha = 0.85 * (f.life / f.maxLife);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(f.x + 1, f.y + 1, f.size - 2, f.size - 2);
+      ctx.beginPath();
+      ctx.roundRect(f.x + 1, f.y + 1, f.size - 2, f.size - 2, f.size * 0.22);
+      ctx.fill();
     }
 
     ctx.restore();
@@ -273,9 +278,24 @@ export class BlastFx {
       ctx.fillStyle = s.colour;
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
-      ctx.fillRect(-s.size / 2, -s.size / 2, s.size, s.size);
+      ctx.beginPath();
+      ctx.roundRect(-s.size / 2, -s.size / 2, s.size, s.size, s.size * 0.3);
+      ctx.fill();
       ctx.rotate(-s.angle);
       ctx.translate(-s.x, -s.y);
+    }
+
+    for (const g of this.glints) {
+      if (g.wait > 0) continue;
+      const k = Math.sin((1 - g.life / g.maxLife) * Math.PI);
+      ctx.globalAlpha = k;
+      ctx.fillStyle = g.colour;
+      ctx.translate(g.x, g.y);
+      ctx.rotate((1 - g.life / g.maxLife) * 1.4);
+      star(ctx, 0, 0, g.size * (0.5 + k * 0.5), g.size * 0.38 * (0.5 + k * 0.5));
+      ctx.fill();
+      ctx.rotate(-(1 - g.life / g.maxLife) * 1.4);
+      ctx.translate(-g.x, -g.y);
     }
 
     ctx.textAlign = "center";
@@ -286,7 +306,7 @@ export class BlastFx {
       const t = 1 - p.life / p.maxLife;
       const scale = this.calm ? 1 : popIn(t * 5);
       ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 3);
-      ctx.font = `700 ${p.size * scale}px ${FONT}`;
+      ctx.font = `900 ${p.size * scale}px ${FONT}`;
       const y = p.y - t * p.size * 2.4;
       // Outlined so it reads over a busy stack of any colour.
       ctx.lineWidth = Math.max(2, p.size * 0.22);
@@ -301,7 +321,7 @@ export class BlastFx {
       const t = 1 - c.life / c.maxLife;
       const scale = this.calm ? 1 : popIn(t * 6);
       ctx.globalAlpha = Math.min(1, (c.life / c.maxLife) * 3.5);
-      ctx.font = `700 ${c.size * scale}px ${FONT}`;
+      ctx.font = `900 ${c.size * scale}px ${FONT}`;
       ctx.lineWidth = Math.max(3, c.size * 0.24);
       ctx.strokeStyle = "rgba(5,7,15,0.92)";
       ctx.strokeText(c.text, c.x, c.y);
@@ -310,7 +330,7 @@ export class BlastFx {
 
       if (c.sub) {
         const subSize = c.size * 0.52;
-        ctx.font = `700 ${subSize * scale}px ${FONT}`;
+        ctx.font = `900 ${subSize * scale}px ${FONT}`;
         ctx.lineWidth = Math.max(2, subSize * 0.24);
         ctx.strokeText(c.sub, c.x, c.y + c.size * 0.95);
         ctx.fillStyle = "#ffffff";

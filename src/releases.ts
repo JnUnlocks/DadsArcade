@@ -34,6 +34,19 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "0.74.0",
+    date: "2026-12-30",
+    title: "Brick Blast, made new for Riley",
+    notes: [
+      "BRICK BLAST has eight WORLDS to find, from Neon City to Rainbow Sky. A new one opens every 18 lines, with its own sky, its own bricks and its own version of the tune.",
+      "All new sound, with music of its own. The band joins in as your COMBO grows, each blast plays higher than the last, and every brick lands in tune.",
+      "The pieces have faces. They blink while they wait, gasp when you pick them up, grin when they land, and look worried when there's nowhere left to go.",
+      "Your game is saved after every piece. Close the arcade, come back tomorrow, and tap KEEP BLASTING.",
+      "Easier to aim: a piece slides into the nearest spot that fits, and the bricks you're about to blast light up first. Dots beside your COMBO show how many pieces you have left to keep it going.",
+      "The rules and the points haven't changed, so every high score still stands.",
+    ],
+  },
+  {
     version: "0.73.0",
     date: "2026-12-26",
     title: "Word Voltage: Challenge goes to level 1,000",
